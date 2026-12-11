@@ -132,3 +132,5 @@ root.add_command(_colorway.colorway, "colorway")
 root.add_command(_regress.regress, "regress")
 from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E402
 root.add_command(_multihoop.multihoop, "multihoop")
+from cli_anything_inkstitch.commands import puff as _puff  # noqa: E402
+_tools.tools.add_command(_puff.puff_cmd, "puff")

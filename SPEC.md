@@ -320,6 +320,7 @@ tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-
 tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--shape contour|smooth|hull] [--edge/--no-edge] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first: the design's contour grown by the margin (hull/smooth optional) with a running edge, trimmed; colour = garment colour from context else first thread (P7-5, P7-9)
 tools optimize-trims        --project <abs>  [--min-jump-mm 2] [--lettering [--max-connector-mm 3]] [--dry-run]   # --lettering: untrimmed connectors between same-colour letters, next letter starts at its nearest point (P7-9b)
 tools letter-spacing        --project <abs>  --add-mm <f> [--id <line-group>…] [--dry-run]   # spread letters of each text line about its centre (P7-9a)
+tools puff                  --project <abs>  --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]   # satins over 3D foam: puff settings, feathered end caps, sew last after a stop (P8-1)
 tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 
@@ -349,6 +350,15 @@ tools wide-satins --project <abs> [--ids <id,…>] [--max-mm 7] [--to auto|split
 ```
 
 A satin column that sews stitches longer than `--max-mm`, or whose split lines its cuts up into a seam (`split_method` default without random phase, or `simple`, or under 20 % jitter: `embroidery/spacing.py has_seam`), becomes a jittered split (`split_method=default`, `random_split_jitter_percent=40`, `max_stitch_length_mm` = widest / (n − 0.5) for the fewest n parts whose longest jittered piece stays within `--max-mm`; the zigzag underlay split too; `split_staggers` and `random_split_phase` cleared). A staggered split is not used: its cuts can land right at a rail (pieces down to 0.11 mm measured) or, when `element describe` would call it a fill (`--to auto`, width at least doubles), a guided fill: the area between its rails with the column's own centre line as guide, marked by the engine's `selection_to_guide_line` as `tools guide-fill` does. Columns that already sew short stitches without a seam are left alone. Payload `elements[]` (`id`, `widest_mm`, `narrowest_mm`, `action: split|fill|null`, `reason`, `set`, `clear`, `guide`), `split`, `filled`, `next` (run `params auto-spacing` after a split). One history entry. `params auto-split --method staggered` now writes `split_staggers=1.618` unless `--staggers` is given (no line-up, but short edge pieces).
+
+
+#### 3D puff (P8-1)
+
+```
+tools puff --project <abs> --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]
+```
+
+Turns satin columns into puff columns (rules and sources: `embroidery/puff.py`, `skills/3d-puff/SKILL.md`). Each column gets `zigzag_spacing_mm=0.18`, contour and zigzag underlay off, one centre-walk run at 4 mm (`center_walk_underlay_repeats=1`) as the foam tack-down, pull compensation 0, no split (`max_stitch_length_mm` removed), `short_stitch_distance_mm` = 2/3 of the spacing (the 0.25 default pulls every other stitch of a straight 0.18 column in). Each open end gets a cap satin `<id>_puff_cap_start|end` sewn right after the column: its rails run across the column, the outer one 0.5 mm past the end, the inner one `--cap-depth-mm` in and tapered 20 % each side, feathered with `random_width_decrease_percent="0 40"` (second rail only); ends that run into another puff column, closed columns and pointed ends (< 1 mm) get none. Puff columns move after every other stitchable element (transform recomputed so they stay in place) and the last flat element gets `stop_after=True` (`lib/elements/element.py stop_after`) so the operator can lay the foam. Fills and runs are skipped; columns under 2 mm or over 12 mm are refused, 2-3 mm and 7-12 mm warned. Re-running rebuilds the caps. Payload `columns[]` (`id`, `narrowest_mm`, `widest_mm`, `caps[]` with `end`, `cap`, `reason`), `skipped`, `findings`, `reordered`, `stop_after`, `warnings`. Design context `puff` records foam, spacing, ids, caps and the stop. One SVG history entry plus one context entry.
 
 ---
 

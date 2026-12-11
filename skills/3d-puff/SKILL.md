@@ -1,0 +1,92 @@
+---
+name: "3d-puff"
+description: >-
+  How to digitize 3D puff (foam) embroidery with cli-anything-inkstitch: which shapes can puff, column width limits, the puff satin settings, end caps, the stop to lay the foam, sequencing, and what to check on the sew-out. Use whenever a design (usually cap lettering or a logo) should be raised with puff foam. Every number is a starting point with its source; confirm on a sew-out.
+---
+
+# 3D puff embroidery
+
+Puff is dense satin stitching over a layer of foam: the needle cuts the foam
+along both edges of every column, the thread wraps over it, and the foam left
+outside the stitching is torn away. Ink/Stitch has no puff mode, so everything
+here is this CLI's own rules written onto ordinary satin params. Read
+`embroidery-digitization` for general parameter wisdom and `cap-digitizing`
+when the puff goes on a cap (the usual case).
+
+## The workflow
+
+```bash
+P=--project=/abs/p.json
+# 1. flat parts first, as for any design (fills, outlines, small text)
+# 2. check the puff columns' widths and see the plan
+cli-anything-inkstitch tools puff $P --ids P,U,F1,F2 --dry-run
+# 3. apply
+cli-anything-inkstitch tools puff $P --ids P,U,F1,F2
+# 4. export, then look at the whole plan
+cli-anything-inkstitch export file $P --format dst --out /abs/logo.dst
+cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/sim.png
+```
+
+`tools puff` does steps the digitizer would otherwise do by hand:
+
+| What | Value | Source |
+|------|-------|--------|
+| Stitch type | satin columns only; fills are skipped | Hatch: satin has no stitches inside to flatten the foam |
+| Column width | 3-7 mm ideal; under 3 or over 7 warned; under 2 or over 12 refused | Wilcom: 3 mm minimum, 2 mm over-compresses, 10-12 mm max; Hatch: about 7 mm |
+| Spacing | 0.18 mm (Ink/Stitch peak to peak) | Wilcom 0.18, Hatch 0.16, both 0.45 x their default; Ink/Stitch's default is 0.4 |
+| Underlay | none, except one centre run at 4 mm stitches (the tack-down) | Hatch: underlay pushes the foam down; one centre run holds it |
+| Pull compensation | 0 | Wilcom: no pull compensation |
+| Split | off | Hatch: auto split off; a split would perforate the foam mid-column |
+| Stitch shortening | only on tight curves (distance 2/3 of the spacing) | Wilcom: use with caution; the engine's 0.25 mm default insets every other stitch of a straight 0.18 mm column (measured) |
+| End caps | a small satin on each open end, stitches along the column, 0.5 mm past the end, narrower inside, feathered inner edge | Wilcom: 0.5 mm past the end; Hatch: narrower further in, feathered edge pointing inward |
+| Order | puff columns sew last | Melco: the puffed part must be the last section to sew |
+| Stop | `stop_after` on the last flat element | Hatch/emblibrary: stop and place the foam before the satins |
+
+The cap depth (1.5 mm into the column) has no published number: it is a
+starting point. Change it with `--cap-depth-mm`.
+
+## Shapes that puff
+
+* **Satin columns 3-7 mm wide.** Narrower columns crush the foam; wider ones
+  sew long, loose stitches that snag and let the foam bulge. Over 7 mm the
+  CLI warns but does not split the column (a split cuts the foam in the
+  middle).
+* **Open ends need caps.** Without one the foam pokes out of the column end.
+  An end that runs into another puff column (a T's stem under its bar) needs
+  none, and neither does a closed ring (an O) or a pointed end.
+* **Avoid sharp corners and small counters.** Foam trapped in a small closed
+  area (the eye of an e) does not tear out cleanly; open the letter or sew
+  that part flat.
+* **Puff lettering:** pick a bold block font whose strokes are 3-7 mm at the
+  chosen size. See P8-4 (raised satin lettering) for text.
+
+## Foam and machine
+
+* 3 mm (or 4 mm) dense embroidery foam, colour matched to the thread. Craft
+  foam is too soft; never thicker than 4 mm, never two layers (Wilcom).
+* 75/11 sharp needle, polyester thread, slower speed (about 650-750 spm),
+  slightly looser top tension (Wilcom, Hatch).
+* Hold the foam with a light spray adhesive or tape at its corners.
+* After sewing, tear the foam away from the edges; a heat gun shrinks the
+  little bits left at the ends.
+
+## What to check
+
+1. `tools puff` findings: every `warning`/`error` names the column and why.
+2. The whole stitch plan, not a crop: each puff column dense from rail to
+   rail, a straight edge, caps on the ends you expect and none where columns
+   join.
+3. The machine file pauses before the puff: in DST a stop is written as a
+   colour change, so the count goes up by one.
+4. **Sew-out** on the real fabric and foam: the edge of every column must cut
+   the foam cleanly and no foam may show at the ends. If foam shows, raise the
+   cap depth or lower the spacing towards 0.16 mm; if the thread breaks or the
+   fabric puckers, widen the spacing towards 0.2 mm.
+
+## Lessons
+
+* A stop is not a colour change: a puff column in the same thread as the
+  flat part still needs the stop, or the machine sews straight over bare
+  fabric where the foam should be.
+* Dense satins trigger the engine's stitch shortening on straight edges.
+  Check the rail penetrations, not just the count.

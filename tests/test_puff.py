@@ -1,0 +1,315 @@
+"""P8-1: `tools puff` sews satin columns over 3D foam.
+
+Rules and sources: src/cli_anything_inkstitch/embroidery/puff.py. The engine
+tests are differential (CLAUDE.md rule 3): each puff setting must change the
+plan against a control that lacks it, and each measure is first run on a
+control whose answer is known (rule 4a).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import statistics
+
+import pytest
+from click.testing import CliRunner
+from lxml import etree
+from shapely.geometry import Polygon
+
+from cli_anything_inkstitch.binary import discover
+from cli_anything_inkstitch.cli import root
+from cli_anything_inkstitch.embroidery import puff as pf
+
+NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:inkstitch="http://inkstitch.org/namespace"'
+INK = "{http://inkstitch.org/namespace}"
+V4 = '<metadata><inkstitch_svg_version>4</inkstitch_svg_version></metadata>'
+
+
+def _col(i, x0=5, x1=35, y=10, w=4, colour="#1565c0", extra=""):
+    return (f'<path id="{i}" d="M{x0},{y} L{x1},{y} M{x0},{y + w} L{x1},{y + w}" fill="none" '
+            f'stroke="{colour}" stroke-width="0.3" inkstitch:satin_column="True" {extra}/>')
+
+
+def _cli(*a):
+    return CliRunner().invoke(root, ["--json", *a])
+
+
+def _project(tmp_path, body, name="d"):
+    svg = tmp_path / f"{name}.svg"
+    svg.write_text(f'<svg {NS} width="60mm" height="60mm" viewBox="0 0 60 60">{V4}{body}</svg>')
+    proj = str(tmp_path / f"{name}.json")
+    assert _cli("document", "open", "--project", proj, "--svg", str(svg)).exit_code == 0
+    return proj, svg
+
+
+def _root(svg):
+    return etree.parse(str(svg)).getroot()
+
+
+def _ids(svg):
+    return [e.get("id") for e in _root(svg).iter() if isinstance(e.tag, str) and e.get("id")]
+
+
+def _attrs(svg, i):
+    e = next(x for x in _root(svg).iter() if x.get("id") == i)
+    return {k[len(INK):]: v for k, v in e.attrib.items() if k.startswith(INK)}
+
+
+def _puff(proj, *extra):
+    r = _cli("tools", "puff", "--project", proj, *extra)
+    assert r.exit_code == 0, r.output
+    return json.loads(r.output)
+
+
+# ---- the rules -------------------------------------------------------------
+
+class TestSettings:
+    def test_puff_satin_settings(self):
+        s = pf.satin_settings()
+        assert s["zigzag_spacing_mm"] == "0.18"
+        assert s["contour_underlay"] == s["zigzag_underlay"] == "False"
+        assert s["center_walk_underlay"] == "True"
+        assert s["center_walk_underlay_stitch_length_mm"] == "4"
+        assert s["center_walk_underlay_repeats"] == "1"
+        assert s["pull_compensation_mm"] == "0"
+        assert s["max_stitch_length_mm"] == ""          # no split: it would cut the foam
+        # shortening only where penetrations bunch closer than the spacing
+        assert float(s["short_stitch_distance_mm"]) < 0.18
+
+    def test_cap_settings_feather_the_inner_rail_only(self):
+        c = pf.cap_settings()
+        assert c["random_width_decrease_percent"] == "0 40"
+        assert c["center_walk_underlay"] == "False"
+        assert c["short_stitch_distance_mm"] == "0"
+
+    @pytest.mark.parametrize("narrow,wide,checks", [
+        (4, 6, []), (2.5, 4, ["narrow"]), (1.5, 4, ["too_narrow"]),
+        (4, 9, ["wide"]), (4, 13, ["too_wide"])])
+    def test_width_findings(self, narrow, wide, checks):
+        assert [f["check"] for f in pf.width_findings(narrow, wide)] == checks
+
+
+class TestCaps:
+    A = [(5.0, 10.0), (35.0, 10.0)]
+    B = [(5.0, 14.0), (35.0, 14.0)]
+
+    def test_straight_column_has_two_caps(self):
+        caps = pf.end_caps(self.A, self.B, 1.0)
+        assert [c["end"] for c in caps] == ["start", "end"]
+        outer, inner = caps[0]["rails"]
+        # outer rail 0.5 mm past the end, across the full width
+        assert all(abs(p[0] - 4.5) < 1e-6 for p in outer)
+        assert {round(p[1], 6) for p in outer} == {10.0, 14.0}
+        # inner rail 1.5 mm in, pulled in 20 % each side (narrower further in)
+        assert all(abs(p[0] - 6.5) < 1e-6 for p in inner)
+        assert [round(p[1], 6) for p in inner] == [10.8, 13.2]
+        outer, inner = caps[1]["rails"]
+        assert all(abs(p[0] - 35.5) < 1e-6 for p in outer)
+        assert all(abs(p[0] - 33.5) < 1e-6 for p in inner)
+
+    def test_reversed_second_rail_gives_the_same_caps(self):
+        a = pf.end_caps(self.A, self.B, 1.0)
+        b = pf.end_caps(self.A, self.B[::-1], 1.0)
+        assert [c["rails"] for c in a] == [c["rails"] for c in b]
+
+    def test_closed_ring_and_pointed_end_get_none(self):
+        ring_a = [(10, 10), (20, 10), (20, 20), (10, 20), (10, 10)]
+        ring_b = [(12, 12), (18, 12), (18, 18), (12, 18), (12, 12)]
+        assert all(c["rails"] is None for c in pf.end_caps(ring_a, ring_b, 1.0))
+        point = pf.end_caps([(5, 12), (35, 10)], [(5, 12.5), (35, 14)], 1.0)
+        assert point[0]["rails"] is None and "pointed" in point[0]["reason"]
+        assert point[1]["rails"] is not None
+
+    def test_end_that_runs_into_another_column_is_joined(self):
+        stem = pf.end_caps([(18, 14), (18, 24)], [(22, 14), (22, 24)], 1.0)
+        bar = Polygon([(5, 10), (35, 10), (35, 14), (5, 14)])
+        assert pf.joined(stem[0]["probe"], [bar])
+        assert not pf.joined(stem[1]["probe"], [bar])
+
+    def test_cap_path_has_a_rung_across_both_rails(self):
+        d = pf.cap_d(pf.end_caps(self.A, self.B, 1.0)[0]["rails"])
+        assert d.count("M") == 3
+
+
+# ---- the command -----------------------------------------------------------
+
+BODY = (_col("flat", y=30, colour="#cc0000") + _col("p") +
+        '<path id="t" d="M18,14 L18,24 M22,14 L22,24" fill="none" stroke="#1565c0" '
+        'stroke-width="0.3" inkstitch:satin_column="True"/>' +
+        '<path id="late" d="M5,45 L35,45" fill="none" stroke="#009900" stroke-width="0.3"/>')
+
+
+class TestCommand:
+    def test_puff_writes_settings_caps_order_and_stop(self, tmp_path):
+        proj, svg = _project(tmp_path, BODY)
+        out = _puff(proj, "--ids", "p,t")
+        assert out["reordered"] and out["stop_after"] == "late"
+        assert _ids(svg) == ["flat", "late", "p", "p_puff_cap_start", "p_puff_cap_end",
+                             "t", "t_puff_cap_end"]
+        t_caps = out["columns"][1]["caps"]
+        assert t_caps[0]["cap"] is None and "another puff column" in t_caps[0]["reason"]
+        assert _attrs(svg, "late")["stop_after"] == "True"
+        a = _attrs(svg, "p")
+        assert a["zigzag_spacing_mm"] == "0.18" and a["contour_underlay"] == "False"
+        assert _attrs(svg, "p_puff_cap_end")["random_width_decrease_percent"] == "0 40"
+        ctx = json.loads(_cli("document", "get-context", "--project", proj).output)
+        assert ctx["context"]["puff"]["ids"] == ["p", "t"]
+
+    def test_rerun_rebuilds_the_caps(self, tmp_path):
+        proj, svg = _project(tmp_path, BODY)
+        _puff(proj, "--ids", "p,t")
+        first = _ids(svg)
+        _puff(proj, "--ids", "p,t")
+        assert _ids(svg) == first
+
+    def test_no_caps_no_stop(self, tmp_path):
+        proj, svg = _project(tmp_path, BODY)
+        out = _puff(proj, "--ids", "p", "--no-caps", "--no-stop")
+        assert out["stop_after"] is None
+        assert not [i for i in _ids(svg) if "_puff_cap_" in i]
+        assert "stop_after" not in _attrs(svg, "late")
+
+    def test_fill_and_thin_columns_are_skipped(self, tmp_path):
+        body = (_col("p") + _col("thin", y=20, w=1.5) +
+                '<rect id="box" x="5" y="40" width="10" height="10" fill="#333"/>')
+        proj, svg = _project(tmp_path, body)
+        out = _puff(proj, "--ids", "p,thin,box")
+        reasons = {s["id"]: s["reason"] for s in out["skipped"]}
+        assert "satin" in reasons["box"] and "under 2 mm" in reasons["thin"]
+        r = _cli("tools", "puff", "--project", proj, "--ids", "box")
+        assert r.exit_code != 0
+
+    def test_dry_run_changes_nothing(self, tmp_path):
+        proj, svg = _project(tmp_path, BODY)
+        before = svg.read_bytes()
+        out = _puff(proj, "--ids", "p", "--dry-run")
+        assert out["columns"][0]["caps"][0]["cap"] == "p_puff_cap_start"
+        assert svg.read_bytes() == before
+
+    def test_undo_restores_the_design(self, tmp_path):
+        proj, svg = _project(tmp_path, BODY)
+        before = _ids(svg)
+        _puff(proj, "--ids", "p")
+        assert _cli("session", "undo", "--project", proj).exit_code == 0
+        assert _cli("session", "undo", "--project", proj).exit_code == 0
+        assert _ids(svg) == before
+        assert "stop_after" not in _attrs(svg, "late")
+
+    def test_moved_column_keeps_its_place_and_caps_follow_its_transform(self, tmp_path):
+        from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
+        body = ('<g id="g" transform="translate(10,5) scale(0.5)">'
+                + _col("p", y=10, w=8) + '</g>' + _col("flat", y=40, colour="#cc0000"))
+        proj, svg = _project(tmp_path, body)
+        r0 = _root(svg)
+        p0 = next(e for e in r0.iter() if e.get("id") == "p")
+        before = apply_matrix(ctm_for(p0), 5, 10)
+        out = _puff(proj, "--ids", "p")
+        assert out["reordered"]
+        r1 = _root(svg)
+        p1 = next(e for e in r1.iter() if e.get("id") == "p")
+        assert p1.getparent().get("id") != "g"
+        after = apply_matrix(ctm_for(p1), 5, 10)
+        assert math.dist(before, after) < 1e-6
+        cap = next(e for e in r1.iter() if e.get("id") == "p_puff_cap_start")
+        assert cap.get("transform") == p1.get("transform")
+        # 0.5 mm overhang in the document, 1 mm in the half-scale local frame
+        x = apply_matrix(ctm_for(cap), 4.0, 10)[0]
+        assert abs(x - apply_matrix(ctm_for(p1), 5, 10)[0] + 0.5) < 1e-6
+        assert out["columns"][0]["narrowest_mm"] == pytest.approx(4.0, abs=0.01)
+
+
+# ---- engine ----------------------------------------------------------------
+
+def _plan(proj):
+    from cli_anything_inkstitch.artifact.design_model import stitch_sequence
+    return stitch_sequence(proj)["blocks"]
+
+
+def _pts(blocks, colour=None):
+    return [p for b in blocks if colour is None or (b.get("color") or "").lower() == colour
+            for path in b["paths"] for p in path]
+
+
+def _inset_count(pts, y0=10.0, y1=14.0):
+    """Penetrations strictly between the rails, away from the centre walk:
+    stitch shortening (or anything else) pulling a stitch off the rail."""
+    mid = (y0 + y1) / 2
+    return sum(1 for x, y in pts if 7 < x < 33 and y0 + 0.2 < y < y1 - 0.2
+               and abs(y - mid) > 0.2)
+
+
+def _rail_gap(pts, y=10.0):
+    xs = sorted(x for x, yy in pts if abs(yy - y) < 0.05 and 7 < x < 33)
+    return statistics.median(b - a for a, b in zip(xs, xs[1:]))
+
+
+@pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+class TestEngine:
+    NO_UL = ('inkstitch:center_walk_underlay="False" inkstitch:contour_underlay="False" '
+             'inkstitch:zigzag_underlay="False"')
+
+    def test_measures_on_known_controls(self, tmp_path):
+        # 0.4 default spacing: rail penetrations 0.4 apart, none pulled in
+        plain, _ = _project(tmp_path, _col("p", extra=self.NO_UL), name="plain")
+        pts = _pts(_plan(plain))
+        assert _rail_gap(pts) == pytest.approx(0.4, abs=0.01)
+        assert _inset_count(pts) == 0
+        # 0.18 spacing with the engine's 0.25 short-stitch distance: every
+        # other penetration on a straight column is pulled in (measured)
+        dense, _ = _project(tmp_path, _col("p", extra=self.NO_UL +
+                                           ' inkstitch:zigzag_spacing_mm="0.18"'), name="dense")
+        assert _inset_count(_pts(_plan(dense))) > 50
+
+    def test_puff_column_is_dense_with_a_clean_edge(self, tmp_path):
+        proj, _ = _project(tmp_path, _col("p"))
+        before = _pts(_plan(proj))
+        _puff(proj, "--ids", "p", "--no-caps")
+        pts = _pts(_plan(proj))
+        assert _rail_gap(before) == pytest.approx(0.4, abs=0.01)
+        assert _rail_gap(pts) == pytest.approx(0.18, abs=0.01)
+        assert _inset_count(pts) <= 4                 # start/end ties at most
+
+    def test_tack_down_is_one_centre_run_of_4mm(self, tmp_path):
+        proj, _ = _project(tmp_path, _col("p"))
+        _puff(proj, "--ids", "p", "--no-caps")
+        pts = _pts(_plan(proj))
+        walk = [(a, b) for a, b in zip(pts, pts[1:])
+                if abs(a[1] - 12) < 0.05 and abs(b[1] - 12) < 0.05 and math.dist(a, b) > 1]
+        assert walk and statistics.median(math.dist(a, b) for a, b in walk) == \
+            pytest.approx(4.0, abs=0.3)
+        # one pass, not the engine's default two
+        assert sum(math.dist(a, b) for a, b in walk) < 30 * 1.3
+
+    def test_caps_cut_past_the_end_with_a_feathered_inner_edge(self, tmp_path):
+        nocap, _ = _project(tmp_path, _col("p"), name="nocap")
+        _puff(nocap, "--ids", "p", "--no-caps")
+        assert min(x for x, _ in _pts(_plan(nocap))) > 4.95
+        proj, _ = _project(tmp_path, _col("p"), name="cap")
+        _puff(proj, "--ids", "p")
+        pts = _pts(_plan(proj))
+        assert min(x for x, _ in pts) == pytest.approx(4.5, abs=0.05)
+        assert max(x for x, _ in pts) == pytest.approx(35.5, abs=0.05)
+        # the inner ends of the start cap's stitches scatter (the feather);
+        # its outer ends sit on one line
+        cap = [p for p in pts if p[0] < 7 and 10.9 < p[1] < 13.1]
+        inner = [x for x, _ in cap if x > 5.2]
+        outer = [x for x, _ in cap if x < 4.8]
+        assert outer and statistics.pstdev(outer) < 0.02
+        assert len(inner) > 10 and statistics.pstdev(inner) > 0.1
+
+    def test_stop_before_the_puff_reaches_the_machine_file(self, tmp_path):
+        from cli_anything_inkstitch.engine_output import decode_machine_file
+
+        def changes(name, *extra):
+            proj, _ = _project(tmp_path, _col("flat", y=30, colour="#1565c0") + _col("p"),
+                               name=name)
+            _puff(proj, "--ids", "p", *extra)
+            out = str(tmp_path / f"{name}.dst")
+            r = _cli("export", "file", "--project", proj, "--format", "dst", "--out", out)
+            assert r.exit_code == 0, r.output
+            d = decode_machine_file(out)
+            return d["color_changes"] + d["stops"]
+        # one thread colour: only the stop can pause the machine (DST writes
+        # a stop as a colour change)
+        assert changes("stop") == changes("nostop", "--no-stop") + 1
