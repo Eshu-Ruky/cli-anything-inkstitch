@@ -874,6 +874,28 @@ the reference designs (`docs/evidence/P7-9/`):
    the satin to 0.5 mm, and add 0.4-0.6 mm between letters (more on the
    smallest line) before the laydown is drawn.
 
+### Seams in fills and wide satins (P7-9c, P7-9d)
+
+1. **A hoop seam through a tatami fill must not be a line.** Stagger the cut
+   about 3 mm wide in 2 mm bands with irregular offsets, joined along the
+   rows, so each row meets the seam once and the row ends spread out. Where
+   the rows run along the seam, stagger in long (10 mm) bands with steps
+   straight across: short bands cut the rows into tabs the engine travels to.
+2. **Overlap fill pieces 2 mm across a hoop seam, satins and runs 1 mm.**
+   Rows pull in at their ends; a 1.5 mm rehooping miss opened a gap on every
+   row at 1 mm and none at 2 mm.
+3. **Measure travel before moving it.** The engine already sews tatami travel
+   under the rows; a stitch-plan render draws it at full weight. Count jumps
+   and trims separately from travel.
+4. **Split a wide satin into equal parts with ~40 % jitter**, not staggered or
+   random-phase splits: equal and simple splits make a straight seam, and
+   splits placed from a rail put micro-stitches on the edge that chew the
+   border. Check both the nearest cut and the shortest edge piece. Any satin
+   over 7 mm needs this, unless its width doubles along it (then a guided fill
+   along its centre line).
+5. **Check a render "line" at two resolutions** before believing it is in the
+   stitches: png_realistic aliasing moves with dpi.
+
 ---
 
 ## 17. When this skill doesn't have the answer
