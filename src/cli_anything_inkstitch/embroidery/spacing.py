@@ -105,10 +105,15 @@ def sewn_length_mm(width_mm: float, split_mm: float | None, *, method: str | Non
 
 def has_seam(width_mm: float, split_mm: float | None, *, method: str | None = None,
              random_phase: bool = False) -> bool:
-    """True when the engine splits this column in equal parts at the same
-    fractions on every zigzag (the default split, no random phase:
-    ``split_segment_even_dist``), so the split points line up into a seam.
-    Staggered splits move the split points row by row (no seam)."""
+    """True when the engine puts this column's split points in the same place
+    on every zigzag, so they line up into a seam: the default split with no
+    random phase (equal parts, ``split_segment_even_dist``) and the simple
+    split (every row cut at the split length from rail A:
+    ``_get_split_points_simple`` is the staggered split with one stagger,
+    ``split_segment_stagger_phase`` phase 0 on every row; P7-9d measured both
+    on wide_shape, nearest cut 0.17 and 0.15 mm). Staggered splits move the
+    split points row by row (no seam)."""
     if not split_mm or split_mm <= 0 or width_mm <= split_mm:
         return False
-    return (method or "default") == "default" and not random_phase
+    m = method or "default"
+    return m == "simple" or (m == "default" and not random_phase)

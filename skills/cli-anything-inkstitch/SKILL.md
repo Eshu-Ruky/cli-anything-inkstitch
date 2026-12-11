@@ -774,6 +774,21 @@ Run them once stitch types, params and the sew order are final: they read
 * Both are one undo step each. Fills that are clipped or already several
   pieces in one path are reported, not changed.
 
+
+### Wide satins without a seam
+
+```bash
+cli-anything-inkstitch tools wide-satins --project p.json --dry-run   # then without --dry-run
+cli-anything-inkstitch params auto-spacing --project p.json
+```
+
+A satin wider than 7 mm (or split so its cuts line up) shows a straight seam
+or sews stitches long enough to snag. `wide-satins` gives each such column a
+staggered split whose cuts move by the golden ratio every row (no seam, no
+dotted lines), or turns a column whose width at least doubles into a guided
+fill along its centre line. `--to split|fill` forces one. Satins that already
+sew short stitches without a seam are left alone. One undo step.
+
 ## More Information
 
 - Full technical specification: See `SPEC.md` in the package

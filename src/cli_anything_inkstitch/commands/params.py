@@ -702,10 +702,12 @@ from cli_anything_inkstitch.embroidery.spacing import AUTO_SPLIT_MAX_MM  # noqa:
 @click.option("--method", type=click.Choice(["staggered", "random", "simple"]),
               default="staggered", show_default=True,
               help="staggered: splits shift row to row so they never line up into a "
-                   "valley; random: random phase per row; simple: centred splits.")
+                   "valley; random: random phase per row; simple: every row cut at the split "
+                   "length from the first rail (the cuts line up into a seam).")
 @click.option("--staggers", type=float, default=None,
-              help="staggered: rows before the pattern repeats (engine default 4; "
-                   "fractions show fewer diagonals).")
+              help="staggered: rows before the pattern repeats (default 1.618, the golden "
+                   "ratio: the most even spread of cuts measured; the engine's own default 4 "
+                   "leaves dotted lines).")
 @click.option("--jitter", type=click.FloatRange(0, 100), default=None,
               help="random: split length jitter, ± percent (engine default 0).")
 @click.option("--overwrite", is_flag=True,
@@ -731,8 +733,9 @@ def auto_split(ctx, project_path, ids_csv, max_mm, method, staggers, jitter, ove
     values = {"max_stitch_length_mm": f"{max_mm:g}"}
     if method == "staggered":
         values["split_method"] = "staggered"
-        if staggers is not None:
-            values["split_staggers"] = f"{staggers:g}"
+        # P7-9d: the golden ratio unless asked (embroidery/wide_shapes.py SPLIT_STAGGERS)
+        from cli_anything_inkstitch.embroidery.wide_shapes import SPLIT_STAGGERS
+        values["split_staggers"] = f"{staggers if staggers is not None else SPLIT_STAGGERS:g}"
     elif method == "random":
         # random phase is a setting of the "default" split method
         # (select_items=[('split_method', 'default')])
