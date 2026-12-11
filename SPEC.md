@@ -483,7 +483,7 @@ font set-baseline   --font-dir <abs>  --char <char>  --shift-mm <f>
 font align          --font-dir <abs>  [--no-baseline]  [--spacing/--no-spacing]  [--gap-mm <f>]  [--kern-closure <0-1>]  [--dry-run]   # baseline by letter shape, even gaps, kerning (P6-7); also `font import --align`
 font add-glyph      --font-dir <abs>  --char <char>  --file <abs>
 font remove-glyph   --font-dir <abs>  --char <char>
-font batch         --font <name|dir>  --names <txt|csv>  [--column <c>]  (--max-width-mm <f>|--max-height-mm <f>)  --out-dir <dir>  [--formats dst,...]  [--align ...]  [--trim ...]  [--suggest N]   # one fitted file per name (P6-1); fonts that fit for names that don't (P6-2)
+font batch         --font <name|dir>  --names <txt|csv>  [--column <c>]  (--max-width-mm <f>|--max-height-mm <f>)  --out-dir <dir>  [--formats dst,...]  [--align ...]  [--trim ...]  [--suggest N]  [--template <px-unit svg> [--gap-mm 4]]  [--height-by extent|cap]   # one fitted file per name (P6-1); fonts that fit for names that don't (P6-2); each name sewn into a design, under its art (P6-8)
 font suggest       --text <t>  (--max-width-mm <f>|--max-height-mm <f>)  [--like <font>]  [--count N]   # shipped fonts that fit inside their scale range (P6-2)
 brand create       --name <n>  [--thread NAME=#RRGGBB[@NUM]]...  [--catalog-thread PALETTE:NUM]...  [--font-primary f] [--font-secondary f]  [--max-width-mm f] [--max-height-mm f]  [--context K=V]...  [--force]   # brand profile (P6-3)
 brand list | brand show <name>

@@ -125,9 +125,15 @@ class TestProfile:
         assert br.resolve_thread_ref(prof, "summit navy", 1)["number"] == "1743"
         assert br.resolve_thread_ref(prof, "1743", 1)["name"] == "Summit Navy"
         assert br.resolve_thread_ref(prof, "White=#ffffff@1801", 2)["hex"] == "#ffffff"
-        assert br.resolve_thread_ref(prof, "Madeira Polyneon:1800", 3)["number"] == "1800"
         with pytest.raises(ValueError, match="not a Summit"):
             br.resolve_thread_ref(prof, "Teal", 1)
+
+    @pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+    def test_catalog_thread_ref(self):
+        """PALETTE:NUMBER reads the engine's shipped palettes (absent in CI)."""
+        prof = br.validate({"name": BRAND, "threads": [
+            br.make_thread("Summit Navy", "#1b2a4a", "1743")]})
+        assert br.resolve_thread_ref(prof, "Madeira Polyneon:1800", 3)["number"] == "1800"
 
     def test_validation(self):
         a, b = br.make_thread("A", "#111111", "1"), br.make_thread("B", "#111111", "2")

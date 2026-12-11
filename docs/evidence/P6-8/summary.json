@@ -1,0 +1,532 @@
+{
+  "logo": {
+    "style_changed": 14,
+    "size_mm": {
+      "before": [
+        80.19,
+        49.65
+      ],
+      "after": [
+        56.53,
+        35.0
+      ]
+    },
+    "recalculated": {
+      "elem_6_c0": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_6_c2": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_5_c0": {
+        "zigzag_underlay": "false"
+      },
+      "elem_4_c0": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_7_c0": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_7_c2": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_9_c0": {
+        "zigzag_underlay": "false"
+      },
+      "elem_9_c1": {
+        "zigzag_spacing_mm": "0.45"
+      },
+      "elem_3_c0": {
+        "zigzag_spacing_mm": "0.45"
+      }
+    }
+  },
+  "box_mm": [
+    80.0,
+    12.0
+  ],
+  "gap_mm": 3.0,
+  "template": {
+    "path": "logo.svg (scratch copy)",
+    "added": true,
+    "line_mm": 100.0,
+    "length_is": "exact",
+    "gap_mm": 3.0
+  },
+  "names": {
+    "Bo": {
+      "font": "TT Directors",
+      "scale_pct": 64,
+      "fits": true,
+      "width_mm": 10.8,
+      "height_mm": 11.8,
+      "center_walk_applied": 0,
+      "snapped": [
+        {
+          "from": "#000000",
+          "to": "#0f4678",
+          "thread": "Summit Navy",
+          "number": "1843",
+          "delta_e94": 19.71
+        }
+      ],
+      "lint": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
+        ]
+      },
+      "files": [
+        {
+          "colorway": "Original",
+          "file": "001-Bo_original.pes"
+        },
+        {
+          "colorway": "Original",
+          "file": "001-Bo_original.dst"
+        },
+        {
+          "colorway": "Original",
+          "file": "001-Bo_original_threadlist.txt"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "001-Bo_on_navy_cap.pes"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "001-Bo_on_navy_cap.dst"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "001-Bo_on_navy_cap_threadlist.txt"
+        }
+      ],
+      "decoded": {
+        "Original": {
+          "stitches": 4075,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
+          "blocks": [
+            "#0f4678",
+            "#f38b1c",
+            "#0f4678",
+            "#ecece6"
+          ]
+        },
+        "On navy cap": {
+          "stitches": 4075,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
+          "blocks": [
+            "#e4e8ff",
+            "#f38b1c",
+            "#e4e8ff",
+            "#8fb8de"
+          ]
+        }
+      }
+    },
+    "Jo Ann": {
+      "font": "TT Directors",
+      "scale_pct": 64,
+      "fits": true,
+      "width_mm": 28.4,
+      "height_mm": 14.8,
+      "center_walk_applied": 0,
+      "snapped": [
+        {
+          "from": "#000000",
+          "to": "#0f4678",
+          "thread": "Summit Navy",
+          "number": "1843",
+          "delta_e94": 19.71
+        }
+      ],
+      "lint": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
+        ]
+      },
+      "files": [
+        {
+          "colorway": "Original",
+          "file": "002-Jo_Ann_original.pes"
+        },
+        {
+          "colorway": "Original",
+          "file": "002-Jo_Ann_original.dst"
+        },
+        {
+          "colorway": "Original",
+          "file": "002-Jo_Ann_original_threadlist.txt"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "002-Jo_Ann_on_navy_cap.pes"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "002-Jo_Ann_on_navy_cap.dst"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "002-Jo_Ann_on_navy_cap_threadlist.txt"
+        }
+      ],
+      "decoded": {
+        "Original": {
+          "stitches": 4510,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 56.4,
+          "height_mm": 52.6,
+          "blocks": [
+            "#0f4678",
+            "#f38b1c",
+            "#0f4678",
+            "#ecece6"
+          ]
+        },
+        "On navy cap": {
+          "stitches": 4510,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 56.4,
+          "height_mm": 52.6,
+          "blocks": [
+            "#e4e8ff",
+            "#f38b1c",
+            "#e4e8ff",
+            "#8fb8de"
+          ]
+        }
+      }
+    },
+    "McKenzie": {
+      "font": "TT Directors",
+      "scale_pct": 64,
+      "fits": true,
+      "width_mm": 41.2,
+      "height_mm": 11.8,
+      "center_walk_applied": 3,
+      "snapped": [
+        {
+          "from": "#000000",
+          "to": "#0f4678",
+          "thread": "Summit Navy",
+          "number": "1843",
+          "delta_e94": 19.71
+        }
+      ],
+      "lint": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
+        ]
+      },
+      "files": [
+        {
+          "colorway": "Original",
+          "file": "003-McKenzie_original.pes"
+        },
+        {
+          "colorway": "Original",
+          "file": "003-McKenzie_original.dst"
+        },
+        {
+          "colorway": "Original",
+          "file": "003-McKenzie_original_threadlist.txt"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "003-McKenzie_on_navy_cap.pes"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "003-McKenzie_on_navy_cap.dst"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "003-McKenzie_on_navy_cap_threadlist.txt"
+        }
+      ],
+      "decoded": {
+        "Original": {
+          "stitches": 4947,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.4,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
+          "blocks": [
+            "#0f4678",
+            "#f38b1c",
+            "#0f4678",
+            "#ecece6"
+          ]
+        },
+        "On navy cap": {
+          "stitches": 4947,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.4,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
+          "blocks": [
+            "#e4e8ff",
+            "#f38b1c",
+            "#e4e8ff",
+            "#8fb8de"
+          ]
+        }
+      }
+    },
+    "Alexander": {
+      "font": "TT Directors",
+      "scale_pct": 64,
+      "fits": true,
+      "width_mm": 46.8,
+      "height_mm": 12.0,
+      "center_walk_applied": 0,
+      "snapped": [
+        {
+          "from": "#000000",
+          "to": "#0f4678",
+          "thread": "Summit Navy",
+          "number": "1843",
+          "delta_e94": 19.71
+        }
+      ],
+      "lint": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
+          "only 0.77 mm long \u2014 too small to sew as drawn (delete it or enlarge it)"
+        ]
+      },
+      "files": [
+        {
+          "colorway": "Original",
+          "file": "004-Alexander_original.pes"
+        },
+        {
+          "colorway": "Original",
+          "file": "004-Alexander_original.dst"
+        },
+        {
+          "colorway": "Original",
+          "file": "004-Alexander_original_threadlist.txt"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "004-Alexander_on_navy_cap.pes"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "004-Alexander_on_navy_cap.dst"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "004-Alexander_on_navy_cap_threadlist.txt"
+        }
+      ],
+      "decoded": {
+        "Original": {
+          "stitches": 5132,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.3,
+          "width_mm": 56.4,
+          "height_mm": 50.0,
+          "blocks": [
+            "#0f4678",
+            "#f38b1c",
+            "#0f4678",
+            "#ecece6"
+          ]
+        },
+        "On navy cap": {
+          "stitches": 5132,
+          "trims": 16,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.3,
+          "width_mm": 56.4,
+          "height_mm": 50.0,
+          "blocks": [
+            "#e4e8ff",
+            "#f38b1c",
+            "#e4e8ff",
+            "#8fb8de"
+          ]
+        }
+      }
+    },
+    "Maximiliano Rodriguez": {
+      "font": "TT Directors",
+      "scale_pct": 50,
+      "fits": false,
+      "width_mm": 83.0,
+      "height_mm": 9.4,
+      "suggestion": {
+        "font": "bluenesia_satin",
+        "name": "Bluenesia Satin",
+        "keywords": [
+          "display",
+          "latin",
+          "sans_serif",
+          "satin"
+        ],
+        "est_scale_pct": 33,
+        "est_width_mm": 74.8,
+        "est_height_mm": 8.1,
+        "style_match": 1.0,
+        "verified": {
+          "scale_pct": 36,
+          "width_mm": 79.6,
+          "height_mm": 8.6,
+          "stitches": 2753,
+          "fits": true
+        },
+        "engine_render": {
+          "font": "Bluenesia Satin",
+          "scale_pct": 36,
+          "fits": true,
+          "width_mm": 79.6,
+          "height_mm": 8.6,
+          "center_walk_applied": 17,
+          "snapped": [
+            {
+              "from": "#000000",
+              "to": "#0f4678",
+              "thread": "Summit Navy",
+              "number": "1843",
+              "delta_e94": 19.71
+            }
+          ],
+          "lint": {
+            "ok": false,
+            "errors": [
+              "satin narrows to 0.32mm (min stitchable 0.5mm)",
+              "satin narrows to 0.05mm (min stitchable 0.5mm)",
+              "satin narrows to 0.32mm (min stitchable 0.5mm)",
+              "satin narrows to 0.32mm (min stitchable 0.5mm)",
+              "satin narrows to 0.32mm (min stitchable 0.5mm)"
+            ],
+            "warnings": [
+              "satin narrows to 0.81mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.64mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.90mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.81mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.83mm \u2014 consider \u22651.0mm",
+              "satin stitches reach 8.18mm \u2014 long stitches may snag; consider splitting",
+              "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
+              "only 0.90 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "only 0.77 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "only 0.75 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "only 0.62 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "only 0.45 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "only 0.74 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+              "10 column(s) of \"Ink/Stitch Lettering\" are under 1 mm sewn; widen them with the suggested pull compensation per column (the fabric's 0.2 mm plus half the missing width) or enlarge the text"
+            ]
+          }
+        }
+      },
+      "center_walk_applied": 42,
+      "snapped": [
+        {
+          "from": "#000000",
+          "to": "#0f4678",
+          "thread": "Summit Navy",
+          "number": "1843",
+          "delta_e94": 19.71
+        }
+      ],
+      "lint": {
+        "ok": true,
+        "errors": [],
+        "warnings": [
+          "satin narrows to 0.94mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.86mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.94mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.86mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
+          "only 0.88 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+          "only 0.88 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+          "only 0.60 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
+          "only 0.60 mm long \u2014 too small to sew as drawn (delete it or enlarge it)"
+        ]
+      },
+      "chosen": "TT Directors",
+      "files": [
+        {
+          "colorway": "Original",
+          "file": "005-Maximiliano_Rodriguez_original.pes"
+        },
+        {
+          "colorway": "Original",
+          "file": "005-Maximiliano_Rodriguez_original.dst"
+        },
+        {
+          "colorway": "Original",
+          "file": "005-Maximiliano_Rodriguez_original_threadlist.txt"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "005-Maximiliano_Rodriguez_on_navy_cap.pes"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "005-Maximiliano_Rodriguez_on_navy_cap.dst"
+        },
+        {
+          "colorway": "On navy cap",
+          "file": "005-Maximiliano_Rodriguez_on_navy_cap_threadlist.txt"
+        }
+      ],
+      "decoded": {
+        "Original": {
+          "stitches": 6313,
+          "trims": 17,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 83.4,
+          "height_mm": 47.6,
+          "blocks": [
+            "#0f4678",
+            "#f38b1c",
+            "#0f4678",
+            "#ecece6"
+          ]
+        },
+        "On navy cap": {
+          "stitches": 6313,
+          "trims": 17,
+          "color_changes": 3,
+          "longest_stitch_mm": 3.11,
+          "width_mm": 83.4,
+          "height_mm": 47.6,
+          "blocks": [
+            "#e4e8ff",
+            "#f38b1c",
+            "#e4e8ff",
+            "#8fb8de"
+          ]
+        }
+      }
+    }
+  }
+}

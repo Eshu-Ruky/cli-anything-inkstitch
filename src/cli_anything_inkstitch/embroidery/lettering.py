@@ -117,6 +117,14 @@ def resolve_font(name_or_dir: str, binary_path: str | None = None) -> Path:
     shipped = shipped_fonts_dir(binary_path)
     if shipped and (shipped / name_or_dir).is_dir():
         return shipped / name_or_dir
+    # The font's display name, as `font fonts` lists it and as the engine's
+    # Batch Lettering takes it (lib/lettering/utils.py get_font_by_name matches
+    # font.json "name"). Brands and --like used to need the directory name.
+    for base in (custom, shipped):
+        if base and Path(base).is_dir():
+            hit = [f for f in _list_dir(Path(base), "") if f.get("name") == name_or_dir]
+            if hit:
+                return Path(base) / hit[0]["font"]
     raise FileNotFoundError(
         f"font {name_or_dir!r} is neither a directory nor a shipped font"
         + (f" (searched {shipped})" if shipped else " (no shipped fonts found)"))

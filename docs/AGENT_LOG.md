@@ -1149,10 +1149,30 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P6-6a — auto-spacing judges split satins by the stitch they sew
 - Date / agent: 2026-12-11 / Claude Code (cloud session, P6-6 thread)
-- Branch / PR: `claude/p6-6a-split-spacing` / PR pending
+- Branch / PR: `claude/p6-6a-split-spacing` / PR #27
 - Status: done
 - What changed: `params auto-spacing` used min(width, split) for a split satin's band; it now uses `embroidery/spacing.py sewn_length_mm`, the longest stitch the engine sews: equal parts for the default split (satin_column.py `_get_split_points_default` -> running_stitch.py `split_segment_even_dist`), the split length for staggered/simple splits or a random phase. Payload adds `sewn_mm`. `document resize` already used this (P6-6).
 - How it was verified: tests/test_auto_spacing.py `TestSplitSewnLength` (10 mm split at 7: default -> standard 0.4, staggered -> wide 0.36); the existing split test still holds; engine plans for both split kinds in tests/test_resize.py `TestEngineSplit` (default: 5 mm stitches; staggered: stitches over 6 mm). On the 2x round_patch, auto-spacing now leaves the 8 mm split border at 0.4 mm (sewn 4 mm) instead of 0.36, the setting that gave the seam's density error in P6-6.
 - Lessons / gotchas for future agents: a split length is a maximum, not the stitch length; which one the engine sews depends on split_method.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P6-8 — Phase 6 gate: five personalized cap files from a name list
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 6 gate thread)
+- Branch / PR: `claude/project-thread-j1whnw` / PR #28
+- Status: done (gate passed)
+- What changed: `font batch --template <px-unit svg> [--gap-mm]` sews each name into a design. The engine's Batch Lettering renders into the document it is given and lays the name along the path labeled "batch lettering" (lib/extensions/batch_lettering.py generate_stitch_plan, lettering_along_path.py TextAlongPath). embroidery/batch.py `place_on_template` adds that line centred under the art, sized to the box + 20 mm, placed before the art so the name sews first. Names are still fitted on the blank page, then rendered once more into the template. A name wider than the line is an error: get_start_position goes negative, and shapely's interpolate then counts from the far end. Engine SVG output is baked with `scale_design(tree, 1.0)` (`bake_svg`). `resolve_font` accepts font.json display names (the engine's get_font_by_name does the same). lint `lettering_heights` also reads engine lettering groups (`inkstitch:lettering`, glyph groups from lib/lettering/font.py).
+- How it was verified: tests/test_batch_template.py (8). Placement geometry, the design's own path kept, non-px refused, the wrap guard with a fake engine, display names, and lettering_heights with a control (the same group without the attribute is skipped). Engine differential: the name alone against the name in a 40 x 20 mm fill logo (same scale and size; the design is logo + gap + name tall; it has 500+ more stitches; the first colour block is the name, at the bottom); the baked SVG re-exported gives the same plan as the engine's DST within 1 DST unit. docs/evidence/P6-8/run_gate.py runs the whole Phase 6 chain on the SUMMIT logo, for 5 names in 2 colorways. I looked at sheet.png whole, and at the stitches of the R that lint flags.
+- Lessons / gotchas for future agents: the first try wrapped "McKenzie" (M on top of the logo, the rest from the far end) without any engine error. Engine SVG output has transforms, and lint read raw `d` as 20 mm satin stitches against a 3.1 mm longest decoded stitch. A suggested font that fits the box can still fail on a cap: Bluenesia Satin's script hairlines sew 0.01-0.32 mm at 36 %. Design lessons are in skills/embroidery-digitization/SKILL.md §16, "Personalized cap sets".
+- Follow-up tasks added to ROADMAP: P6-8a (lint width false positive on wrapped-rail glyphs), P6-8b (fit names by cap height so a set shares a letter height); both done in the same branch, see below
+- Needs Ruky to test on a machine?: yes, worth it: sew one name (e.g. 003-McKenzie_original.dst) on a structured cap, to see the name-first order and the center-walk name columns
+
+### P6-8a / P6-8b — engine-paired satin width in lint; one letter height for a name set
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 6 gate thread)
+- Branch / PR: `claude/project-thread-j1whnw` / PR #28 (with P6-8)
+- Status: done
+- What changed: P6-8a: artifact/gate.py `sectioned_widths` cuts both rails at the rungs and pairs each section at equal fractions, as lib/elements/satin_column.py plot_points_on_rails does over flattened_sections. check_satin uses it for the narrowest width of open satins that have rungs. No rungs, rungs in a different order on each rail, or closed rings fall back to nearest-point. The widest width keeps the nearest-point reading, because paired distance is never below nearest-point and could only add errors there. P6-8b: `font batch --height-by cap` holds the capital height of an "H" (sewn in the same engine call) to `--max-height-mm`, and rows gain `cap_height_mm`. The gate runs with it, and the logo is now 35 mm so Jo Ann's descender still fits the cap.
+- How it was verified: tests/test_gate_sectioned_width.py (6). The spike satin reads 0.35 mm paired against 0.30 nearest-point, and the engine sews 0.45 (so both are lower bounds, paired the closer). There is a fallback test, a real pinch still fails, and the engine-rendered TT Directors R passes with a nearest-point control under 0.5 mm. Lint on the 5 reference designs and the SUMMIT logo, before and after: no error changed; on small_lettering some width_narrow warnings moved by sampling. tests/test_batch_template.py gains a fake-engine and an engine test for --height-by: the extent-mode control gives Jo Ann a smaller scale, and cap mode gives one scale. The gate was rerun: all 5 lint with no errors, and the sheet was checked whole.
+- Lessons / gotchas for future agents: a width metric that ignores the engine's rail pairing can't tell "the other rail" from "another part of the same letter". Read the engine's pairing before tuning a threshold.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
