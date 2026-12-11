@@ -47,7 +47,9 @@ LAYDOWN_ID = "laydown"
 
 
 def is_laydown_id(i: str | None) -> bool:
-    return bool(i) and (i == LAYDOWN_ID or i.startswith(LAYDOWN_ID + "_part"))
+    # laydown, laydown_part1, laydown_edge, laydown_part1_edge
+    return bool(i) and (i == LAYDOWN_ID or i.startswith(LAYDOWN_ID + "_part")
+                        or i == LAYDOWN_ID + "_edge")
 LAYDOWN_LABEL = "Laydown"
 RUN_HALF_WIDTH_MM = 0.5
 
@@ -61,6 +63,23 @@ PRESETS = {
 DEFAULT = ("open", 1.5, 1.5)
 BRIDGE_MM = 1.0
 ANGLE = 45.0
+
+# Outline of each piece. contour (default): the grown art itself, so the
+# laydown follows the design 1-1.5 mm out and leaves the negative space bare
+# (Ruky's second review: a hull bridged the wave's troughs, made a hexagon round
+# the flower and blocks round the text, and unless the thread matches the towel
+# exactly that lattice shows). "follow" is the old name. smooth: notches
+# narrower than 2 x SMOOTH_MM closed, counters filled; hull: the convex hull
+# of each piece (one band per line of text, the first review's ask).
+SHAPES = ("contour", "follow", "smooth", "hull")
+SHAPE = "contour"
+SMOOTH_MM = 4.0
+# A running stitch round each piece just inside its edge tacks the open rows'
+# ends down, so the laydown's edge is a line, not the staircase a 1.5 mm grid
+# leaves at 45 degrees. Stroke paint makes it a running stitch
+# (lib/elements/utils/nodes.py node_to_elements -> Stroke; stroke.py
+# stroke_method default running_stitch, running_stitch_length_mm default 2.5).
+EDGE_INSET_MM = 0.3
 
 
 def preset(fabric: str | None) -> tuple[str, float, float]:
@@ -112,6 +131,38 @@ def footprint(root, mm_per_uu: float, *, margin_mm: float, bridge_mm: float = BR
         b = bridge_mm / mm_per_uu
         g = g.buffer(b, join_style=1).buffer(-b, join_style=1)
     return g.simplify(0.05 / mm_per_uu)
+
+
+def silhouette(geom, shape: str, mm_per_uu: float, *, smooth_mm: float = SMOOTH_MM):
+    """The footprint's pieces reshaped to a smooth outline (see SHAPES).
+    Pieces whose new outlines overlap are merged into one."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    if shape in ("contour", "follow"):
+        return geom
+    out = []
+    for p in pieces(geom):
+        if shape == "hull":
+            q = p.convex_hull
+        elif shape == "smooth":
+            r = smooth_mm / mm_per_uu
+            q = p.buffer(r, join_style=1).buffer(-r, join_style=1)
+            q = unary_union([Polygon(x.exterior) for x in getattr(q, "geoms", [q])])
+        else:
+            raise ValueError(f"unknown laydown shape {shape!r}")
+        out.append(q.union(p))
+    return unary_union(out).simplify(0.05 / mm_per_uu)
+
+
+def edge_d(piece, mm_per_uu: float, inset_mm: float = EDGE_INSET_MM) -> str | None:
+    """A closed running line just inside the piece's outer edge."""
+    q = piece.buffer(-inset_mm / mm_per_uu, join_style=1)
+    polys = [g for g in getattr(q, "geoms", [q]) if not g.is_empty]
+    if not polys:
+        return None
+    ring = max(polys, key=lambda g: g.area).exterior
+    c = list(ring.coords)
+    return "M " + " L ".join(f"{x:.4f},{y:.4f}" for x, y in c)
 
 
 def pieces(geom) -> list:

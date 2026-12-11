@@ -266,3 +266,49 @@ class TestAgainstTheEngine:
         d = _cli("export", "worksheet", "--project", str(proj), "--format", "pes",
                  "--out", str(tmp_path / "w.pdf"))
         assert d["format"] == "pes" and len(d["threads"]) == 3
+
+
+# --- P7-9 second review: label the laydown thread for the operator ----------
+
+class TestKnockdownLabel:
+    TL = ws.parse_threadlist(THREADLIST)
+
+    def test_own_block_is_labelled_and_noted(self):
+        first = self.TL["threads"][0]["hex"]
+        d = ws.build(self.TL, _machine(300, 900, 600), {"context": {}}, title="t",
+                     fmt="dst", spm=800, laydown={"color": first.upper(), "own_block": True})
+        assert d["threads"][0]["role"] == "knockdown"
+        assert ws._thread_label(d["threads"][0]).startswith("Knockdown (match fabric)")
+        assert any("matches the garment" in n for n in d["notes"])
+        assert "role" not in d["threads"][1]
+
+    def test_shared_thread_says_so(self):
+        d = ws.build(self.TL, _machine(300, 900, 600), {"context": {}}, title="t",
+                     fmt="dst", spm=800, laydown={"color": "#123456", "own_block": False})
+        assert d["threads"][0]["role"] == "knockdown+art"
+        assert ws._thread_label(d["threads"][0]).endswith("+ knockdown")
+
+    def test_laydown_thread_from_the_document(self):
+        from lxml import etree
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg">'
+               '<path id="laydown" d="M0,0 H9 V9 Z" style="fill:#ffffff;stroke:none"/>'
+               '<path id="laydown_edge" d="M1,1 H8" style="fill:none;stroke:#ffffff"/>'
+               '<path id="a" d="M2,2 H7 V7 Z" fill="#222222"/></svg>')
+        root = etree.fromstring(svg)
+        assert ws.laydown_thread(root) == {"color": "#ffffff", "own_block": True}
+        root[2].set("fill", "#FFFFFF")
+        assert ws.laydown_thread(root)["own_block"] is False
+        root.remove(root[0]); root.remove(root[0])
+        assert ws.laydown_thread(root) is None
+
+
+@needs_engine
+def test_knockdown_label_end_to_end(tmp_path):
+    svg, proj = tmp_path / "small_lettering.svg", tmp_path / "p.json"
+    shutil.copy(REF / "small_lettering.svg", svg)
+    _cli("document", "open", "--svg", str(svg), "--project", str(proj))
+    _cli("document", "set-context", "--project", str(proj), "--set", "garment_color=#ffffff")
+    _cli("tools", "laydown", "--project", str(proj))
+    d = _cli("export", "worksheet", "--project", str(proj), "--out", str(tmp_path / "w.pdf"))
+    assert d["threads"][0]["role"] == "knockdown" and d["threads"][0]["hex"] == "#ffffff"
+    assert "role" not in d["threads"][1]

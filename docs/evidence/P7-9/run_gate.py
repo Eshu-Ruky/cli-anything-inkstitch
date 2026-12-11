@@ -1,8 +1,10 @@
 """P7-9 gate: every Phase 7 tool on the reference designs, as a shop would chain them.
 
 Per design: record the garment (context), apply the fabric (P7-1), add a
-laydown on pile/stretch (P7-5), overlap and knock out (P7-2, P7-3), sequence
-with branching (P7-4, --cap on the cap), then lint, density, export, the
+laydown on pile/stretch (P7-5; letter spacing first on small towel text),
+overlap and knock out (P7-2, P7-3), sequence with branching (P7-4, --cap on
+the cap), untrimmed connectors between letters (optimize-trims --lettering),
+then lint, density, export, the
 production worksheet (P7-6) and the realistic preview or cap mockup (P7-7).
 round_patch is also grown to 150 mm and split for a 100x100 hoop (P7-8).
 Every step's payload goes to summary.json; "before" is the reference as it is.
@@ -42,6 +44,10 @@ RECIPES = {
 }
 
 
+# letter spacing added for small text on pile (mm), P7-9 review
+SPACING = {"small_lettering": [("text0", 0.4), ("text1", 0.6)]}   # 6 mm and 4 mm lines
+
+
 def run(*a, check=True):
     r = subprocess.run([*CLI, *a], capture_output=True, text=True)
     if check and r.returncode:
@@ -75,6 +81,7 @@ def measure(proj, work, tag):
 
 def gate_design(design, out, work):
     ctx, fabric, laydown, seq, picture = RECIPES[design]
+    spacing = SPACING.get(design)
     svg = work / f"{design}.svg"
     shutil.copy(REF / f"{design}.svg", svg)
     proj = str(work / f"{design}.json")
@@ -87,6 +94,10 @@ def gate_design(design, out, work):
     d = run("document", "set-fabric", fabric, "--project", proj)
     steps["set_fabric"] = {"from": d["from"], "changed": len(d["recalculated"]),
                            "kept": d["kept_hand_set"]}
+    if spacing:      # small text on pile: air between letters first (P7-9a)
+        steps["letter_spacing"] = [run("tools", "letter-spacing", "--project", proj,
+                                       "--id", line, "--add-mm", str(mm))["lines"][0]
+                                   for line, mm in spacing]
     if laydown:
         steps["laydown"] = run("tools", "laydown", "--project", proj)["laydown"]
     d = run("tools", "auto-overlap", "--project", proj, check=False)
@@ -98,6 +109,10 @@ def gate_design(design, out, work):
     d = run("tools", "sequence", "--project", proj, *seq, check=False)
     steps["sequence"] = {k: d.get(k) for k in ("branched", "not_branched", "trims_removed",
                                                "moved", "order", "error") if k in d} or d
+    d = run("tools", "optimize-trims", "--project", proj, "--lettering", check=False)
+    steps["optimize_trims"] = {"routed": [(r["id"], r["next"], r["connector_mm"])
+                                          for r in (d.get("lettering") or {}).get("routed", [])],
+                               "stripped": d.get("stripped")}
     row["steps"] = steps
     row["after"] = measure(proj, work, f"{design}_after")
     ws = out / f"{design}_worksheet.pdf"

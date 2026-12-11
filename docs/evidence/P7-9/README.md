@@ -8,7 +8,9 @@ through Phase 7 the way a shop would:
 2. `document set-fabric` (P7-1) — cap, twill, towel, knit, fleece.
 3. `tools laydown` (P7-5) — on the towel, knit and fleece designs.
 4. `tools auto-overlap`, `tools auto-knockout` (P7-2, P7-3).
-5. `tools sequence --branch` (P7-4; `--cap --branch` on the cap).
+5. `tools sequence --branch` (P7-4; `--cap --branch` on the cap), then
+   `tools optimize-trims --lettering` (P7-9b; `tools letter-spacing` before
+   the laydown on small towel text, P7-9a).
 6. `validate lint`, `preview density`, `export file` (DST, decoded).
 7. `export worksheet` (P7-6) and `preview realistic` / `preview cap-mockup` (P7-7).
 8. round_patch grown to 150 mm and `multihoop split` for a 100 × 100 hoop (P7-8).
@@ -17,7 +19,7 @@ through Phase 7 the way a shop would:
 `out/summary.json`; `out/sheet.png` shows each design before and after,
 whole, on its garment colour.
 
-## Results
+## Results (first run, PR #37)
 
 | design | garment / fabric | stitches | trims | colour changes | density peak /mm² | longest thread mm |
 |---|---|---|---|---|---|---|
@@ -88,3 +90,58 @@ from chaining the tools.
   columns renders fat letters with closed counters in small_lettering
   (`out/sheet.png`). The render simulates no fabric pull, so whether the comp
   is right on terry needs a towel sew-out.
+
+## After Ruky's review (2026-12-11)
+
+Ruky scored the first run 6.5/10: too many trims in the lettering (19 on 17
+characters), a jagged letter-hugging laydown, closed counters in "EST 2026"
+on the towel, seams in the multi-hoop fills and in wide_shape. The first
+three are fixed here; the seams are P7-9c and P7-9d (parallel work).
+`out/` now holds the re-run:
+
+| design | stitches | trims | colour changes | density peak /mm² | longest thread mm |
+|---|---|---|---|---|---|
+| cap_logo | 4874 → 5806 | 3 → 3 | 2 → 2 | 28 → 32 | 3.31 → 3.91 |
+| round_patch | 9104 → 8579 | 0 → 0 | 1 → 1 | 28 → 24 | 4.13 → 4.53 |
+| small_lettering | 1527 → 2142 | 17 → **12** (was 19) | 0 → 1 | 24 → **28** (was 32) | 3.01 → 3.11 |
+| tight_curves | 1668 → 2482 | 0 → 2 | 1 → 2 | 28 → 32 | 3.61 → 4.21 |
+| wide_shape | 2627 → 4232 | 0 → 3 | 2 → 3 | 32 → 20 | 14.09 → 14.90 |
+
+Still no lint or density errors on any design.
+
+- **Trims (P7-9b)**: 7 of the 16 same-colour trims between small_lettering's
+  letters are now connectors of 1.2-2.6 mm (each next letter starts at its
+  nearest point and walks under its column to its drawn start). The other 9
+  stay: their next letter is 3.7-6.7 mm away (o→o, o→k, n→N, 2→0→2→6, ...),
+  past the engine's collapse_len, where an untrimmed connector would be a
+  hanging jump. 12 trims = 9 between letters, 1 at the colour change, 2 after
+  the laydown pieces. The connectors are thread on the fabric and show on a
+  contrasting garment (black on the white towel at k→l, E→S);
+  `--max-connector-mm 1` keeps only the ones the letter edges hide.
+- **Laydown (P7-9e)**: one convex outline per line of text (843 mm² against
+  676 for the letter-hugging footprint) with a running edge 0.3 mm inside,
+  so the open rows end on a clean line. tight_curves' snake gets one band
+  under the whole wave, the flower a hexagon.
+- **Small text on pile (P7-9a)**: towel satins under 2 mm now get 0.25 mm
+  comp a side instead of 0.5, and the lines are spread by 0.4 mm per letter
+  gap (`tools letter-spacing`): the counters of E, 0, 2, 6 are open in the
+  render and the density peak fell to 28. The numbers are starting points
+  for the towel sew-out, not measurements.
+
+## After Ruky's second review (2026-12-11)
+
+- **Laydown back to a contour**: the hull bridged the wave's troughs, made a
+  hexagon round the flower and blocks round the text; unless the laydown
+  thread matches the garment exactly, that lattice in the negative space
+  shows. Default `--shape contour` (the art grown 1-1.5 mm), still with the
+  running edge; `hull` and `smooth` stay as options. Laydown areas:
+  small_lettering 843 → 719 mm², tight_curves 1333 → 939, wide_shape
+  2478 → 2236.
+- **Worksheet**: thread 1 reads "Knockdown (match fabric)" with a note to
+  sew it in a thread matching the garment (`out/small_lettering_ws.png`).
+- **Small text on pile**: comp 0.25 → 0.15 mm a side under 2 mm wide
+  (Wilcom's figure for a 2 mm column), satin spacing no closer than 0.5 mm
+  there, and "EST 2026" (4 mm) spread 0.6 mm per gap ("Brooklyn NY" 0.4).
+  small_lettering 2036 stitches, 12 trims, peak 28/mm².
+- wide_shape's blue split bar: P7-9d (its thread found the lines move with
+  the render dpi, so they are render aliasing, not stitches; being checked).
