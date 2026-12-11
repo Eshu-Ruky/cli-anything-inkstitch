@@ -1299,7 +1299,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-1 — 3D puff
 - Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
-- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
 - Status: done (sew-out open: P8-1a)
 - What changed: `tools puff` (commands/puff.py, embroidery/puff.py) and `skills/3d-puff/SKILL.md`. Puff settings per column, feathered end caps (`<id>_puff_cap_start|end`, outer rail 0.5 mm past the end, inner rail 1.5 mm in, tapered 20 %, `random_width_decrease_percent="0 40"`), joined ends detected geometrically, puff moved after every flat element (transforms recomputed) and `stop_after` on the last flat element. Design context `puff`.
 - How it was verified: tests/test_puff.py (25; engine: rail gap 0.40 → 0.18, no insets on a straight column vs 60+ in the control, one 4 mm centre run, caps reach 0.5 mm past each end with a scattered inner edge, DST colour changes + stops +1 with the stop). Whole plan of puff_demo looked at (docs/evidence/P8-1/sheet.png).
@@ -1309,7 +1309,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-4 — raised satin lettering
 - Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
-- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
 - Status: done (sew-out open: P8-4a)
 - What changed: `tools raise-lettering` (commands/raised.py, embroidery/raised.py): padded (pads `<id>_raise_pad<k>` before each column, clipped across the column at junctions) or puff (run_puff, non-strict). `tools puff` keeps auto_satin travel (`path_type="satin-underpath"`) with the puff.
 - How it was verified: tests/test_raised.py (16; engine: three penetration widths 33.0/33.4/33.8, 2.5× stitches; junction peak density lower with clipping than without). DejaVu Sans Bold PUFF 25 mm: peak 28 → 36 unclipped (44 at 4 layers) → 28 clipped. Whole-line renders looked at.
@@ -1319,7 +1319,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-5 — texture effects
 - Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
-- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
 - Status: done
 - What changed: `tools carve` (engine pattern markers: lines `<id>_carve` with pattern_interval/offset, `--emboss` shapes as fill patterns, target wrapped in `<id>_texture`) and `tools hand-stitch` (commands/texture.py, embroidery/texture.py).
 - How it was verified: tests/test_texture.py (13; engine: 150+ penetrations on carving lines vs under 10, emboss leaves < 10 points inside vs 50+, a 16 mm float; hand run step sd > 0.3 vs < 0.05, 0.1-0.4 mm off the line; satin width varies). Sheet looked at (docs/evidence/P8-5).
