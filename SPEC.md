@@ -476,6 +476,7 @@ font import         --name <name>  --source-dir <abs>  --output-dir <abs>
                     [--description <str>]  [--keywords <str>]
                     [--dry-run]
 font set-baseline   --font-dir <abs>  --char <char>  --shift-mm <f>
+font align          --font-dir <abs>  [--no-baseline]  [--spacing/--no-spacing]  [--gap-mm <f>]  [--kern-closure <0-1>]  [--dry-run]   # baseline by letter shape, even gaps, kerning (P6-7); also `font import --align`
 font add-glyph      --font-dir <abs>  --char <char>  --file <abs>
 font remove-glyph   --font-dir <abs>  --char <char>
 font batch         --font <name|dir>  --names <txt|csv>  [--column <c>]  (--max-width-mm <f>|--max-height-mm <f>)  --out-dir <dir>  [--formats dst,...]  [--align ...]  [--trim ...]  [--suggest N]   # one fitted file per name (P6-1); fonts that fit for names that don't (P6-2)
@@ -501,6 +502,7 @@ font import-bx-pack --bx-dir <abs>  --exp-dir <abs>  --output-dir <abs>
 |---|---|
 | `init` | Create a blank Inkstitch font directory (→ SVG skeleton + `font.json`) |
 | `import` | Import per-letter embroidery files into a complete font package |
+| `align` | Baseline by letter shape (heights measured from the font's own letters) and spacing: even box gap, word space, kerning pairs from facing profiles; defaults are medians over the shipped fonts (P6-7, font_format/align.py) |
 | `set-baseline` | Per-glyph vertical shift correction; cumulative, stored in `font.json["baseline_overrides"]`. Positive `--shift-mm` moves the glyph up. |
 | `add-glyph` | Add or replace a single glyph from an embroidery file |
 | `remove-glyph` | Remove a glyph from an existing font |

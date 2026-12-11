@@ -852,11 +852,16 @@ def _generate_preview_png(
                    "--baseline-method=reference-letter.  All other glyphs are shifted so "
                    "their visual bottom aligns with this letter's visual bottom.  "
                    "Good choices: 'x' (x-height), 'H' (cap-height).")
+@click.option("--align", "do_align", is_flag=True, default=False,
+              help="After importing, run `font align`: every letter placed on the baseline by its "
+                   "shape (descenders hung from the measured x-height, round letters centred) and, "
+                   "unless --script, even spacing with kerning. For letters digitized one file at "
+                   "a time with no shared origin. Its report is under `align`.")
 @click.pass_context
 def font_import(ctx, name, source_dirs, output_dir, pick_ext, size_mm, stitch_length_mm,
                 baseline_from_bottom_mm, skip_alts, is_script, bx_file, advance_padding,
                 per_char, sortable, description, keywords, dry_run,
-                baseline_method, reference_letter, stitch_mode):
+                baseline_method, reference_letter, stitch_mode, do_align):
     """Create an Inkstitch font by importing per-letter embroidery files (DST, PES, etc.).
 
     Each file in SOURCE_DIR is matched to a character via its filename. Supported
@@ -1287,6 +1292,15 @@ def font_import(ctx, name, source_dirs, output_dir, pick_ext, size_mm, stitch_le
             result["reference_letter"] = reference_letter[0]
     if import_warnings:
         result["warnings"] = import_warnings
+    if do_align:
+        # baseline: a BX file already places every letter from Embrilliance's own data
+        result["align"] = _run_align(odir, do_baseline=bx_offsets is None,
+                                     do_spacing=not is_script, gap_mm=None, closure=None,
+                                     dry_run=False)
+        try:
+            _generate_preview_png(odir, _load_font_json(odir), _load_font_svg(odir))
+        except Exception as e:  # noqa: BLE001
+            result["preview_error"] = str(e)
     emit(ctx, result)
 
 
@@ -2119,3 +2133,87 @@ def font_import_sheet(ctx, sheet, chars, name, output_dir, size_mm, ttf, descrip
                "below_baseline_mm": {c: v for c, v in below.items() if abs(v) >= 0.25},
                "spacing": "ttf side bearings" if spaced else "stitched width + 2 px",
                "split_dir": str(work) if keep_split else None})
+
+
+# ---------------------------------------------------------------------------
+# font align — baseline and spacing for letters digitized one file at a time (P6-7)
+# ---------------------------------------------------------------------------
+
+@font.command("align")
+@click.option("--font-dir", "font_dir", required=True, type=click.Path(exists=True, file_okay=False),
+              help="Font directory (font.json + ltr.svg), e.g. from `font import`.")
+@click.option("--baseline/--no-baseline", "do_baseline", default=True, show_default=True,
+              help="Put every letter on the baseline by its shape: flat feet on the line, flat "
+                   "tops on the measured cap/x-height line, round letters centred on their band, "
+                   "descenders hung from the x-height.")
+@click.option("--spacing/--no-spacing", "do_spacing", default=None,
+              help="Set side bearings, advances, word space and kerning pairs. "
+                   "Default on, off for fonts with a 'script' keyword (joined letters).")
+@click.option("--gap-mm", "gap_mm", type=float, default=None,
+              help="Gap between letter boxes. Default: the shipped fonts' median, "
+                   "0.097 × cap height.")
+@click.option("--kern-closure", "closure", type=float, default=None,
+              help="Share of the extra room two facing letters leave (A|V, T|o) that kerning "
+                   "takes back, 0-1. Default: the shipped fonts' median 0.459; 0 = no kerning.")
+@click.option("--dry-run", is_flag=True, help="Report the plan; write nothing.")
+@click.pass_context
+def font_align(ctx, font_dir, do_baseline, do_spacing, gap_mm, closure, dry_run):
+    """Align a font built from separate letter files: one baseline, even spacing, kerning.
+
+    Every height is measured from the font's own letters (H/E/... for caps,
+    x/z/n/... for x-height, h/k/l for ascenders), so nothing assumes a
+    proportion. Letters the rules don't know (symbols, marks below) are kept
+    where they were and listed under `kept`. Run it again after adding glyphs.
+    """
+    if closure is not None and not 0 <= closure <= 1:
+        raise UserError("--kern-closure must be between 0 and 1")
+    emit(ctx, _run_align(Path(font_dir), do_baseline, do_spacing, gap_mm, closure, dry_run))
+
+
+def _run_align(fdir: Path, do_baseline: bool, do_spacing, gap_mm, closure, dry_run: bool) -> dict:
+    """`font align` on a font directory; returns the payload."""
+    from cli_anything_inkstitch.font_format import align as al
+
+    meta = _load_font_json(fdir)
+    tree = _load_font_svg(fdir)
+    root = tree.getroot()
+    if do_spacing is None:
+        kw = meta.get("keywords") or []
+        kw = " ".join(kw) if isinstance(kw, list) else str(kw)
+        do_spacing = "script" not in kw.lower()
+        spacing_note = None if do_spacing else "script font: spacing left as is (--spacing to force)"
+    else:
+        spacing_note = None
+    baseline_y = _get_font_baseline_y(tree)
+    plan, placed = al.plan_font(root, baseline_y, baseline=do_baseline, spacing=do_spacing,
+                                gap_mm=gap_mm, closure=closure)
+    if not placed:
+        raise UserError(f"no GlyphLayer-* groups with paths in {font_svg_path(fdir).name}")
+    old_kern = len(meta.get("kerning_pairs") or {})
+    guides = {}
+    if not dry_run:
+        al.apply_plan(root, meta, plan)
+        if do_baseline:
+            guides = al.update_guides(root, plan, placed)
+        _save_font_svg(tree, fdir)
+        _save_font_json(fdir, meta)
+    mm = lambda v: None if v is None else round(v / al.PX_PER_MM, 2)  # noqa: E731
+    top = sorted(plan.kerning.items(), key=lambda kv: -kv[1])[:10]
+    result = {
+        "font_dir": str(fdir),
+        "dry_run": bool(dry_run),
+        "glyphs": len(placed),
+        "bands_mm": {k: mm(v) for k, v in plan.bands.items()},
+        "overshoot_mm": {k: mm(v) for k, v in plan.overshoot.items()},
+        "baseline": ({c: {"rule": plan.rule[c], "moved_mm": mm(plan.dy[c])}
+                      for c in sorted(plan.rule)} if do_baseline else None),
+        "kept": plan.kept,
+        "gap_mm": mm(plan.gap_px),
+        "word_space_mm": mm(plan.space_px),
+        "kerning_pairs": len(plan.kerning) if do_spacing else None,
+        "kerning_pairs_replaced": old_kern if (do_spacing and plan.advance) else 0,
+        "largest_kerning_mm": {k: mm(v) for k, v in top},
+        "guides_mm_above_baseline": guides,
+        "warnings": plan.warnings + ([spacing_note] if spacing_note else []),
+    }
+    return result

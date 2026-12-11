@@ -283,8 +283,16 @@ def compose(font: Font, text: str, *, height_mm: float | None = None,
             pen_x += space_adv
             prev_char = None
             continue
+        # Engine layout (lib/lettering/font.py Font._render_glyph): kerning key
+        # "a b", legacy "ab"; with an explicit advance, min_x is the left side
+        # bearing (left edge at pen + min_x after the first glyph of a line) and the
+        # pen moves by advance - min_x. `font align` writes fonts in that model.
+        explicit = ch in adv_map and adv_map[ch]
         if prev_char is not None:
-            pen_x -= float(kern.get(prev_char + ch, 0.0))
+            k = kern.get(f"{prev_char} {ch}")
+            pen_x -= float(kern.get(prev_char + ch, 0.0) if k is None else k)
+            if explicit:
+                pen_x += glyph.min_x
         dx = pen_x - glyph.min_x
         dy = line * font.leading - font.baseline_y
         # bake: translate within the font, then scale, then move to at_px
@@ -297,7 +305,7 @@ def compose(font: Font, text: str, *, height_mm: float | None = None,
         if glyph.elements:
             ends["glyph"].append(len(placed) - 1)
         adv = float(adv_map.get(ch) or (glyph.width + tracking))
-        pen_x += adv
+        pen_x += adv - (glyph.min_x if explicit else 0.0)
         max_x = max(max_x, pen_x)
         prev_char = ch
     if trim != "none" and placed:
