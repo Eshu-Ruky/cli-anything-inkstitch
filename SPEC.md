@@ -314,6 +314,7 @@ tools flip-satin            --project <abs>  --id <svg-id>
 tools auto-run              --project <abs>  --ids <id,id,…>     # auto-route running stitches
 tools break-apart           --project <abs>  --id <svg-id>       # for compound paths
 tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-threshold-mm 1.35] [--satin-threshold-mm 1.35]
+tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
                             [--keep-fills] [--keep-strokes] [--keep-satins] [--keep-empty-groups] [--dry-run]
                             # engine Cleanup (lib/extensions/cleanup.py); payload `removed` / dry-run `would_remove` (ids)
 ```
@@ -369,6 +370,10 @@ preview generate   --project <abs>  --out <abs.svg>  [--ids <id,id,…>]
 preview stats      --project <abs>  [--ids <id,id,…>]            # JSON: stitch count, jump count, color stops, est. time
 preview density    --project <abs>  [--cell-mm 1.0] [--warn 20] [--error 35] [--out <png>]  # low/ok/high heat map
 ```
+
+#### `tools sequence --branch` (P7-4)
+
+Branching: between consecutive units of one colour, a running-stitch travel is inserted wherever every fill and satin sewn from the next unit to the end of the document (shrunk by `--inset-mm`) covers the whole route, and the departing unit's `trim_after` goes. Travels are plain strokes in the run's colour, placed in document order between the units they join, marked `data-branch-travel="trim|none"` (the trim they replaced). They are not written as `inkstitch:path_type="autorun-underpath"` because `tools auto-run` strips every such element. Each `--branch` run strips the earlier travels first and restores their trims, so it is repeatable. Alone, each run is ordered greedily (nearest hidden-reachable unit, smaller covers first, every start tried for runs of up to 12); with `--cap` the cap order is kept; with `--keep-order` nothing moves. Routes over `--max-travel-mm` keep their trim. Payload: `branch {travels[{from,to,travel,length_mm,replaced_trim}], not_branched[{from,to,reason,trimmed}], replaced_trims, stripped_old_travels, runs_reordered}`. Engine readers are cited in `embroidery/branching.py`.
 
 `preview density` judges the engine's plan two ways. **Low** marks art (filled shapes, satin columns) that the thread covers less than 0.37 mm / 0.6 mm = 0.617 of. It draws each stitch 0.37 mm wide, the engine's render thread (`lib/svg/rendering.py stitch_height`), and 0.6 mm is where rows of that thread start to show fabric (the reviewed row-spacing range). Only cells at least 75% inside the art are judged. **High** marks needle-penetration hotspots, as in `tools density-map`. The payload has `coverage {judged_cells, low_cells, low_share, median_coverage}`, `low` regions (`area_mm2`, `coverage`, `bbox_mm`), `high` regions and `heatmap` (a PNG: blue low, green ok, red high, grey edge cells). Running stitches have no area and are not judged.
 
