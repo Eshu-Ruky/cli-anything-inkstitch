@@ -35,6 +35,17 @@ part of it that the engine reads is written the way the engine reads it:
 Pieces of a cut object overlap by ``seam_overlap_mm`` across the seam (each
 side is cut on a line shifted that far into the other frame), so a small
 rehooping error shows as a slightly thicker seam, not as bare fabric.
+
+Tatami fills get more (P7-9c). Their rows end on the seam, and rows that
+end on one straight line show any rehooping shift as a straight gap or
+ridge. So a fill whose rows cross the seam is cut on a *staggered* line
+(``staggered_seam``: bands along the seam, each offset across it by a
+golden-ratio sequence, joined by steps that run along the rows so no row is
+cut into slivers) and its pieces overlap by ``fill_seam_overlap_mm``
+(default 2): tatami rows also pull in at their ends, so a 1 mm overlap is
+mostly used up before the fabric moves. A fill whose rows run along the
+seam keeps a straight cut: there the seam is the side of a row, and a
+stagger would cut every row near it into short sections.
 """
 
 from __future__ import annotations
@@ -56,6 +67,9 @@ XLINK_HREF = f"{{{XLINK_NS}}}href"
 MARK_ID_PREFIX = "hoop_align_"
 ORIGIN_ID_PREFIX = "hoop_origin_"
 FIT_TOL_MM = 0.5        # see split(): bezier refit of engine-cut satin pieces
+# rows that cross a seam at less than this run along it: no stagger
+STAGGER_MIN_CROSS_DEG = 30.0
+_GOLDEN = (math.sqrt(5) - 1) / 2
 
 
 @dataclass
@@ -201,6 +215,114 @@ def coverage_shape(elem, mm_per_uu: float):
     return unary_union([LineString(s) for s in subs]).buffer(pad)
 
 
+# -- staggered fill seams (P7-9c) ---------------------------------------------------
+
+def tatami_row_angle(elem) -> float | None:
+    """Direction of a tatami fill's rows in root user units, degrees in
+    [0, 180); None for any other fill method (no straight rows to stagger).
+
+    The engine reads ``inkstitch:angle`` in degrees (``lib/elements/
+    fill_stitch.py FillStitch.angle``) and lays rows along
+    ``InkstitchPoint(-1, 0).rotate(-angle)`` (``lib/stitches/fill.py
+    intersect_region_with_grating``) over the element's shape, which is
+    already transformed into document space (the element's own rotation does
+    not turn its rows): direction (cos a, -sin a). Root user units differ
+    from the engine's px by the viewBox scale only, which keeps angles
+    (a non-uniform viewBox scale would not; px-unit documents have none).
+    The fill method is ``inkstitch:fill_method``; the default and its
+    pre-rename alias are mined (``schema/probe.py fill_method_aliases``).
+    """
+    from cli_anything_inkstitch.schema.probe import fill_method_aliases
+    method = elem.get(f"{{{INKSTITCH_NS}}}fill_method")
+    if method and method not in fill_method_aliases():
+        return None
+    try:
+        a = math.radians(float(elem.get(f"{{{INKSTITCH_NS}}}angle") or 0))
+    except ValueError:
+        a = 0.0
+    dx, dy = math.cos(a), -math.sin(a)
+    return math.degrees(math.atan2(dy, dx)) % 180.0
+
+
+def crossing_angle(row_deg: float, axis: int) -> float:
+    """Angle (0..90) between rows and a seam line: axis 0 = a vertical seam
+    (x = const), axis 1 = a horizontal one."""
+    seam_deg = 90.0 if axis == 0 else 0.0
+    d = abs(row_deg - seam_deg) % 180.0
+    return min(d, 180.0 - d)
+
+
+def staggered_seam(axis: int, at: float, lo: float, hi: float, row_deg: float,
+                   amplitude: float, band: float):
+    """The seam ``coord[axis] == at`` from ``lo`` to ``hi`` along it, as a
+    polyline that moves across the seam by up to ``amplitude``/2 either way.
+
+    It runs in bands ``band`` long; band k sits ``amplitude * (frac(k*g) -
+    1/2)`` across the seam (g the golden ratio: neighbouring bands always
+    differ by at least ~0.24 amplitude, and no pattern repeats to read as a
+    texture). Bands are joined by steps along the row direction, so a row
+    meets the seam once, as with a straight cut, instead of being cut into
+    slivers. Returns None when the polyline would not be simple (a step so
+    long along the rows that it runs back over an earlier band): the caller
+    then cuts straight.
+    """
+    from shapely.geometry import LineString
+    t = math.radians(row_deg)
+    # row direction in (across, along) components
+    rx, ry = math.cos(t), math.sin(t)
+    r_across, r_along = (rx, ry) if axis == 0 else (ry, rx)
+    if abs(r_across) < 1e-6:
+        return None
+    n = max(1, math.ceil((hi - lo) / band))
+    offs = [amplitude * (((k * _GOLDEN) % 1.0) - 0.5) for k in range(n)]
+    pts = []          # (across, along)
+    a = lo
+    for k in range(n):
+        c = at + offs[k]
+        if k == 0:
+            pts.append((c, a))
+        a_end = lo + (k + 1) * band if k < n - 1 else hi
+        a = max(a_end, a + band * 0.25)
+        pts.append((c, a))
+        if k < n - 1:
+            dc = offs[k + 1] - offs[k]
+            a += dc * r_along / r_across
+            pts.append((at + offs[k + 1], a))
+    if pts[-1][1] < hi:
+        pts.append((pts[-1][0], hi))
+    if not LineString(pts).is_simple:
+        return None
+    return [(c, al) if axis == 0 else (al, c) for c, al in pts]
+
+
+def _side_polygon(line, axis: int, side: int, far: float):
+    """The half-plane on ``side`` (-1: lower coord) of a seam polyline that
+    runs end to end along the seam axis, as a polygon reaching ``far``."""
+    from shapely.geometry import Polygon
+    first, last = line[0], line[-1]
+    if axis == 0:
+        x = -far if side < 0 else far
+        ring = list(line) + [(x, last[1]), (x, first[1])]
+    else:
+        y = -far if side < 0 else far
+        ring = list(line) + [(last[0], y), (first[0], y)]
+    return Polygon(ring).buffer(0)
+
+
+def _piece_side(points, line, axis: int, at: float, far: float) -> int:
+    """Which side of the seam polyline a cut piece lies on, by a point
+    inside it (a staggered cut leaves pieces whose far vertex is on the
+    wrong side of the straight line)."""
+    from shapely.geometry import Polygon
+    if len(line) == 2 or len(points) < 3:
+        return _side_of(points, axis, at)
+    piece = Polygon(points).buffer(0)
+    if piece.is_empty:
+        return _side_of(points, axis, at)
+    probe = piece.representative_point()
+    return -1 if _side_polygon(line, axis, -1, far).contains(probe) else 1
+
+
 # -- cutting -----------------------------------------------------------------------
 
 def _side_of(points, axis: int, at: float) -> int:
@@ -242,16 +364,24 @@ def _satin_cut_polyline(elem, line, axis: int):
     return pts
 
 
-def _cut_once(tree, elem, axis: int, at: float, session, bb):
+def _cut_once(tree, elem, axis: int, at: float, session, bb, stagger=None):
     """Pieces of ``elem`` (detached nodes) cut on the line coord[axis]==at,
-    each with its side. None when the element cannot be cut."""
+    each with its side. None when the element cannot be cut.
+
+    ``stagger`` = (amplitude, band, row_deg): a fill is cut on
+    ``staggered_seam`` instead of the straight line."""
     from cli_anything_inkstitch.artifact.design_model import _invert, _knife_satins
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
     from cli_anything_inkstitch.svg.knife import knife_fill, knife_run
     if etree.QName(elem.tag).localname != "path":
         return None
     kind = element_kind(elem)
-    line = _seam_line(axis, at, bb, pad=max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05 + 1.0)
+    pad = max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05 + 1.0
+    line = _seam_line(axis, at, bb, pad=pad)
+    if kind == "fill" and stagger is not None:
+        lo, hi = (bb[1] - pad, bb[3] + pad) if axis == 0 else (bb[0] - pad, bb[2] + pad)
+        line = staggered_seam(axis, at, lo, hi, stagger[2], stagger[0], stagger[1]) or line
+    far = 10 * (max(abs(v) for v in bb) + pad)
     if kind in ("fill", "run"):
         m = ctm_for(elem)
         local = [apply_matrix(_invert(m), x, y) for x, y in line]
@@ -264,7 +394,9 @@ def _cut_once(tree, elem, axis: int, at: float, session, bb):
             node.tail = None
             node.set("d", d)
             elem.addprevious(node)           # in place, so ctm_for sees the parent
-            side = _side_of([p for s in _flat_root_points(node) for p in s], axis, at)
+            subs = _flat_root_points(node)
+            side = (_piece_side(subs[0], line, axis, at, far) if subs and kind == "fill"
+                    else _side_of([p for s in subs for p in s], axis, at))
             node.getparent().remove(node)
             out.append((node, side))
         return out
@@ -283,19 +415,21 @@ def _cut_once(tree, elem, axis: int, at: float, session, bb):
     return None
 
 
-def cut_across_seam(tree, elem, axis: int, seam: float, overlap: float, session):
+def cut_across_seam(tree, elem, axis: int, seam: float, overlap: float, session,
+                    stagger=None):
     """Replace ``elem`` in the tree by its pieces on each side of the seam.
 
     Side -1 keeps what lies before ``seam + overlap/2``, side +1 what lies
     after ``seam - overlap/2``: the two sides overlap by ``overlap`` across
     the seam. Returns the new nodes (inserted where elem was, ids fresh,
-    labels suffixed) or None when the element cannot be cut.
+    labels suffixed) or None when the element cannot be cut. ``stagger``
+    as ``_cut_once``.
     """
     from cli_anything_inkstitch.svg import commands as vc
     bb = root_bbox(elem)
     kept = []
     for side, at in ((-1, seam + overlap / 2), (1, seam - overlap / 2)):
-        pieces = _cut_once(tree, elem, axis, at, session, bb)
+        pieces = _cut_once(tree, elem, axis, at, session, bb, stagger)
         if pieces is None:
             return None
         if not pieces:
@@ -488,12 +622,18 @@ def hoop_tree(work, frame: Frame, marks: list[dict], *, mark_color: str, mm_per_
 
 def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float = 20.0,
           seam_overlap_mm: float = 1.0, mark_mm: float = 6.0, session: dict | None = None,
-          cut: bool = True) -> dict:
+          cut: bool = True, fill_seam_overlap_mm: float | None = 2.0,
+          seam_stagger_mm: float = 3.0, stagger_band_mm: float = 2.0) -> dict:
     """Plan the hoopings and cut the work tree in place.
 
-    Returns {"frames", "seams", "marks", "cut", "unplaced", "mm_per_uu"}.
-    ``cut=False`` plans only (nothing is cut; elements needing a cut are
-    listed under "needs_cut").
+    Returns {"frames", "seams", "marks", "cut", "unplaced", "mm_per_uu",
+    "fill_seams"}. ``cut=False`` plans only (nothing is cut; elements
+    needing a cut are listed under "needs_cut").
+
+    Tatami fills are cut with ``fill_seam_overlap_mm`` of overlap (None:
+    ``seam_overlap_mm``), on a staggered line ``seam_stagger_mm`` wide when
+    their rows cross the seam (0: straight). "fill_seams" records, per cut,
+    which it got.
     """
     from cli_anything_inkstitch.svg.units import mm_per_user_unit
     root = tree.getroot()
@@ -507,14 +647,21 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
            max(b[2] for b in boxes.values()), max(b[3] for b in boxes.values()))
     fw, fh = field_w_mm / uu, field_h_mm / uu
     ov, sov = min_overlap_mm / uu, seam_overlap_mm / uu
+    fov = (seam_overlap_mm if fill_seam_overlap_mm is None else fill_seam_overlap_mm) / uu
+    amp, band = max(seam_stagger_mm, 0.0) / uu, max(stagger_band_mm, 0.1) / uu
+    if seam_overlap_mm < 0 or fov < 0:
+        raise ValueError("seam overlaps cannot be negative")
+    # how far a cut piece reaches past its seam: half the overlap, plus half
+    # the stagger for a fill
+    reach_max = max(sov, fov) / 2 + amp / 2
     if ov < mark_mm / uu + 2 / uu:
         raise ValueError(f"hoop overlap {min_overlap_mm:g} mm leaves no room for "
                          f"{mark_mm:g} mm alignment marks; use at least {mark_mm + 2:g} mm")
     cols = axis_tiles(dbb[0], dbb[2], fw, ov)
     rows = axis_tiles(dbb[1], dbb[3], fh, ov)
     frames = layout_frames(dbb, fw, fh, ov)
-    xseams = choose_seams(cols, [(b[0], b[2]) for b in boxes.values()], sov / 2 + 1e-6)
-    yseams = choose_seams(rows, [(b[1], b[3]) for b in boxes.values()], sov / 2 + 1e-6)
+    xseams = choose_seams(cols, [(b[0], b[2]) for b in boxes.values()], reach_max + 1e-6)
+    yseams = choose_seams(rows, [(b[1], b[3]) for b in boxes.values()], reach_max + 1e-6)
 
     def cell_of(x, y):
         c = sum(1 for s in xseams if x > s)
@@ -526,6 +673,7 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
     cut_report: dict[str, list[str]] = {}
     needs_cut, unplaced = [], []
     origin_of: dict[str, str] = {}
+    fill_seams: list[dict] = []
     while queue:
         e = queue.pop(0)
         eid = e.get("id")
@@ -540,15 +688,35 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
             home = by_rc[cell_of((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)]
             (home if home in fits else fits[0]).ids.append(eid)
             continue
-        # a piece already cut on a seam reaches sov/2 past it: that is the
-        # seam overlap, not a crossing (else it would be cut again forever)
-        reach = sov / 2 + 1e-3 / uu
+        # a piece already cut on a seam reaches past it by half the overlap
+        # (and half the stagger): that is the seam band, not a crossing
+        # (else it would be cut again forever)
+        is_fill = element_kind(e) == "fill"
+        row_deg = tatami_row_angle(e) if is_fill else None
+        reach = (fov / 2 + (amp / 2 if row_deg is not None else 0.0) if is_fill
+                 else sov / 2) + 1e-3 / uu
         seam = next(((0, s) for s in xseams if bb[0] < s - reach and bb[2] > s + reach), None) or \
             next(((1, s) for s in yseams if bb[1] < s - reach and bb[3] > s + reach), None)
         if seam is None or not cut:
             (needs_cut if seam is not None else unplaced).append(eid)
             continue
-        pieces = cut_across_seam(tree, e, seam[0], seam[1], sov, session or {})
+        stagger = None
+        if row_deg is not None and amp > 0 and \
+                crossing_angle(row_deg, seam[0]) >= STAGGER_MIN_CROSS_DEG:
+            stagger = (amp, band, row_deg)
+            pad = max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05 + 1.0   # as _cut_once
+            lo, hi = (bb[1] - pad, bb[3] + pad) if seam[0] == 0 else (bb[0] - pad, bb[2] + pad)
+            if staggered_seam(seam[0], seam[1], lo, hi, row_deg, amp, band) is None:
+                stagger = None      # not simple: cut straight, and say so
+        pieces = cut_across_seam(tree, e, seam[0], seam[1], fov if is_fill else sov,
+                                 session or {}, stagger=stagger)
+        if pieces and is_fill:
+            fill_seams.append({"id": origin_of.get(eid, eid), "axis": "xy"[seam[0]],
+                               "seam_mm": round(seam[1] * uu, 2),
+                               "rows_cross_deg": (round(crossing_angle(row_deg, seam[0]), 1)
+                                                  if row_deg is not None else None),
+                               "staggered": stagger is not None,
+                               "overlap_mm": round(fov * uu, 2)})
         if not pieces:
             unplaced.append(eid)
             continue
@@ -574,4 +742,4 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
     marks = place_marks(frames, obstacles, mark_mm=mark_mm, mm_per_uu=uu) if len(frames) > 1 else []
     return {"frames": frames, "seams": {"x": xseams, "y": yseams}, "marks": marks,
             "cut": cut_report, "needs_cut": needs_cut, "unplaced": unplaced,
-            "mm_per_uu": uu, "design_bbox": dbb}
+            "mm_per_uu": uu, "design_bbox": dbb, "fill_seams": fill_seams}
