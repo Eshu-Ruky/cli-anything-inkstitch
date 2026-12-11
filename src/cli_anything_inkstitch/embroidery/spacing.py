@@ -69,3 +69,23 @@ def spacing_for(width_mm: float, *, base_mm: float = ENGINE_DEFAULT_MM,
     share = {"narrow": NARROW_SHARE, "wide": WIDE_SHARE}.get(band(width_mm), 1.0)
     s = (base_mm * share + THREAD_OFFSET_MM[thread_weight]) * percent / 100.0
     return round(min(MAX_MM, max(MIN_MM, s)), 2)
+
+
+def sewn_length_mm(width_mm: float, split_mm: float | None, *, method: str | None = None,
+                   random_phase: bool = False) -> float:
+    """Longest stitch a satin of this width sews once split at ``split_mm`` (P6-6).
+
+    The engine's default split divides each stitch into equal parts:
+    ``lib/elements/satin_column.py _get_split_points_default`` ->
+    ``lib/stitches/running_stitch.py split_segment_even_dist`` (ceil(width /
+    split) parts), so a 10 mm column split at 7 sews two 5 mm stitches.
+    Staggered and simple splits (``_get_split_points_staggered``), and the
+    default with ``random_split_phase``, cut at the split length itself, so
+    their longest piece is the split length.
+    """
+    import math
+    if not split_mm or split_mm <= 0 or width_mm <= split_mm:
+        return width_mm
+    if (method or "default") == "default" and not random_phase:
+        return width_mm / math.ceil(width_mm / split_mm)
+    return split_mm

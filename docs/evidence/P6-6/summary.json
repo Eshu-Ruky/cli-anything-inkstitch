@@ -1,0 +1,1038 @@
+{
+ "cap_logo": {
+  "1": {
+   "stitches": 4874,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "0.5": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      50.0,
+      50.0
+     ],
+     "after": [
+      25.0,
+      25.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "text0_l0_c0": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l1_c0": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l1_c1": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l1_c2": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l2_c0": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l2_c1": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l3_c0": {
+      "center_walk_underlay": "true",
+      "contour_underlay": "false",
+      "zigzag_spacing_mm": "0.45"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "logo_border": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 1757,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "0.5_norecalc": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      50.0,
+      50.0
+     ],
+     "after": [
+      25.0,
+      25.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 1786,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "2": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      50.0,
+      50.0
+     ],
+     "after": [
+      100.0,
+      100.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "logo_border": {
+      "zigzag_underlay": "true"
+     },
+     "text0_l0_c0": {
+      "zigzag_underlay": "true"
+     },
+     "text0_l1_c1": {
+      "zigzag_underlay": "true"
+     },
+     "text0_l1_c2": {
+      "zigzag_underlay": "true"
+     },
+     "text0_l2_c0": {
+      "zigzag_underlay": "true"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "logo_border": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 15725,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "2_norecalc": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      50.0,
+      50.0
+     ],
+     "after": [
+      100.0,
+      100.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 15140,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  }
+ },
+ "round_patch": {
+  "1": {
+   "stitches": 9104,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "0.5": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      75.0,
+      75.0
+     ],
+     "after": [
+      37.5,
+      37.5
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "patch_border": {
+      "zigzag_underlay": "false"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "patch_border": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 2748,
+   "density_peak_per_mm2": 24.0,
+   "density_high": []
+  },
+  "0.5_norecalc": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      75.0,
+      75.0
+     ],
+     "after": [
+      37.5,
+      37.5
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 2908,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [
+    "warning"
+   ]
+  },
+  "2": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      75.0,
+      75.0
+     ],
+     "after": [
+      150.0,
+      150.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "patch_border": {
+      "max_stitch_length_mm": "7",
+      "zigzag_underlay_max_stitch_length_mm": "7"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "patch_border": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [
+     {
+      "id": "patch_border",
+      "was": "satin",
+      "now": "split_satin",
+      "reason": "up to 8.0 mm wide and already split at 7 mm",
+      "next": "params auto-spacing"
+     }
+    ],
+    "warnings": [
+     "150.0 x 150.0 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 34488,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [
+    "warning"
+   ]
+  },
+  "2_norecalc": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      75.0,
+      75.0
+     ],
+     "after": [
+      150.0,
+      150.0
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [
+     {
+      "id": "patch_border",
+      "was": "satin",
+      "now": "split_satin",
+      "reason": "8.0 mm wide: split at 7 mm to keep the satin look, or use a fill",
+      "next": "params auto-split, then params auto-spacing"
+     }
+    ],
+    "warnings": [
+     "150.0 x 150.0 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 31501,
+   "density_peak_per_mm2": 32.0,
+   "density_high": []
+  }
+ },
+ "small_lettering": {
+  "1": {
+   "stitches": 1527,
+   "density_peak_per_mm2": 24.0,
+   "density_high": []
+  },
+  "0.5": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      55.97,
+      18.12
+     ],
+     "after": [
+      27.99,
+      9.06
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "text0_l1_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l1_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l2_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l3_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l4_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l4_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l4_c2": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l5_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin8339": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin267": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l7_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l7_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l7_c2": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l8_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l8_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l8_c2": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l9_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l9_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin9819": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin6671": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin7195": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "autosatin7967": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l1_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l2_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l2_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l3_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l3_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l4_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l5_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l5_c1": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text1_l6_c0": {
+      "zigzag_spacing_mm": "0.45"
+     },
+     "text0_l0_f0": {
+      "fill_underlay": "false"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [
+     {
+      "id": "autosatin9819",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "autosatin7195",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l1_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l2_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l3_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l3_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l5_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l5_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     }
+    ],
+    "warnings": []
+   },
+   "stitches": 847,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [
+    "warning"
+   ]
+  },
+  "0.5_norecalc": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      55.97,
+      18.12
+     ],
+     "after": [
+      27.99,
+      9.06
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [
+     {
+      "id": "autosatin9819",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "autosatin7195",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l1_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l2_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.4 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l3_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l3_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l5_c0",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     },
+     {
+      "id": "text1_l5_c1",
+      "was": "satin",
+      "now": "running_stitch",
+      "reason": "at most 0.5 mm wide: too narrow for a satin face",
+      "next": "params set --stitch-type running_stitch (or bean_stitch) on a centre line"
+     }
+    ],
+    "warnings": []
+   },
+   "stitches": 910,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [
+    "warning",
+    "warning",
+    "warning"
+   ]
+  },
+  "2": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      55.97,
+      18.12
+     ],
+     "after": [
+      111.95,
+      36.23
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "text0_l1_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l1_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l2_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l3_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l4_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l4_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l4_c2": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l5_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin8339": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin267": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l7_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l7_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l7_c2": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l8_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l8_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l8_c2": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l9_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text0_l9_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin9819": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin6671": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin7195": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "autosatin7967": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l1_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l2_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l2_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l3_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l3_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l4_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l5_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l5_c1": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     },
+     "text1_l6_c0": {
+      "center_walk_underlay": "false",
+      "contour_underlay": "true"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": [
+     "111.9 x 36.2 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 2877,
+   "density_peak_per_mm2": 24.0,
+   "density_high": []
+  },
+  "2_norecalc": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      55.97,
+      18.12
+     ],
+     "after": [
+      111.95,
+      36.23
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": [
+     "111.9 x 36.2 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 2813,
+   "density_peak_per_mm2": 20.0,
+   "density_high": []
+  }
+ },
+ "tight_curves": {
+  "1": {
+   "stitches": 1668,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "0.5": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      75.49,
+      38.42
+     ],
+     "after": [
+      37.75,
+      19.21
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {
+     "snake_satin": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 775,
+   "density_peak_per_mm2": 32.0,
+   "density_high": []
+  },
+  "0.5_norecalc": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      75.49,
+      38.42
+     ],
+     "after": [
+      37.75,
+      19.21
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": []
+   },
+   "stitches": 775,
+   "density_peak_per_mm2": 32.0,
+   "density_high": []
+  },
+  "2": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      75.49,
+      38.42
+     ],
+     "after": [
+      150.99,
+      76.84
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "snake_satin": {
+      "zigzag_underlay": "true"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "snake_satin": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": [
+     "151.0 x 76.8 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 4501,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "2_norecalc": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      75.49,
+      38.42
+     ],
+     "after": [
+      150.99,
+      76.84
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": [
+     "151.0 x 76.8 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 4067,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  }
+ },
+ "wide_shape": {
+  "1": {
+   "stitches": 2627,
+   "density_peak_per_mm2": 32.0,
+   "density_high": []
+  },
+  "0.5": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      87.68,
+      44.19
+     ],
+     "after": [
+      43.84,
+      22.1
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "wide_satin": {
+      "zigzag_spacing_mm": "0.36"
+     },
+     "wide_split": {
+      "max_stitch_length_mm": null,
+      "zigzag_underlay_max_stitch_length_mm": null,
+      "zigzag_spacing_mm": "0.36"
+     }
+    },
+    "kept_hand_set": {},
+    "unmanaged": {
+     "wide_satin": [
+      "pull_compensation"
+     ],
+     "wide_split": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [
+     {
+      "id": "wide_satin",
+      "was": "split_satin",
+      "now": "split_satin",
+      "reason": "7.0 mm wide: split at 7 mm to keep the satin look, or use a fill",
+      "next": "params auto-split, then params auto-spacing"
+     }
+    ],
+    "warnings": []
+   },
+   "stitches": 936,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "0.5_norecalc": {
+   "resize": {
+    "scale": 0.5,
+    "size_mm": {
+     "before": [
+      87.68,
+      44.19
+     ],
+     "after": [
+      43.84,
+      22.1
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [
+     {
+      "id": "wide_satin",
+      "was": "split_satin",
+      "now": "split_satin",
+      "reason": "7.0 mm wide: split at 7 mm to keep the satin look, or use a fill",
+      "next": "params auto-split, then params auto-spacing"
+     }
+    ],
+    "warnings": []
+   },
+   "stitches": 946,
+   "density_peak_per_mm2": 28.0,
+   "density_high": []
+  },
+  "2": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      87.68,
+      44.19
+     ],
+     "after": [
+      175.36,
+      88.38
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {
+     "wide_satin": {
+      "zigzag_spacing_mm": "0.36"
+     },
+     "wide_split": {
+      "zigzag_spacing_mm": "0.36"
+     }
+    },
+    "kept_hand_set": {
+     "wide_satin": [
+      "split"
+     ]
+    },
+    "unmanaged": {
+     "wide_satin": [
+      "pull_compensation"
+     ],
+     "wide_split": [
+      "pull_compensation"
+     ]
+    },
+    "type_advice": [],
+    "warnings": [
+     "175.4 x 88.4 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 8679,
+   "density_peak_per_mm2": 36.0,
+   "density_high": [
+    "error"
+   ]
+  },
+  "2_norecalc": {
+   "resize": {
+    "scale": 2.0,
+    "size_mm": {
+     "before": [
+      87.68,
+      44.19
+     ],
+     "after": [
+      175.36,
+      88.38
+     ]
+    },
+    "fabric": "standard",
+    "recalculated": {},
+    "kept_hand_set": {},
+    "unmanaged": {},
+    "type_advice": [],
+    "warnings": [
+     "175.4 x 88.4 mm does not fit the 100x100 hoop (100 x 100 mm)"
+    ]
+   },
+   "stitches": 8415,
+   "density_peak_per_mm2": 36.0,
+   "density_high": [
+    "error"
+   ]
+  }
+ }
+}
