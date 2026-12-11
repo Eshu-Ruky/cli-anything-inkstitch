@@ -134,3 +134,5 @@ from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E40
 root.add_command(_multihoop.multihoop, "multihoop")
 from cli_anything_inkstitch.commands import applique as _applique  # noqa: E402
 root.add_command(_applique.applique, "applique")
+from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402
+root.add_command(_gradient.gradient, "gradient")
