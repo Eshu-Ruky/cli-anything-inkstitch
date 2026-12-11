@@ -55,6 +55,7 @@ SVG_NS = "http://www.w3.org/2000/svg"
 INK_NS = "http://inkstitch.org/namespace"
 # lib/svg/tags.py EMBROIDERABLE_TAGS (+ <use> clones, lib/elements/clone.py)
 EMBROIDERABLE = {"path", "circle", "rect", "ellipse", "line", "polyline", "polygon", "use"}
+BRANCH_MARK = "data-branch-travel"   # embroidery/branching.py MARK
 ROW_OVERLAP = 0.5   # share of the smaller height two units must overlap to share a row
 
 
@@ -153,27 +154,20 @@ def cap_order(items: list[tuple[object, tuple]], center_x: float) -> list[object
     return out
 
 
-def plan(root, center_x: float | None = None) -> list[dict]:
-    """One record per run that changes: {parent, color, before, after} (ids)."""
-    if center_x is None:
-        boxes = [b for b in (_bbox(c) for c in root) if b]
-        if not boxes:
-            return []
-        center_x = (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
-    changes = []
+def runs(root) -> list[tuple]:
+    """Every run of consecutive siblings that sew one single colour:
+    [(parent, colour, units)], inner runs (inside lettering groups) before
+    the run that holds their group. A run that holds a branch travel
+    (embroidery/branching.py, `data-branch-travel`) is left out: its order
+    is a planned route now, and the travels would be moved as units."""
+    out = []
 
     def visit(parent):
         run, run_color = [], None
 
         def flush():
-            if len(run) > 1:
-                boxed = [(u, _bbox(u)) for u in run]
-                if all(bb is not None for _, bb in boxed):
-                    new = cap_order(boxed, center_x)
-                    if new != run:
-                        changes.append({"parent": parent, "color": run_color,
-                                        "units": list(run), "order": new,
-                                        "trims": [_trimmed(u) for u in run]})
+            if run and not any(u.get(BRANCH_MARK) is not None for u in run):
+                out.append((parent, run_color, list(run)))
 
         for child in list(parent):
             name = _local(child)
@@ -191,6 +185,26 @@ def plan(root, center_x: float | None = None) -> list[dict]:
         flush()
 
     visit(root)
+    return out
+
+
+def plan(root, center_x: float | None = None) -> list[dict]:
+    """One record per run that changes: {parent, color, before, after} (ids)."""
+    if center_x is None:
+        boxes = [b for b in (_bbox(c) for c in root) if b]
+        if not boxes:
+            return []
+        center_x = (min(b[0] for b in boxes) + max(b[2] for b in boxes)) / 2
+    changes = []
+    for parent, run_color, run in runs(root):
+        if len(run) > 1:
+            boxed = [(u, _bbox(u)) for u in run]
+            if all(bb is not None for _, bb in boxed):
+                new = cap_order(boxed, center_x)
+                if new != run:
+                    changes.append({"parent": parent, "color": run_color,
+                                    "units": list(run), "order": new,
+                                    "trims": [_trimmed(u) for u in run]})
     return changes
 
 

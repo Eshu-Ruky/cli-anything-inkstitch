@@ -951,9 +951,21 @@ def optimize_trims(ctx, project_path, min_jump_mm, dry_run):
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.option("--cap", "cap_mode", is_flag=True,
               help="Cap order: bottom-up (bill first), centre-out, colours kept.")
+@click.option("--branch", is_flag=True,
+              help="Branching: join units of one colour with running-stitch travel hidden "
+                   "under later stitching instead of a trim. Alone it also picks the order.")
+@click.option("--keep-order", is_flag=True,
+              help="With --branch: add travels only, never reorder.")
+@click.option("--same-color-only", is_flag=True,
+              help="With --branch: hide travel only under stitching of its own colour.")
+@click.option("--inset-mm", type=float, default=0.5, show_default=True,
+              help="With --branch: how far inside later stitching a travel must stay.")
+@click.option("--max-travel-mm", type=float, default=60.0, show_default=True,
+              help="With --branch: a longer hidden route keeps its trim instead.")
 @click.option("--dry-run", is_flag=True, help="Report the new order without changing anything.")
 @click.pass_context
-def sequence_cmd(ctx, project_path, cap_mode, dry_run):
+def sequence_cmd(ctx, project_path, cap_mode, branch, keep_order, same_color_only,
+                 inset_mm, max_travel_mm, dry_run):
     """Reorder elements for stitching (document order is stitch order).
 
     --cap: inside each run of siblings that sew one colour, sew rows from the
@@ -961,25 +973,59 @@ def sequence_cmd(ctx, project_path, cap_mode, dry_run):
     outward, then right outward). No element passes one of another colour, so
     colour changes and fill-under-outline layering stay as they are. See
     embroidery/sequence.py.
+
+    --branch: lay a running-stitch travel from each unit to the next one of
+    its colour wherever stitching sewn later covers the whole route, and drop
+    the trim it replaces (embroidery/branching.py). With --cap the cap order
+    is kept; alone, each run is ordered nearest-hidden-first.
     """
     from cli_anything_inkstitch.embroidery import sequence as seq
-    if not cap_mode:
-        raise UserError("tools sequence needs a mode; the only one so far is --cap")
+    if not (cap_mode or branch):
+        raise UserError("tools sequence needs a mode: --cap, --branch, or both")
+    if keep_order and not branch:
+        raise UserError("--keep-order goes with --branch")
     with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        changes = seq.plan(tree.getroot())
-        runs = seq.describe(changes)
+        before_xml = etree.tostring(tree.getroot()).decode("utf-8")
+        payload: dict = {"mode": "+".join(m for m, on in (("cap", cap_mode), ("branch", branch)) if on),
+                         "dry_run": dry_run}
         moved = 0
-        if not dry_run and changes:
-            before_xml = etree.tostring(tree.getroot()).decode("utf-8")
-            moved = seq.apply(changes)
+        from cli_anything_inkstitch.embroidery import branching
+        # earlier travels pin their run's order (sequence.runs skips it), so
+        # a --branch pass lifts them first and the cap order sees every run
+        pre_stripped = branching.strip(tree.getroot()) if branch else 0
+        if cap_mode and not branch and any(
+                e.get(branching.MARK) is not None for e in tree.getroot().iter()
+                if isinstance(e.tag, str)):
+            payload["note"] = ("runs joined by branch travels were left in their order; "
+                               "use --cap --branch to re-sequence and re-branch them")
+        if cap_mode:
+            changes = seq.plan(tree.getroot())
             runs = seq.describe(changes)
+            if changes and (not dry_run or branch):
+                moved = seq.apply(changes)
+                runs = seq.describe(changes)
+            else:
+                moved = sum(1 for r in runs for a, b in zip(r["before"], r["after"]) if a != b)
+            payload.update(moved=moved, runs=runs)
+        if branch:
+            res = branching.branch(tree, reorder=not (cap_mode or keep_order), inset_mm=inset_mm,
+                            max_travel_mm=max_travel_mm, same_color_only=same_color_only)
+            payload["branch"] = {"travels": res["travels"], "not_branched": res["not_branched"],
+                                 "replaced_trims": sum(1 for t in res["travels"] if t["replaced_trim"]),
+                                 "stripped_old_travels": pre_stripped + res["stripped"],
+                                 "runs_reordered": [r for r in res["runs"] if r["reordered"]]}
+        after_xml = etree.tostring(tree.getroot()).decode("utf-8")
+        if dry_run:
+            # the branch pass edits the tree to plan; nothing is saved
+            payload["would_change"] = after_xml != before_xml
+        elif after_xml != before_xml:
+            label = "tools sequence " + " ".join(
+                f for f, on in (("--cap", cap_mode), ("--branch", branch)) if on)
+            n_trav = len(payload.get("branch", {}).get("travels", []))
             push(proj.history, make_entry(
-                command=f"tools sequence --cap ({moved} moved)",
-                patch=document_replace(
-                    before_xml, etree.tostring(tree.getroot()).decode("utf-8"))))
-        else:
-            moved = sum(1 for r in runs for a, b in zip(r["before"], r["after"]) if a != b)
-        emit(ctx, {"mode": "cap", "dry_run": dry_run, "moved": moved, "runs": runs})
+                command=f"{label} ({moved} moved, {n_trav} travels)",
+                patch=document_replace(before_xml, after_xml)))
+        emit(ctx, payload)
 
 
 @tools.command("break-apart")
