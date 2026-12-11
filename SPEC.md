@@ -649,6 +649,10 @@ artifact stop
 
 `multihoop split` writes one SVG (and with `--format`, one machine file) per hooping of a design larger than the sewing field, plus `hoops.json`; the project is not changed. Engine contract: one global `origin` command per hooping at the frame centre (`lib/output.py get_origin`, `lib/commands.py global_command`), satin pieces from the engine's `cut_satin` (`lib/extensions/cut_satin.py`), tatami fills cut on a staggered seam with 2 mm overlap (P7-9c; row direction from `lib/elements/fill_stitch.py FillStitch.angle`, flags `--fill-seam-overlap-mm`, `--seam-stagger-mm`, `--stagger-band-mm`, `--parallel-band-mm`), alignment marks as running-stitch strokes (`lib/elements/stroke.py running_stitch_length`). Logic in `embroidery/multihoop.py`; flags and behaviour in `skills/cli-anything-inkstitch/SKILL.md` "Multihoop".
 
+### 2.17 `gradient` group
+
+`gradient set|info|clear|blocks` (P8-3) write and read a linear gradient on a fill's `fill` paint and wrap the engine's `gradient_blocks` extension. Engine contract: the gradient is found through the computed `fill` (`lib/elements/element.py _get_color`, `lib/elements/fill_stitch.py FillStitch.gradient`); one stop reads as a flat swatch; stop colour and `stop-opacity` 0 = `none` (`lib/stitches/linear_gradient_fill.py _get_gradient_info`); `x1..y2` mapped through the node transform as user-space coordinates (`gradient_start_end`), so we always write `gradientUnits="userSpaceOnUse"`; `fill_method=linear_gradient_fill` checked against the mined schema options. `blocks` drops that fill method before running `gradient_blocks`, whose blocks copy it (`lib/extensions/gradient_blocks.py`, `duplicate_params.get_inkstitch_attributes`). Logic in `embroidery/gradient.py`; flags in `skills/cli-anything-inkstitch/SKILL.md` "Gradient".
+
 ## 3. INX / Param Schema Strategy
 
 ### 3.1 Source of truth

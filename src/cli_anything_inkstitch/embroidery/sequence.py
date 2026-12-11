@@ -105,6 +105,10 @@ def is_route(g) -> bool:
     """A group whose children's order is a planned route (see module doc)."""
     if _LETTER_ID.match(g.get("id") or ""):
         return True
+    # an appliqué (P8-2) sews placement, stop, tack-down, stop, cover: its
+    # order is the operator's workflow, all in one thread
+    if g.get("data-applique-fabric") is not None:
+        return True
     return any((e.get(f"{{{INK_NS}}}path_type") or "").endswith("-underpath")
                for e in g if isinstance(e.tag, str))
 

@@ -429,6 +429,37 @@ What it does:
 
 The engine reads its own settings (collapse length, min stitch length) from each SVG's `<metadata>`, which is copied into every hooping. A 2 × 2 split of a design that fills its overlaps may leave no bare fabric for the marks: `warnings` names this, and the marks then sit on the stitching.
 
+### Applique
+
+Appliqué (P8-2): a filled shape becomes a piece of fabric. Logic and engine readers: `embroidery/applique.py`.
+
+| Command | Description |
+|---|---|
+| `convert` | `--ids` (filled paths). Writes a group before the first shape: a **placement line** (running stitch on the outline, then STOP: lay the fabric), a **tack-down** (`--tackdown zigzag`, default, 1.5 mm wide at 1.0 mm spacing, or `run`; then STOP: trim the fabric) and a **cover** satin centred on the outline (`--cover-width-mm`, default 3.4; `--cover-spacing-mm` 0.3; `--pull-comp-mm` 0.3; zigzag underlay). Defaults are the engine's own appliqué font (emilio_20_applique). Every outline of a shape gets the three steps, holes included. `--sequence together` (default: all placements, stop, all tack-downs, stop, all covers: two stops in all) or `each` (two stops per shape, in document order: for overlapping pieces). Placement and tack-down sew in one thread (`--tack-color`, default the first cover's), covers in each shape's fill (`--color` overrides), so no extra colour change. The shapes stay in the document hidden (`display:none`: not sewn); converting them again replaces the earlier conversion. `--cut-file PATH` writes the fabric pieces' outlines as an mm SVG for a cutting machine (`--mirror-cut` for fabric cut face down). A shape too narrow anywhere for the cover is refused; give a smaller `--cover-width-mm`. `tools sequence` never reorders inside the group. Payload: `group`, `fabric`, `outlines`, `stops`, `tack_color`, `elements [{id, step, stitch_type}]`, `fabric_area_mm2`, `cut_file`. One undo step. |
+| `remove` | `--ids` (default all): removes the appliqué stitching and shows the shapes again. |
+
+Machine files: DST has no stop code, so its stops are colour changes; PES and others keep a STOP. On a sharp point (a star's tips) a cover as wide as the point fans from one rung; use a narrower `--cover-width-mm` for small stars.
+
+### Gradient
+
+Colour blends in a fill (P8-3), sewn by the engine from an SVG `<linearGradient>` on the element's `fill`. Logic and engine citations in `embroidery/gradient.py`.
+
+| Command | Description |
+|---|---|
+| `set` | `--project`, `--id`, `--colors` (stop colours in order, `#rgb`/`#rrggbb`, at least two; `none` = a band left unsewn), `--offsets` (0..1 per colour, default evenly spaced), `--angle` (page degrees: 0 = first colour at the left, 90 = at the top; default 0) or `--from X,Y --to X,Y` (document user units), `--method blend\|keep` (default blend: sets `fill_method=linear_gradient_fill`; keep leaves it, e.g. before `blocks`), `--no-underlay`. Re-running replaces the element's gradient (`<id>_blend`). |
+| `info` | `--project`, `--id`: the gradient as the engine reads it (stops, units, page angle) with warnings. |
+| `clear` | `--project`, `--id`, `--color` (default the first sewn stop): back to a flat fill; drops `fill_method=linear_gradient_fill`. |
+| `blocks` | `--project`, `--id`, `--end-row-spacing-mm` (0 = twice the row spacing): the engine's Convert to gradient blocks: solid blocks, two per stop pair, whose rows thin out toward the far stop. Drops `fill_method=linear_gradient_fill` first. |
+
+What to know:
+
+* **Two ways to sew a blend.** `set` (blend) keeps one element; the engine interleaves the stop colours row by row, rows perpendicular to the blend (`inkstitch:angle` is ignored). `set --method keep` then `blocks` gives editable solid blocks with ramped density; the engine notes it may add density mid-blend.
+* **The gradient line spans the shape's own outline** (curves flattened), so the first and last stops sit on its edges. Off the bounding box a circle's end colour never went solid.
+* **userSpaceOnUse only.** The engine reads `x1..y2` as user-space coordinates (`linear_gradient_fill.py gradient_start_end`); a gradient in the SVG default objectBoundingBox units is read as a 1 px line and sews nearly all one colour. `info` warns about such gradients from other tools; `set` rewrites them.
+* **Underlay is the first colour.** With underlay on, the engine sews it in the first stop colour across the whole shape (`fill_stitch.py do_underlay`); `set` warns, `--no-underlay` turns it off. `params set` cannot reach `fill_underlay` on this stitch type yet (the param table lists only the bootstrap params).
+* **A gradient on a tatami fill sews only the first stop colour** (`FillStitch.color`). `info` says so.
+* **`blocks` must not keep the gradient method:** the engine copies every `inkstitch:*` attribute onto the blocks, and blocks sewn with `linear_gradient_fill` ignore `end_row_spacing` (measured: evenly spaced, no ramp).
+
 ## Examples
 
 
