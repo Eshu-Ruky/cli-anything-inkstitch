@@ -57,6 +57,19 @@ def _field(session_hoop: dict, hoop: str | None, margin_mm: float) -> tuple[floa
 @click.option("--seam-overlap-mm", type=float, default=1.0,
               help="How far the pieces of a cut object overlap across the seam, "
                    "so a small rehooping error leaves no gap (default 1).")
+@click.option("--fill-seam-overlap-mm", type=float, default=2.0,
+              help="Overlap of tatami fill pieces across the seam (default 2): fill rows "
+                   "pull in at their ends, so fills need more than satins and runs.")
+@click.option("--seam-stagger-mm", type=float, default=3.0,
+              help="Where a tatami fill's rows cross a seam, cut it on a staggered line "
+                   "this wide, so the row ends do not line up into a visible seam "
+                   "(default 3; 0 = straight).")
+@click.option("--stagger-band-mm", type=float, default=2.0,
+              help="Length of each step of the staggered seam along it (default 2).")
+@click.option("--parallel-band-mm", type=float, default=10.0,
+              help="Step length of the stagger where a fill's rows run along the seam "
+                   "(default 10: each step cuts rows into a tab the engine must travel "
+                   "to; 0 = cut those seams straight).")
 @click.option("--mark-mm", type=float, default=6.0, help="Alignment cross size (default 6).")
 @click.option("--mark-color", default="#ff00ff",
               help="Thread colour of the alignment marks (default #ff00ff).")
@@ -65,7 +78,9 @@ def _field(session_hoop: dict, hoop: str | None, margin_mm: float) -> tuple[floa
 @click.option("--dry-run", is_flag=True, help="Plan only: report the hoopings, cut nothing.")
 @click.pass_context
 def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_overlap_mm,
-              mark_mm, mark_color, fmts, dry_run):
+              fill_seam_overlap_mm, seam_stagger_mm, stagger_band_mm, parallel_band_mm,
+              mark_mm, mark_color,
+              fmts, dry_run):
     """Plan the hoopings, cut the objects no hooping can hold, write one SVG
     (and machine file) per hooping with alignment marks.
 
@@ -74,6 +89,11 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
     between hoopings. Hooping n sews the marks it shares with earlier
     hoopings first (stop: check they land on the stitched ones) and the
     marks it shares with later hoopings last. The project is not changed.
+
+    Tatami fills overlap --fill-seam-overlap-mm across a seam and are cut on
+    a staggered line (--seam-stagger-mm), so a rehooping shift does not
+    show as one straight gap or ridge. `fill_seams` in the
+    result says which cut got what.
     """
     from cli_anything_inkstitch.embroidery import multihoop as mh
     if not dry_run:
@@ -88,7 +108,10 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
         try:
             plan = mh.split(work, field_w_mm=fw, field_h_mm=fh, min_overlap_mm=overlap_mm,
                             seam_overlap_mm=seam_overlap_mm, mark_mm=mark_mm,
-                            session=proj.session, cut=not dry_run)
+                            session=proj.session, cut=not dry_run,
+                            fill_seam_overlap_mm=fill_seam_overlap_mm,
+                            seam_stagger_mm=seam_stagger_mm, stagger_band_mm=stagger_band_mm,
+                            parallel_band_mm=parallel_band_mm)
         except ValueError as e:
             raise UserError(str(e)) from e
         uu = plan["mm_per_uu"]
@@ -136,7 +159,8 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
             "seams_mm": {"x": [mm(s) for s in plan["seams"]["x"]],
                          "y": [mm(s) for s in plan["seams"]["y"]]},
             "hoops": rows, "marks": marks,
-            "cut": plan["cut"], "needs_cut": plan["needs_cut"], "unplaced": plan["unplaced"],
+            "cut": plan["cut"], "fill_seams": plan["fill_seams"],
+            "needs_cut": plan["needs_cut"], "unplaced": plan["unplaced"],
             "warnings": warnings, "dry_run": dry_run,
         }
         if dry_run:

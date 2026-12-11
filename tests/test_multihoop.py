@@ -1,4 +1,4 @@
-"""Multi-hoop splitting with alignment marks (P7-8).
+"""Multi-hoop splitting with alignment marks (P7-8), staggered fill seams (P7-9c).
 
 Pure tests pin the plan (frames, seams, cuts, marks, origin). The engine
 tests are the behavioural proof (CLAUDE.md rule 3): the per-hooping files
@@ -14,10 +14,12 @@ are exported by Ink/Stitch and decoded, and
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from lxml import etree
@@ -93,8 +95,9 @@ class TestSplit:
         assert "dot" not in r["cut"]
 
     def test_fill_cut_into_overlapping_pieces(self):
+        # the P7-8 cut: straight, the general seam overlap
         t = doc(WIDE)
-        r = self.plan(t, seam_overlap_mm=1.0)
+        r = self.plan(t, seam_overlap_mm=1.0, fill_seam_overlap_mm=None, seam_stagger_mm=0)
         pieces = r["cut"]["band"]
         assert len(pieces) == 2
         seam = r["seams"]["x"][0] / PX
@@ -145,6 +148,196 @@ class TestSplit:
     def test_overlap_too_small_for_marks(self):
         with pytest.raises(ValueError):
             self.plan(doc(WIDE), min_overlap_mm=5)
+
+
+class TestStaggeredFillSeam:
+    """P7-9c: tatami fills are cut on a staggered line with a wider
+    overlap; short bands stepped along the rows where they cross the seam,
+    long bands stepped straight across where they run along it."""
+
+    def test_row_angle_is_the_engines(self):
+        # rows along (cos a, -sin a) (lib/stitches/fill.py
+        # intersect_region_with_grating); the default method only
+        e = etree.fromstring(f'<path {NS} d="M0,0 L1,0 L1,1 Z" inkstitch:angle="20"/>'.encode())
+        assert mh.tatami_row_angle(e) == pytest.approx(160)
+        e.attrib.pop("{http://inkstitch.org/namespace}angle")
+        assert mh.tatami_row_angle(e) == pytest.approx(0)
+        e.set("{http://inkstitch.org/namespace}fill_method", "contour_fill")
+        assert mh.tatami_row_angle(e) is None
+
+    def test_crossing_angle(self):
+        assert mh.crossing_angle(0, 0) == pytest.approx(90)     # rows across a vertical seam
+        assert mh.crossing_angle(0, 1) == pytest.approx(0)      # along a horizontal one
+        assert mh.crossing_angle(160, 1) == pytest.approx(20)
+        assert mh.crossing_angle(160, 0) == pytest.approx(70)
+
+    def test_staggered_line(self):
+        from shapely.geometry import LineString
+        line = mh.staggered_seam(0, 50.0, 0.0, 40.0, 0.0, 3.0, 2.0)
+        assert LineString(line).is_simple
+        assert line[0][1] == pytest.approx(0) and line[-1][1] == pytest.approx(40)
+        xs = [p[0] for p in line]
+        assert max(xs) - min(xs) > 2.5 and all(48.5 <= x <= 51.5 for x in xs)
+        # bands across the seam; steps between them run along the rows (here
+        # horizontal), so each row meets the seam once
+        for a, b in itertools.pairwise(line):
+            assert a[0] == pytest.approx(b[0]) or a[1] == pytest.approx(b[1])
+        bands = [a[0] for a, b in itertools.pairwise(line) if a[0] == pytest.approx(b[0])]
+        assert min(abs(u - v) for u, v in itertools.pairwise(bands)) > 0.2 * 3.0
+
+    def test_slanted_rows_step_along_the_rows(self):
+        line = mh.staggered_seam(0, 50.0, 0.0, 40.0, 160.0, 3.0, 2.0)
+        steps = [(a, b) for a, b in itertools.pairwise(line) if abs(a[0] - b[0]) > 1e-9]
+        assert steps
+        for a, b in steps:
+            ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180
+            assert ang == pytest.approx(160, abs=1e-6)
+
+    def test_rows_along_the_seam_cannot_stagger(self):
+        assert mh.staggered_seam(1, 50.0, 0.0, 40.0, 0.0, 3.0, 2.0) is None
+
+    def test_rows_across_the_seam_get_a_staggered_cut(self):
+        from shapely.geometry import Polygon
+        t = doc(WIDE)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100)
+        (fs,) = r["fill_seams"]
+        assert fs["staggered"] and fs["rows_cross_deg"] == pytest.approx(90)
+        assert fs["overlap_mm"] == pytest.approx(2.0)
+        seam = r["seams"]["x"][0] / PX
+        left, right = sorted(r["cut"]["band"], key=lambda i: root_bb(t, i)[0])
+        lb, rb = root_bb(t, left), root_bb(t, right)
+        # the cut edge wanders up to 1.5 mm either side of seam +- 1 mm
+        assert seam + 1.0 + 1.0 < lb[2] <= seam + 1.0 + 1.5 + 1e-3
+        assert seam - 1.0 - 1.5 - 1e-3 <= rb[0] < seam - 1.0 - 1.0
+
+        def poly(i):
+            e = t.getroot().find(f".//*[@id='{i}']")
+            return Polygon([(x / PX, y / PX) for x, y in mh._flat_root_points(e)[0]])
+        a, b = poly(left), poly(right)
+        # together they are the band, and they overlap by 2 mm along all of it
+        assert a.union(b).area == pytest.approx(160 * 40, rel=1e-4)
+        assert a.intersection(b).area == pytest.approx(2.0 * 40, rel=0.02)
+
+    def test_rows_along_the_seam_stagger_in_long_bands(self):
+        tall = f'<path id="col" d="{rect_d(40, 10, 80, 170)}" style="fill:#2050a0;stroke:none"/>'
+        t = doc(tall, h_mm=200)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100)
+        (fs,) = r["fill_seams"]
+        assert fs["axis"] == "y" and fs["staggered"] and fs["rows_cross_deg"] == 0
+        assert fs["stagger_band_mm"] == pytest.approx(10)
+        seam = r["seams"]["y"][0] / PX
+        top, bottom = sorted(r["cut"]["col"], key=lambda i: root_bb(t, i)[1])
+        assert seam + 2.0 < root_bb(t, top)[3] <= seam + 2.5 + 1e-3
+        assert seam - 2.5 - 1e-3 <= root_bb(t, bottom)[1] < seam - 2.0
+
+    def test_rows_along_the_seam_step_straight_across(self):
+        line = mh.staggered_seam(1, 50.0, 0.0, 40.0, 0.0, 3.0, 10.0, steps_across=True)
+        for a, b in itertools.pairwise(line):
+            assert a[0] == pytest.approx(b[0]) or a[1] == pytest.approx(b[1])
+        assert len([1 for a, b in itertools.pairwise(line) if a[0] == pytest.approx(b[0])]) == 3
+
+    def test_rows_along_the_seam_straight_when_asked(self):
+        tall = f'<path id="col" d="{rect_d(40, 10, 80, 170)}" style="fill:#2050a0;stroke:none"/>'
+        t = doc(tall, h_mm=200)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100, parallel_band_mm=0)
+        (fs,) = r["fill_seams"]
+        assert not fs["staggered"]
+        seam = r["seams"]["y"][0] / PX
+        top, bottom = sorted(r["cut"]["col"], key=lambda i: root_bb(t, i)[1])
+        assert root_bb(t, top)[3] == pytest.approx(seam + 1.0, abs=1e-3)
+        assert root_bb(t, bottom)[1] == pytest.approx(seam - 1.0, abs=1e-3)
+
+    def test_satins_and_runs_keep_the_seam_overlap(self):
+        run = (f'<path id="line" d="M {mm(10):.4f},{mm(60):.4f} L {mm(170):.4f},{mm(60):.4f}" '
+               'style="fill:none;stroke:#000;stroke-width:1"/>')
+        t = doc(run)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100, seam_overlap_mm=1.0)
+        seam = r["seams"]["x"][0] / PX
+        left = min(r["cut"]["line"], key=lambda i: root_bb(t, i)[0])
+        assert root_bb(t, left)[2] == pytest.approx(seam + 0.5, abs=1e-3)
+        assert not r["fill_seams"]
+
+    def test_stagger_off(self):
+        t = doc(WIDE)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100, seam_stagger_mm=0)
+        assert not r["fill_seams"][0]["staggered"]
+        seam = r["seams"]["x"][0] / PX
+        left = min(r["cut"]["band"], key=lambda i: root_bb(t, i)[0])
+        assert root_bb(t, left)[2] == pytest.approx(seam + 1.0, abs=1e-3)
+
+    def test_grid_with_stagger_terminates(self):
+        # a staggered piece reaches 2.5 mm past its seam; that is not a crossing
+        t = doc(f'<path id="big" d="{rect_d(10, 10, 170, 170)}" style="fill:#000"/>', h_mm=200)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100)
+        assert len(r["cut"]["big"]) == 4
+        assert sorted(len(f.ids) for f in r["frames"]) == [1, 1, 1, 1]
+        assert [f["staggered"] for f in r["fill_seams"]] == [True, True, True]
+        assert [f["stagger_band_mm"] for f in r["fill_seams"]] == [2.0, 10.0, 10.0]
+
+
+class TestMeasure:
+    """Controls for tests/multihoop_measure.py (CLAUDE.md rule 4a): answers
+    known before the measurement is trusted on engine output."""
+
+    @staticmethod
+    def rows(y1=10.0, step=0.3):
+        segs, y, right = [], 0.0, True
+        while y <= y1:
+            a, b = ((0, y), (10, y)) if right else ((10, y), (0, y))
+            segs.append((a, b, 0))
+            segs.append((b, (b[0], y + step), 0))       # the turn, along the edge
+            y += step
+            right = not right
+        return segs
+
+    def test_travel_under_later_rows_is_hidden(self):
+        from multihoop_measure import exposed_travel
+        diag = [((1 + k, 1 + k), (2 + k, 2 + k), 0) for k in range(8)]
+        tot, exp, _ = exposed_travel(diag + self.rows(), 0)
+        assert tot == pytest.approx(8 * math.sqrt(2)) and exp == 0
+
+    def test_travel_after_the_rows_is_exposed(self):
+        from multihoop_measure import exposed_travel
+        diag = [((1 + k, 1 + k), (2 + k, 2 + k), 0) for k in range(8)]
+        tot, exp, _ = exposed_travel(self.rows() + diag, 0)
+        assert exp == pytest.approx(tot)
+
+    def test_row_turns_are_not_travel(self):
+        # slanted rows: the turns along a vertical edge are off both the rows
+        # and their perpendicular, but short (0.27 mm here)
+        from multihoop_measure import exposed_travel
+        t = math.radians(20)
+        segs, y = [], 0.0
+        for k in range(30):
+            a, b = (0.0, y), (10.0, y - 10 * math.tan(t))
+            segs.append((a, b, 0) if k % 2 == 0 else (b, a, 0))
+            y += 0.25 / math.cos(t)
+        segs = [(s[0], s[1], 0) for s in segs]
+        turns = [(segs[k][1], segs[k + 1][0], 0) for k in range(len(segs) - 1)]
+        plan = [x for pair in zip(segs, turns) for x in pair]
+        tot, exp, _ = exposed_travel(plan, 0, row_angle_deg=-20)
+        assert tot == 0 and exp == 0
+
+    def test_row_ends(self):
+        from multihoop_measure import row_ends
+        # plan A rows end at x 5 (design), plan B rows start at x 4: 1 mm overlap
+        pa, pb = [], []
+        for k in range(6):
+            y = k * 0.5
+            pa += [(-10.0, y, "STITCH", 0), (0.0, y, "STITCH", 0)]
+            pb += [(0.0, y, "STITCH", 0), (10.0, y, "STITCH", 0)]
+        ends = row_ends(pa, (5.0, 0.0), 0, pb, (4.0, 0.0), 0, (0.0, 3.0))
+        assert ends and all(e[1] == pytest.approx(5) and e[2] == pytest.approx(4) for e in ends)
+
+
+    def test_edge_ends(self):
+        from multihoop_measure import edge_ends
+        # A's fill reaches y 5 (design), B's starts at y 4: 1 mm overlap
+        pa = [(float(x), y, "STITCH", 0) for x in range(-10, 10) for y in (-5.0, 0.0)]
+        pb = [(float(x), y, "STITCH", 0) for x in range(-10, 10) for y in (0.0, 5.0)]
+        ends = edge_ends(pa, (0.0, 5.0), 0, pb, (0.0, 4.0), 0, (-5.0, 5.0))
+        assert len(ends) == 10
+        assert all(e[1] == pytest.approx(5) and e[2] == pytest.approx(4) for e in ends)
 
 
 class TestHoopSvg:
@@ -302,6 +495,105 @@ class TestThroughTheEngine:
         assert l1 >= seam - 0.5 and r0 <= seam + 0.5
         assert l1 - r0 < 4
         assert l0 == pytest.approx(30, abs=1.5) and r1 == pytest.approx(150, abs=1.5)
+
+
+def _csv(svg):
+    from cli_anything_inkstitch.binary import run_extension_full
+    data, _ = run_extension_full(_engine(), "output", str(svg), args={"format": "csv"},
+                                 capture_stdout=True)
+    p = svg.with_suffix(".csv")
+    p.write_bytes(data)
+    return p
+
+
+@needs_engine
+class TestStaggeredSeamThroughTheEngine:
+    """The differential (CLAUDE.md rule 3): the same band split with a
+    straight and a staggered fill seam. The engine's row ends at the seam
+    line up in the first and spread across the stagger in the second; the
+    pieces overlap by the asked amount in both; no travel lies on top."""
+
+    def split(self, tmp_path, name, *flags):
+        proj = _project(tmp_path, WIDE)
+        out = tmp_path / name
+        res = _cli("multihoop", "split", "--project", str(proj), "--hoop", "100x100",
+                   "--out-dir", str(out), *flags)
+        from multihoop_measure import block_of, read_csv_plan
+        plans = []
+        for h in res["hoops"]:
+            c = _csv(Path(h["svg"]))
+            x0, y0, x1, y1 = h["frame_mm"]
+            plans.append((read_csv_plan(c), ((x0 + x1) / 2, (y0 + y1) / 2),
+                          block_of(c, "#2050a0")))
+        return res, plans
+
+    def test_row_ends_spread_and_travel_stays_under(self, tmp_path):
+        import statistics
+
+        from multihoop_measure import exposed_travel, row_ends, segments
+        got = {}
+        for name, flags in (("straight", ("--seam-stagger-mm", "0")), ("staggered", ())):
+            _res, plans = self.split(tmp_path, name, *flags)
+            ends = row_ends(*plans[0], *plans[1], (42.0, 78.0))
+            assert len(ends) > 50
+            got[name] = ([a for _y, a, _b in ends], [b - a for _y, a, b in ends])
+            for pl, _c, blk in plans:
+                _tot, exp, _ = exposed_travel(segments(pl), blk)
+                assert exp == 0
+        s_ends, s_gaps = got["straight"]
+        g_ends, g_gaps = got["staggered"]
+        assert max(s_ends) - min(s_ends) < 0.3          # one straight line
+        assert max(g_ends) - min(g_ends) > 2.0          # spread over the 3 mm stagger
+        assert statistics.median(s_gaps) == pytest.approx(-2.0, abs=0.3)
+        assert statistics.median(g_gaps) == pytest.approx(-2.0, abs=0.3)
+        assert max(g_gaps) < 0                          # overlap on every row
+
+
+@needs_engine
+class TestParallelSeamThroughTheEngine:
+    """Rows along the seam (P7-9c, Ruky's review of the first cut: the
+    horizontal seam was still a flat line). The same column split straight
+    and staggered: the straight cut's edge is one line, the staggered one
+    wanders across 3 mm; both overlap 2 mm everywhere; the stagger adds no
+    jump or trim and no travel on top."""
+
+    def test_edge_wanders_and_costs_no_jumps(self, tmp_path):
+        import statistics
+
+        from multihoop_measure import (
+            block_of,
+            edge_ends,
+            exposed_travel,
+            read_csv_plan,
+            segments,
+        )
+        col = f'<path id="col" d="{rect_d(40, 10, 100, 170)}" style="fill:#2050a0;stroke:none"/>'
+        got = {}
+        for name, flags in (("straight", ("--parallel-band-mm", "0")), ("staggered", ())):
+            (tmp_path / name).mkdir()
+            proj = _project(tmp_path / name, col, h_mm=200)
+            res = _cli("multihoop", "split", "--project", str(proj), "--hoop", "100x100",
+                       "--out-dir", str(tmp_path / name / "out"), *flags)
+            assert [f["staggered"] for f in res["fill_seams"]] == [name == "staggered"]
+            plans = []
+            for h in res["hoops"]:
+                c = _csv(Path(h["svg"]))
+                x0, y0, x1, y1 = h["frame_mm"]
+                pl = read_csv_plan(c)
+                blk = block_of(c, "#2050a0")
+                plans.append((pl, ((x0 + x1) / 2, (y0 + y1) / 2), blk))
+                _tot, exp, _ = exposed_travel(segments(pl), blk)
+                assert exp == 0
+            ends = edge_ends(*plans[0], *plans[1], (45.0, 95.0))
+            jumps = sum(1 for pl, _c, _b in plans for r in pl if r[2] in ("JUMP", "TRIM"))
+            got[name] = ([a for _x, a, _b in ends], [b - a for _x, a, b in ends], jumps)
+        s_edge, s_gaps, s_jumps = got["straight"]
+        g_edge, g_gaps, g_jumps = got["staggered"]
+        assert max(s_edge) - min(s_edge) < 0.5
+        assert max(g_edge) - min(g_edge) > 2.0
+        assert statistics.median(s_gaps) == pytest.approx(-2.0, abs=0.4)
+        assert max(g_gaps) < 0
+        assert g_jumps == s_jumps
 
 
 def _on_marks(block, centres, half=3.0):
