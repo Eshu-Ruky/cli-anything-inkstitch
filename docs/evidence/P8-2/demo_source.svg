@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkstitch="http://inkstitch.org/namespace" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="100mm" height="70mm" viewBox="0 0 100 70"><metadata><inkstitch_svg_version>4</inkstitch_svg_version></metadata>
+<path id="heart" d="M25,60 C5,45 5,25 15,18 C22,13 25,20 25,24 C25,20 28,13 35,18 C45,25 45,45 25,60 Z" fill="#d22"/>
+<path id="donut" d="M65,10 A15,15 0 1 1 64.99,10 Z M65,20 A5,5 0 1 0 65.01,20 Z" fill="#26c" fill-rule="evenodd"/>
+<path id="star" d="M80,45 L83,55 L94,55 L85,61 L88,70 L80,64 L72,70 L75,61 L66,55 L77,55 Z" fill="#2a2" transform="translate(0,-3)"/>
+<path id="txt" d="M45,5 h8 v20 h-8 Z" fill="#000"/>
+</svg>
