@@ -90,6 +90,10 @@ RUN_SIMPLIFY_MM = 0.1
 # How far a piece may stray outside an object and still be its underlay/travel.
 INSIDE_TOL_MM = 0.35
 INSIDE_FRACTION = 0.02
+# Against the tops of a block together (where a design's fill was knocked out
+# under a later object, its underlay and travel still cross the hole):
+# within 1 mm, 85 % of the length.
+LOOSE = (1.0, 0.15)
 # Satin rail simplification: a row may be dropped as a rung when both its ends
 # lie within this of the rails through the kept rows.
 RAIL_TOL_MM = 0.08
@@ -312,9 +316,10 @@ def segment(pts) -> list[Piece]:
             else:
                 break
         rows = _trim_ends(rows)
-        if len(rows) >= MIN_ROWS and _advance(rows) >= MIN_ADVANCE_MM:
+        if _short_tatami(rows, turns) or \
+                (len(rows) >= MIN_ROWS and _advance(rows) >= MIN_ADVANCE_MM):
             for sub in _split_by_density(rows):
-                if len(sub) < MIN_ROWS:
+                if len(sub) < MIN_ROWS and not _short_tatami(sub, _count_turns(sub)):
                     continue
                 t = turns if len(sub) == len(rows) else _count_turns(sub)
                 pieces.append(Piece("zigzag", sub[0].i0, sub[-1].i1, sub, t))
@@ -346,6 +351,18 @@ def _open_zig(rows, nxt: Stroke, side: float) -> bool:
         return False
     c = _cross(last.dir, nxt.dir)
     return side == 0 or (c > 0) != (side > 0)
+
+
+def _short_tatami(rows, turns) -> bool:
+    """A tatami section of a few rows: the engine sews a fill in sections
+    (lib/stitches/auto_fill.py), and one squeezed between travel can be 3-5
+    rows. Rows joined by a turn stitch every time and parallel to within 3
+    deg is a pattern no tie or running line makes, so MIN_ROWS is waived."""
+    if len(rows) < 3 or len(rows) >= MIN_ROWS or _count_turns(rows) != len(rows) - 1:
+        return False
+    ref = rows[0].dir
+    return all(abs(_dot(r.dir, ref)) >= math.cos(math.radians(3)) for r in rows) \
+        and _advance(rows) >= MIN_ADVANCE_MM
 
 
 def _row_like(r: Stroke, ref: Stroke) -> bool:
@@ -454,6 +471,8 @@ class Obj:
     note: str = ""
     trim_after: bool = False
     stop_after: bool = False
+    stitch_lengths: list = field(default_factory=list)
+    split_mm: float | None = None
 
 
 def _row_pairs(rows):
@@ -609,7 +628,7 @@ def _bean_repeats(pts) -> tuple[list, int]:
     return uniq, 1
 
 
-def _inside(pts, poly, tol=INSIDE_TOL_MM) -> bool:
+def _inside(pts, poly, tol=INSIDE_TOL_MM, fraction=None) -> bool:
     from shapely.geometry import LineString, Point
     if poly is None or poly.is_empty:
         return False
@@ -618,7 +637,8 @@ def _inside(pts, poly, tol=INSIDE_TOL_MM) -> bool:
     g = LineString(pts)
     # a stitch or two crossing the edge (the first stitch of an underlay
     # leaving the previous object's end point) does not make it foreign
-    return g.difference(poly.buffer(tol)).length <= INSIDE_FRACTION * g.length
+    frac = INSIDE_FRACTION if fraction is None else fraction
+    return g.difference(poly.buffer(tol)).length <= frac * g.length
 
 
 def _angle_diff(a, b) -> float:
@@ -688,33 +708,39 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
 
     seq = _merge_fills(seq)
 
-    # underlay and travel: running / sparse zigzag pieces inside the next or
-    # previous top object
+    # underlay and travel: running pieces and sparse zigzags sewn inside the
+    # top stitching. The host is the next top object that contains the piece,
+    # else the area of the later tops together (an underlay spanning a fill
+    # the engine then sewed in sections), else the earlier ones (travel
+    # after). Running inside any recognized area of the block is travel too.
+    from shapely.ops import unary_union
     tops = [i for i, o in enumerate(seq) if o.kind in ("satin", "fill")
             and not _is_underlay_density(o)]
     for i, o in enumerate(seq):
         if o.kind in ("satin", "fill") and not _is_underlay_density(o):
             continue
-        nxt = next((t for t in tops if t > i), None)
-        prv = next((t for t in reversed(tops) if t < i), None)
-        host = None
-        for t in (nxt, prv):
-            if t is not None and _inside(o.pts, seq[t].poly):
-                host = t
-                break
+        if o.kind not in ("running", "satin", "fill"):
+            continue
+        host = _find_host(seq, o, [t for t in tops if t > i])
+        after = host is not None
         if host is None:
+            host = _find_host(seq, o, [t for t in reversed(tops) if t < i])
+        if host is None:
+            if o.kind == "running" and tops and _inside(
+                    o.pts, unary_union([seq[t].poly for t in tops]), *LOOSE):
+                o.kind = "drop"
+                o.note = "travel"
             continue
         h = seq[host]
         if o.kind == "running":
-            if h.kind == "satin" and host > i:
+            if h.kind == "satin" and after:
                 h.underlay = getattr(h, "underlay", []) + [("run", o)]
             o.kind = "drop"
-            o.note = f"{'underlay' if host > i else 'travel'} of {h.kind}"
-        else:          # sparse zigzag: underlay rows
-            if host > i:
-                h.underlay = getattr(h, "underlay", []) + [("zigzag", o)]
-                o.kind = "drop"
-                o.note = f"underlay of {h.kind}"
+            o.note = f"{'underlay' if after else 'travel'} of {h.kind}"
+        elif after:    # sparse zigzag / sparse tatami before its top: underlay rows
+            h.underlay = getattr(h, "underlay", []) + [("zigzag", o)]
+            o.kind = "drop"
+            o.note = f"underlay of {h.kind}"
 
     # what is left: small running pieces are ties/stubs; the rest is running
     for o in seq:
@@ -735,6 +761,24 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
                     prev.stop_after |= o.stop_after
                     break
     return seq
+
+
+def _find_host(seq, o, cands) -> int | None:
+    """First candidate top whose area holds the piece; else, if the
+    candidates' areas together hold it, the one it overlaps most."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    if not cands:
+        return None
+    for t in cands:
+        if _inside(o.pts, seq[t].poly):
+            return t
+    if _inside(o.pts, unary_union([seq[t].poly for t in cands]), *LOOSE):
+        g = LineString(o.pts) if len(o.pts) > 1 else None
+        if g is None:
+            return None
+        return max(cands, key=lambda t: g.intersection(seq[t].poly.buffer(INSIDE_TOL_MM)).length)
+    return None
 
 
 def _is_underlay_density(o: Obj) -> bool:
@@ -823,12 +867,15 @@ def fill_attrs(o: Obj) -> tuple[str, dict]:
         "max_stitch_length_mm": _fmt(_round(msl, 0.1)),
         "fill_underlay": "False",
     }
-    for kind, u in getattr(o, "underlay", []):
-        if kind == "zigzag" and u.kind in ("drop",):
-            attrs["fill_underlay"] = "True"
-            attrs["fill_underlay_angle"] = _fmt(round(getattr(u, "angle", 0.0), 1))
-            attrs["fill_underlay_row_spacing_mm"] = _fmt(_round(u.spacing, 0.1))
-            break
+    layers = [u for kind, u in getattr(o, "underlay", []) if kind == "zigzag"]
+    if layers:
+        # one layer per sparse pass, in sewing order; fill_stitch.py
+        # fill_underlay_angle reads "a list for multiple layers separated by
+        # a space"; fill_underlay_row_spacing_mm is one value for all layers
+        attrs["fill_underlay"] = "True"
+        attrs["fill_underlay_angle"] = " ".join(_fmt(round(getattr(u, "angle", 0.0), 1))
+                                                for u in layers)
+        attrs["fill_underlay_row_spacing_mm"] = _fmt(_round(_median([u.spacing for u in layers]), 0.05))
     return d, attrs
 
 
@@ -940,6 +987,24 @@ def _thread_mm(segments) -> float:
     return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b, k in segments if k != "jump")
 
 
+def _density(segments, bounds, cell=1.0):
+    """Thread length (mm) per `cell`-mm square, segments sampled every 0.1 mm."""
+    import numpy as np
+    x0, y0, x1, y1 = bounds
+    W, H = int((x1 - x0) / cell) + 1, int((y1 - y0) / cell) + 1
+    g = np.zeros((H, W))
+    for a, b, k in segments:
+        if k == "jump":
+            continue
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, int(L / 0.1))
+        for t in range(n):
+            f = (t + 0.5) / n
+            x, y = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+            g[int((y - y0) / cell), int((x - x0) / cell)] += L / n
+    return g
+
+
 def compare_blocks(blocks_a: list[dict], blocks_b: list[dict], *,
                    px_per_mm: float = 10.0) -> dict:
     """File (A) vs re-plan (B), per colour block in order.
@@ -988,12 +1053,173 @@ def compare_blocks(blocks_a: list[dict], blocks_b: list[dict], *,
         w = min(within) if within else 1.0
         p95 = max(dists) if dists else 0.0
         ta, tb = _thread_mm(sa), _thread_mm(sb)
+        # holes: 1 mm cells the file covers (>= 1.5 mm of thread per mm2, a
+        # light fill) where the re-plan lays under 40 % of that -- a gap the
+        # outline test cannot see when running stitches still cross it
+        da, db = _density(sa, bounds), _density(sb, bounds)
+        holes = int(((da >= 1.5) & (db < 0.4 * da)).sum())
+        excess = int(((db >= 1.5) & (da < 0.4 * db)).sum())
         rows.append({"block": i + 1, "outline_within_0_5mm": round(w, 4),
                      "outline_p95_mm": round(p95, 2),
-                     "thread_ratio": round(tb / ta, 3) if ta else None})
+                     "thread_ratio": round(tb / ta, 3) if ta else None,
+                     "holes_mm2": holes, "excess_mm2": excess})
         worst_within, worst_p95 = min(worst_within, w), max(worst_p95, p95)
     ta = sum(_thread_mm(b["segments"]) for b in blocks_a)
     tb = sum(_thread_mm(b["segments"]) for b in blocks_b)
     return {"blocks": rows, "outline_within_0_5mm": round(worst_within, 4),
             "outline_p95_mm": round(worst_p95, 2),
+            "holes_mm2": sum(r["holes_mm2"] for r in rows),
+            "excess_mm2": sum(r["excess_mm2"] for r in rows),
             "thread_ratio": round(tb / ta, 3) if ta else None}
+
+
+# ---------------------------------------------------------------------------
+# 6. pipeline
+# ---------------------------------------------------------------------------
+
+def set_file_origin(tree) -> list[float]:
+    """Keep the machine file's origin on export.
+
+    The engine's import puts the file's (0, 0) at the canvas centre
+    (generate_stitch_plan.py: layer translate(extents), canvas 2 x extents).
+    On export the engine writes coordinates relative to a global ``origin``
+    command if there is one, else to the centre of the stitch plan's bounding
+    box (lib/output.py get_origin -> lib/commands.py global_command). Without
+    the command a file whose design is not centred on its origin (most PES
+    files) would come back shifted: the machine would start it somewhere
+    else. So the import places one origin command at the canvas centre.
+    """
+    from cli_anything_inkstitch.svg.commands import INKSCAPE_LABEL, XLINK_HREF, ensure_symbol
+    root = tree.getroot()
+    vb = [float(v) for v in (root.get("viewBox") or "0 0 0 0").replace(",", " ").split()]
+    x, y = vb[0] + vb[2] / 2, vb[1] + vb[3] / 2
+    ensure_symbol(tree, "origin")
+    use = etree.SubElement(root, f"{{{SVG_NS}}}use")
+    use.set("id", "machine_file_origin")
+    use.set(XLINK_HREF, "#inkstitch_origin")
+    use.set("x", _fmt(x))
+    use.set("y", _fmt(y))
+    use.set(INKSCAPE_LABEL, "machine file origin")
+    return [round(x, 4), round(y, 4)]
+
+
+def thread_colors(path: str, n_blocks: int) -> list[str] | None:
+    """The file's own thread colours, one per engine colour block, or None.
+
+    The engine's import draws each block in ``color.visible_on_white``
+    (rendering.py color_block_to_paths), which darkens white and other light
+    threads so they show on a white canvas -- right for a preview, wrong for
+    the design. Its blocks are pystitch ``get_as_colorblocks()`` blocks with
+    no stitch dropped and a new block after every STOP
+    (generate_stitch_plan.py); rebuilt the same way from pyembroidery (which
+    pystitch forked). Formats that store no threads (DST) give None, as does
+    any count mismatch -- then the caller keeps a fixed palette or the
+    engine's colours rather than guess.
+    """
+    import pyembroidery as pe
+
+    from cli_anything_inkstitch.embroidery.needle_path import read_pattern
+    try:
+        pattern = read_pattern(path)
+    except Exception:  # noqa: BLE001
+        return None
+    if pattern is None or not pattern.threadlist:
+        return None
+    colors: list[str] = []
+    for stitches, thread in pattern.get_as_colorblocks():
+        cur = 0
+        for _x, _y, cmd in stitches:
+            c = cmd & pe.COMMAND_MASK
+            if c == pe.STITCH:
+                cur += 1
+            elif c == pe.STOP and cur:
+                colors.append(thread.hex_color())
+                cur = 0
+        if cur:
+            colors.append(thread.hex_color())
+    return colors if len(colors) == n_blocks else None
+
+
+def run_engine_import(binary: str, path: str):
+    """The engine's own importer (lib/extensions/input.py), as an lxml tree."""
+    from cli_anything_inkstitch.binary import run_extension_full
+    out, err = run_extension_full(binary, "input", str(path), capture_stdout=True)
+    text = (out or b"").strip()
+    if not text.startswith(b"<"):
+        from cli_anything_inkstitch.engine_output import engine_message
+        raise ValueError("the engine could not import the file"
+                         + (f": {engine_message(err)}" if err else ""))
+    parser = etree.XMLParser(huge_tree=True, recover=False)
+    return etree.fromstring(text, parser).getroottree()
+
+
+def import_machine_file(binary: str, path: str, *, exact: bool = False):
+    """(tree, payload) for a machine file. See the module docstring."""
+    from cli_anything_inkstitch.embroidery.needle_path import PALETTE
+    blocks, size = read_engine_import(run_engine_import(binary, path))
+    if not blocks:
+        raise ValueError("the file has no stitches")
+    colors = thread_colors(path, len(blocks))
+    color_source = "file"
+    if colors is None:
+        colors = [PALETTE[i % len(PALETTE)] for i in range(len(blocks))]
+        color_source = "palette (the file stores no thread colours)"
+    for b, c in zip(blocks, colors):
+        b.color = c
+    objs = recognize(blocks, exact=exact)
+    tree, stats = build_svg(objs, size, Path(path).name)
+    origin = set_file_origin(tree)
+    notes: dict[str, int] = {}
+    for _c, os_ in objs:
+        for o in os_:
+            if o.kind == "drop":
+                notes[o.note] = notes.get(o.note, 0) + 1
+    payload = {
+        "blocks": [{"block": i + 1, "color": c,
+                    "elements": {k: sum(1 for o in os_ if o.kind == k)
+                                 for k in ("satin", "fill", "running", "manual")}}
+                   for i, (c, os_) in enumerate(objs)],
+        "elements": {k: v for k, v in stats.items() if k != "dropped"},
+        "absorbed": notes,
+        "colors": color_source,
+        "mode": "exact" if exact else "recognized",
+        "origin_px": origin,
+    }
+    payload["_reference"] = reference_blocks(blocks, origin)
+    return tree, payload
+
+
+def reference_blocks(blocks: list[Block], origin_px) -> list[dict]:
+    """The file's thread as the engine read it, in machine-file mm (origin at
+    (0, 0)), shaped like needle_path.thread_blocks. The engine's reading is
+    the reference rather than pyembroidery's: readers disagree on where a
+    PES design sits (pystitch centres one that pyembroidery reads from
+    (0, 0)), and the engine's reading is what its export writes back."""
+    ox, oy = origin_px
+    out = []
+    for b in blocks:
+        segs = []
+        for r in b.runs:
+            pts = [((x - ox) / PX_PER_MM, (y - oy) / PX_PER_MM) for x, y in r.points]
+            segs.extend((pts[i], pts[i + 1], "stitch") for i in range(len(pts) - 1))
+        out.append({"color": b.color, "segments": segs})
+    return out
+
+
+def replan_check(binary: str, svg_path: str, reference: list[dict]) -> dict:
+    """Sew the imported document with the engine and compare with the file as
+    the engine read it (compare_blocks). DST for the re-plan: the comparison
+    reads thread, and needle_path labels DST's split stitches as thread."""
+    import tempfile
+
+    from cli_anything_inkstitch.binary import run_extension_full
+    from cli_anything_inkstitch.embroidery.needle_path import read_pattern, thread_blocks
+    from cli_anything_inkstitch.engine_output import check_machine_file
+    data, err = run_extension_full(binary, "output", svg_path, args={"format": "dst"},
+                                   capture_stdout=True)
+    check_machine_file(data, "dst", err)
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "replan.dst"
+        p.write_bytes(data)
+        new = thread_blocks(read_pattern(str(p)), "dst")
+    return compare_blocks(reference, new)
