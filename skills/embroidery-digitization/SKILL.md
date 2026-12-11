@@ -764,6 +764,33 @@ Learned making five named SUMMIT caps (`docs/evidence/P6-8/`):
    name to the nearest brand thread (navy here, delta E 19.7). Check the
    snap, because black onto a light brand palette would land somewhere odd.
 
+### Fabric settings and laydowns (P7-1, P7-5: `document set-fabric`, `tools laydown`)
+
+Learned applying every fabric to the reference designs (`docs/evidence/P7-1/`,
+`docs/evidence/P7-5/`):
+
+1. **Pick the fabric once, apply it everywhere, keep it with the design.**
+   Satins take the fabric ladder at their own width, fills the fabric's row
+   spacing, underlay and comp. A resize, and every later satin conversion,
+   should read the same choice (`document resize --fabric auto`,
+   `shapes-to-satin` default), or the next tool quietly undoes it.
+2. **A fabric switch must be reversible.** Replace only what the previous
+   fabric gave or nobody set; a hand-set value survives a switch.
+3. **A split satin cut in equal parts has a seam.** Every zigzag puts a
+   penetration from each piece on the same line. Don't close its spacing to
+   the wide band because each piece is 7 mm: on a 14 mm column split at 7,
+   0.36 mm gave 36/mm² on the seam and 0.4 mm gave 28 (P7-1a). Staggered
+   splits have no seam.
+4. **Stretch presets add a layer.** A cross-hatch underlay is one more pass
+   everywhere a border crosses a fill edge: single 0.5 mm cells went from
+   28-32 to 36-40/mm² on three designs. Check density after a fabric change
+   (P7-1b is open: is the limit different on stretch fabric?).
+5. **A laydown follows the design, not a closed blob.** Grow the art by
+   1-1.5 mm; that already joins letters closer than 2-3 mm. Closing wider
+   gaps (3 mm) joined two text lines with an irregular patch and left the
+   sides bare. Sew it first, in the first thread, about 300-1200 stitches
+   (towel guides quote 800-1500), crossed rows on towel and fleece.
+
 ---
 
 ## 17. When this skill doesn't have the answer

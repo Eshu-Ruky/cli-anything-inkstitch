@@ -1176,3 +1176,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a width metric that ignores the engine's rail pairing can't tell "the other rail" from "another part of the same letter". Read the engine's pairing before tuning a threshold.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### P7-1 / P7-1a — Auto Fabric; seamed split satins stay out of the wide band
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
+- Branch / PR: `claude/project-thread-tahoma` / PR pending
+- Status: done (P7-1b open, needs a sew-out)
+- What changed: `document set-fabric FABRIC` (commands/document.py, embroidery/fabric.py) stores the fabric in `session.context["fabric"]` (the engine never reads it, so not SVG metadata) and applies it to every element: satins through resize.recalc_satin at their own width (new `old_fabric` and `adopt_unset` arguments) plus the ladder's short-stitch keys; tatami fills from `FILL_FABRICS` (skill §13 recipes and §6 low-end pull comp; cap = presets/cap-structured-fill.json), other fill methods only underlay settings, cross-stitch/legacy skipped. Readers cited in fabric.py (FillStitch.row_spacing, fill_underlay_angle absolute degrees, fill_underlay_row_spacing, pull_compensation_px; satin_column.py ladder params). Widths are measured on a baked copy (CLAUDE.md rule 5) and written to the original by id. `document resize --fabric auto` and `tools shapes-to-satin` default to the project fabric. New `towel` fabric (fleece's ladder, pull comp 0.5). P7-1a: `spacing.has_seam` / `spacing_for(seam=True)`, used by auto-spacing, resize and set-fabric.
+- How it was verified: tests/test_fabric.py (16): rules, hand-set kept, round trip, dry run, two-step undo, resize follows the project fabric; engine: fleece rows 0.35 vs control 0.25, knit sews 45/-45 underlay where the control sews 90 (direction histogram with a control: 25 diagonal stitches in the control from travel/locks, so the test bounds it rather than asserting zero), fleece satin 0.2 mm wider than standard (0.1 more comp per side); seam: 0.36 → 36/mm², 0.4 → 28 on wide_shape. docs/evidence/P7-1: all 5 reference designs × 5 fabrics exported, round trip reversible on all 5, sheets looked at whole.
+- Lessons / gotchas for future agents: the first round-trip check compared against the as-is file and failed everywhere; Auto Fabric adopts unset values (width-rule spacing), so the baseline is the detected fabric applied. A 3.0 mm-wide test column sat exactly on fleece's zigzag threshold and flipped on float rounding after a resize; test widths away from band edges. The "diagonal stitches = 0" check on the control failed: travel and locks lay a few; measure with a control before asserting.
+- Follow-up tasks added to ROADMAP: P7-1b (stretch presets push stacked cells to 36-40/mm²)
+- Needs Ruky to test on a machine?: yes, P7-1b: sew cap_logo with `set-fabric fleece` on fleece and look at the border/fill edge
+
+### P7-5 — laydown (knockdown) stitch
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
+- Branch / PR: `claude/project-thread-tahoma` / PR pending
+- Status: done
+- What changed: `tools laydown` (commands/tools.py end, embroidery/laydown.py): one filled path `laydown`, the art footprint (coverage.art_area + running lines widened 0.5 mm) grown by a margin and smoothed by `bridge_mm`, inserted as a root child before the first art branch so it sews first (nodes.py iterate_nodes: document order) with no transform; tatami at open row spacing, `grid` turns the fill underlay into the crossing direction (fill_underlay_angle = angle + 90, same row spacing). Defaults per project fabric. Params go through the schema validator.
+- How it was verified: tests/test_laydown.py (8): placement first, first-thread colour, bridged footprint bounds, replace/remove/dry run, fabric presets, running-line footprint, dense-fill refusal; engine: stitches 1.5 mm past the art and in the gap between shapes (control: none), under 400 extra stitches, open sews one direction and grid two (measured by stitch midpoint; filtering points first paired non-consecutive stitches and found nothing). docs/evidence/P7-5: towel lettering and logo with grid/open laydowns, looked at whole.
+- Lessons / gotchas for future agents: engine angle 45 shows at 135 in SVG's y-down frame. A 3 mm bridge joined two lines of text with a blob and left the sides bare; the margin already joins close letters, so the bridge defaults to 1 mm.
+- Follow-up tasks added to ROADMAP: none (density under a grid laydown is part of P7-1b)
+- Needs Ruky to test on a machine?: worth it: a towel monogram with and without `tools laydown`

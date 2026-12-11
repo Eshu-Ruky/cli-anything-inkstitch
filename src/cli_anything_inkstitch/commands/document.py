@@ -692,6 +692,136 @@ def set_context(ctx, project_path, material, stretch, thread, stabilizer,
         emit(ctx, {"context": dict(ctx_obj)})
 
 
+@document.command("set-fabric")
+@click.argument("fabric", required=False)
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--from", "from_fabric", default=None,
+              help="The fabric the current settings were made for (default: the project's "
+                   "fabric, else the one that explains the satins' underlay).")
+@click.option("--thread-weight", type=click.Choice(["30", "40", "60", "100"]), default="40",
+              help="As params auto-spacing.")
+@click.option("--percent", type=float, default=100.0, help="As params auto-spacing.")
+@click.option("--overwrite", is_flag=True, help="Replace values set by hand too.")
+@click.option("--dry-run", is_flag=True, help="Report, write nothing.")
+@click.option("--list", "list_", is_flag=True, help="List the fabrics and their settings.")
+@click.pass_context
+def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, overwrite,
+               dry_run, list_):
+    """Auto Fabric (P7-1): set the fabric and apply its settings to every element.
+
+    Satins get the fabric ladder at their own width (underlay, split, spacing,
+    pull compensation, short stitches), tatami fills the fabric's row spacing,
+    underlay angles and rows, and pull compensation (other fill methods: the
+    underlay settings). Values set by hand are kept and reported unless
+    --overwrite. The fabric is stored in the design context, and `document
+    resize`, `tools shapes-to-satin` and `document set-fabric` read it from there.
+    """
+    import copy
+
+    from lxml import etree
+    from cli_anything_inkstitch.commands.tools import FABRICS
+    from cli_anything_inkstitch.embroidery import fabric as fb
+    from cli_anything_inkstitch.embroidery import resize as rz
+    from cli_anything_inkstitch.history import document_replace, make_entry, push
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.elements import set_params_on
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit, scale_design
+
+    if list_:
+        emit(ctx, {"fabrics": {n: {"satin": {k: v for k, v in FABRICS[n].items()},
+                                   "fill": fb.FILL_FABRICS.get(n, {})} for n in FABRICS}})
+        return
+    if not fabric:
+        raise UserError("give a fabric (" + ", ".join(FABRICS) + ") or --list")
+    for f in (fabric, from_fabric):
+        if f is not None and f not in FABRICS:
+            raise UserError(f"unknown fabric {f!r} (known: {', '.join(FABRICS)})")
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        if tree is None:
+            raise ProjectError("project has no SVG; run `document open --svg` first")
+        root0 = tree.getroot()
+        before_xml = etree.tostring(root0).decode()
+        # measure on a baked copy: satin widths read raw `d` (CLAUDE.md rule 5)
+        work = copy.deepcopy(tree)
+        scale_design(work, 1.0)
+        mm = mm_per_user_unit(work.getroot())
+
+        def params_of(elem):
+            return {etree.QName(k).localname: v for k, v in elem.attrib.items()
+                    if k.startswith(rz.NS)}
+        targets = [(e, kind, params_of(e)) for e, kind in _resize_targets(work.getroot())]
+        ctx_obj = _ensure_context(proj)
+        old = from_fabric or ctx_obj.get("fabric")
+        old_source = "option" if from_fabric else ("project" if old else "detected")
+        if old not in FABRICS:
+            old = rz.detect_fabric([(p, {"median": a["width_mm"]["median"],
+                                         "widest": a["width_mm"]["widest"]})
+                                    for e, k, p in targets if k == "satin"
+                                    for a in [_satin_advice(e, mm)] if a])
+        res = fb.apply(targets, fabric, old, mm, overwrite=overwrite,
+                       thread_weight=int(thread_weight), percent=percent)
+        by_id = {e.get("id"): e for e in root0.iter() if isinstance(e.tag, str) and e.get("id")}
+        changes, kept, unmanaged = {}, {}, {}
+        for welem, r in res["results"]:
+            sid = welem.get("id")
+            elem = by_id.get(sid)
+            if elem is None:
+                continue
+            if r["set"]:
+                changes[sid] = r["set"]
+                if not dry_run:
+                    for name, value in r["set"].items():
+                        if value is None:
+                            elem.attrib.pop(qname(name), None)
+                        else:
+                            elem.set(qname(name), str(value))
+            if r["kept"]:
+                kept[sid] = r["kept"]
+            if r["unmanaged"]:
+                unmanaged[sid] = r["unmanaged"]
+        warnings = []
+        cap = ctx_obj.get("cap_style")
+        if cap and cap != "beanie" and fabric != "cap":
+            warnings.append(f"the context says this goes on a {cap} cap; the cap fabric is 'cap'")
+        if not dry_run:
+            if changes:
+                after_xml = etree.tostring(root0).decode()
+                for sid in changes:
+                    proj.elements.setdefault(sid, {})["set_params"] = set_params_on(by_id[sid])
+                push(proj.history, make_entry(command=f"document set-fabric {fabric}",
+                                              patch=document_replace(before_xml, after_xml)))
+            if ctx_obj.get("fabric") != fabric:
+                before = dict(ctx_obj)
+                ctx_obj["fabric"] = fabric
+                _record_session_change(proj, f"document set-fabric {fabric}",
+                                       {"context": before}, {"context": dict(ctx_obj)})
+        emit(ctx, {
+            "fabric": fabric,
+            "from": old,
+            "from_source": old_source,
+            "elements": res["counts"],
+            "recalculated": changes,
+            "kept_hand_set": kept,
+            "unmanaged": unmanaged,
+            "warnings": warnings,
+            "dry_run": dry_run,
+            "next": ("validate lint and preview density: a stretch fabric's cross-hatch "
+                     "underlay and pull compensation add stitches"
+                     + ("; on this fabric sew a laydown first: tools laydown (P7-5)"
+                        if fabric in _laydown_fabrics() else "")),
+        })
+
+
+def _laydown_fabrics():
+    from cli_anything_inkstitch.embroidery.laydown import PRESETS
+    return PRESETS
+
+
+def _satin_advice(elem, mm):
+    from cli_anything_inkstitch.embroidery.wide_shapes import satin_advice
+    return satin_advice(elem, mm)
+
+
 @document.command("get-context")
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.pass_context
@@ -856,7 +986,8 @@ def _resize_targets(root):
               help="Largest size that fits this box in mm, e.g. 100x60.")
 @click.option("--fabric", default="auto",
               help="Fabric ladder the satins follow (standard, twill, knit, fleece, cap; "
-                   "auto: the one that explains the design's underlay).")
+                   "auto: the project's fabric (document set-fabric), else the one that "
+                   "explains the design's underlay).")
 @click.option("--thread-weight", type=click.Choice(["30", "40", "60", "100"]), default="40",
               help="As params auto-spacing.")
 @click.option("--percent", type=float, default=100.0, help="As params auto-spacing.")
@@ -937,8 +1068,14 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
             elif kind == "run" and p.get("stroke_method") == "ripple_stitch":
                 ripples.append((elem, p))
 
+        fabric_source = "option"
         if fabric == "auto":
-            fabric = rz.detect_fabric([(p, old) for _e, p, old, _n in satins])
+            # Auto Fabric (P7-1): the project's fabric, when one was set
+            fabric = (proj.session.get("context") or {}).get("fabric")
+            fabric_source = "project"
+            if fabric not in rz._fabrics():
+                fabric = rz.detect_fabric([(p, old) for _e, p, old, _n in satins])
+                fabric_source = "detected"
         changes, kept, unmanaged = {}, {}, {}
         if not no_recalc:
             results = []
@@ -1020,6 +1157,7 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
             "size_mm": {"before": [round(v, 2) for v in size0],
                         "after": [round(v, 2) for v in size1]},
             "fabric": fabric,
+            "fabric_source": fabric_source,
             "recalculated": changes,
             "kept_hand_set": kept,
             "unmanaged": unmanaged,

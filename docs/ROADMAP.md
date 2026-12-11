@@ -127,11 +127,13 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
 
 ## Phase 7 — Fabric intelligence & production
 
-- [ ] **P7-1** Auto Fabric: fabric choice applies settings to every element and updates on resize. *Needs: P6-8*
+- [x] **P7-1** Auto Fabric: fabric choice applies settings to every element and updates on resize. *Needs: P6-8* — done 2026-12-11 (PR pending): `document set-fabric` stores the fabric in the design context and applies it to every element (satins: the fabric ladder at their own width; tatami fills: row spacing, underlay angles/rows, pull comp), keeping hand-set values; reversible; `document resize --fabric auto` and `shapes-to-satin` read it; new `towel` fabric. embroidery/fabric.py; docs/evidence/P7-1
+- [x] **P7-1a** A satin split in equal parts lines its split points up on one seam; the spacing rule closed a 14 mm column split at 7 (two 7.0 mm pieces) to the wide band's 0.36 mm, a 36/mm² density error on the seam (0.4 mm: 28). Found in P7-1 on wide_shape. *Needs: P7-1* — done 2026-12-11 (PR pending): `spacing.has_seam` + `spacing_for(seam=True)` keep seamed splits out of the wide band in auto-spacing, resize and set-fabric (staggered splits unchanged); engine density test in tests/test_fabric.py
+- [ ] **P7-1b** Stretch presets' cross-hatch underlay (and a grid laydown) add a layer: single 0.5 mm cells reach 36-40/mm² where 6-8 passes cross (cap_logo fleece, round_patch cap, tight_curves knit; as-is 28-32). Decide on a sew-out whether stretch fabric carries more than the 35/mm² limit or the presets give up a layer under borders. Found in P7-1. *Needs: P7-1, Ruky's machine*
 - [ ] **P7-2** Automatic overlaps where colors touch. *Needs: P6-8*
 - [ ] **P7-3** Automatic knockouts of hidden stitching. *Needs: P7-2*
 - [ ] **P7-4** Branching: auto-sequence with hidden travel runs to reduce trims (combine with cap sequencing). *Needs: P6-8*
-- [ ] **P7-5** Laydown stitch for towels, fleece, knits. *Needs: P7-1*
+- [x] **P7-5** Laydown stitch for towels, fleece, knits. *Needs: P7-1* — done 2026-12-11 (PR pending): `tools laydown` adds one open tatami fill under the design, sewn first in the first thread: the art's footprint grown by a margin, open or grid (underlay as the crossing direction), defaults by project fabric (towel grid 1.5 mm, fleece grid 2.0, knit open 2.0); `set-fabric` points to it on those fabrics. embroidery/laydown.py; docs/evidence/P7-5
 - [ ] **P7-6** Production worksheet (PDF): threads, stitch count, size, frame, fabric, backing. *Needs: P6-8*
 - [ ] **P7-7** Realistic preview and cap-front mockup. *Needs: P6-8*
 - [ ] **P7-8** Multi-hoop splitting with alignment marks. *Needs: P6-8*

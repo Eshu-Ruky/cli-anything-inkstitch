@@ -1344,6 +1344,11 @@ FABRICS = {
     "fleece":   dict(spacing_mm=0.38, pull_comp_mm=0.3, center_below_mm=1.5, zigzag_from_mm=3.0,
                      short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
                      order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
+    # towel / terry pile (P7-5): fleece's ladder with the top of the skill's pull-comp table
+    # ("Towel / pile fabric: 0.5+, plus a topping"); sewn over a laydown (`tools laydown`).
+    "towel":    dict(spacing_mm=0.38, pull_comp_mm=0.5, center_below_mm=1.5, zigzag_from_mm=3.0,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
+                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
     # structured cap (front panel on a cap frame): firmer underlay and more pull compensation than
     # flat goods (the crown is stiff but curved, and only the brim edge is clamped), and sewn from
     # the bottom centre out, to the sides and up, so the crown is pushed away from the clamped brim
@@ -1836,8 +1841,9 @@ def _doc_mm_frame(root, uu_per_mm):
               help="Where two shapes of one thread overlap (a V drawn as two strokes): knockout tucks the "
                    "later one 0.3 mm under the first; mitre cuts both on the V's bisector; auto mitres only a "
                    "wide symmetric V (both strokes >= 6 mm, within 20 %) and knocks out the rest.")
-@click.option("--fabric", type=click.Choice(sorted(FABRICS)), default="standard", show_default=True,
-              help="Satin spacing, pull compensation and underlay ladder for this fabric (FABRICS).")
+@click.option("--fabric", type=click.Choice(sorted(FABRICS)), default=None,
+              help="Satin spacing, pull compensation and underlay ladder for this fabric (FABRICS). "
+                   "Default: the project's fabric (document set-fabric), else standard.")
 @click.option("--pull-comp-mm", type=float, default=None,
               help="Pull compensation, mm (default: the fabric preset's, 0.2 for standard/twill).")
 @click.option("--travel", type=click.Choice(["trim", "route", "leave"]), default="trim", show_default=True,
@@ -1939,6 +1945,10 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
     trims_added = 0
     tips_cut = 0
     with open_project(ctx, project_path, mutate=True) as (proj, tree):
+        if fabric is None:   # Auto Fabric (P7-1): the project's fabric
+            fabric = (proj.session.get("context") or {}).get("fabric")
+            if fabric not in FABRICS:
+                fabric = "standard"
         if tree is None:
             raise UserError("the project has no SVG: document open --svg first")
         root = tree.getroot()
@@ -2660,3 +2670,117 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
     if param_errors:
         payload["param_errors"] = param_errors
     emit(ctx, payload)
+
+
+# ---------------------------------------------------------------- laydown (P7-5)
+
+@tools.command("laydown")
+@click.option("--project", "project_path", type=click.Path())
+@click.option("--style", type=click.Choice(["open", "grid"]), default=None,
+              help="open: one direction of open rows; grid: crossed rows (towels, fleece). "
+                   "Default: the project fabric's (embroidery/laydown.py PRESETS).")
+@click.option("--spacing-mm", type=float, default=None,
+              help="Row spacing of the laydown (default: the fabric's, 1.5-2 mm).")
+@click.option("--margin-mm", type=float, default=None,
+              help="How far it reaches past the design (default: the fabric's, 1-1.5 mm).")
+@click.option("--bridge-mm", type=float, default=None,
+              help="Gaps narrower than twice this are pressed down too (default 3; 0: follow "
+                   "each shape).")
+@click.option("--angle", type=float, default=None, help="Row angle, degrees (default 45).")
+@click.option("--color", default=None,
+              help="Thread colour (default: the design's first thread, no colour change).")
+@click.option("--remove", is_flag=True, help="Remove the laydown.")
+@click.option("--dry-run", is_flag=True, help="Report, write nothing.")
+@click.pass_context
+def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, color, remove,
+            dry_run):
+    """Sew a light open fill under the design first, so it sits on top of pile (P7-5).
+
+    For towels, fleece and chunky knits: the laydown (knockdown) presses the
+    pile flat before the design, so letters don't sink. It covers the design's
+    footprint grown by a margin, gaps between letters included, and replaces
+    any laydown this command added before. Defaults follow the project fabric
+    (`document set-fabric`).
+    """
+    from cli_anything_inkstitch.binary import installed_version
+    from cli_anything_inkstitch.commands.document import _resize_targets
+    from cli_anything_inkstitch.commands.params import _apply_params_to_element
+    from cli_anything_inkstitch.embroidery import laydown as ld
+    from cli_anything_inkstitch.schema.cache import load_schema
+    from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS
+    from cli_anything_inkstitch.svg.elements import set_params_on
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        if tree is None:
+            raise UserError("project has no SVG; run `document open --svg` first")
+        root = tree.getroot()
+        before_xml = etree.tostring(root).decode("utf-8")
+        old = [e for e in root.iter() if isinstance(e.tag, str) and e.get("id") == ld.LAYDOWN_ID]
+        for e in old:
+            e.getparent().remove(e)
+        fabric = (proj.session.get("context") or {}).get("fabric")
+        p_style, p_spacing, p_margin = ld.preset(fabric)
+        style = style or p_style
+        spacing_mm = spacing_mm or p_spacing
+        margin_mm = p_margin if margin_mm is None else margin_mm
+        bridge_mm = ld.BRIDGE_MM if bridge_mm is None else bridge_mm
+        angle = ld.ANGLE if angle is None else angle
+        payload = {"fabric": fabric, "removed": len(old), "dry_run": dry_run}
+        if remove:
+            payload["laydown"] = None
+        else:
+            if spacing_mm < 0.8:
+                raise UserError("a laydown is an open fill: --spacing-mm under 0.8 is a "
+                                "normal fill, use params instead")
+            mm = mm_per_user_unit(root)
+            targets = list(_resize_targets(root))
+            if not targets:
+                raise UserError("the design has nothing to sew a laydown under")
+            geom = ld.footprint(root, mm, margin_mm=margin_mm, bridge_mm=bridge_mm)
+            if geom is None or geom.is_empty:
+                raise UserError("could not find the design's footprint")
+            first = targets[0][0]
+            if color is None:
+                from cli_anything_inkstitch.svg.units import _inherited_style
+                for prop in ("fill", "stroke"):
+                    v = _inherited_style(first, prop) or first.get(prop)
+                    if v and v != "none" and not v.startswith("url("):
+                        color = v
+                        break
+                color = color or "#000000"
+            # a root child placed before the top-level branch that holds the first art
+            # element: it sews first (iterate_nodes: document order) and needs no transform
+            top = first
+            while top.getparent() is not root:
+                top = top.getparent()
+            el = etree.Element(f"{{{SVG_NS}}}path")
+            el.set("id", ld.LAYDOWN_ID)
+            el.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL)
+            el.set("d", ld.to_d(geom))
+            el.set("style", f"fill:{color};stroke:none")
+            top.addprevious(el)
+            schema = load_schema(prefer_version=installed_version(
+                ctx.obj.get("binary_override") if ctx.obj else None))
+            _apply_params_to_element(el, None, ld.params(style, spacing_mm, angle), schema,
+                                     force=True)
+            proj.elements.setdefault(ld.LAYDOWN_ID, {})["set_params"] = set_params_on(el)
+            proj.elements[ld.LAYDOWN_ID]["stitch_type"] = "auto_fill"
+            area_mm2 = geom.area * mm * mm
+            payload["laydown"] = {
+                "id": ld.LAYDOWN_ID, "style": style, "spacing_mm": spacing_mm,
+                "margin_mm": margin_mm, "bridge_mm": bridge_mm, "angle": angle,
+                "color": color, "area_mm2": round(area_mm2, 1),
+                # rough: one stitch per 3 mm of row (the default max stitch length) per row
+                "approx_stitches": int(area_mm2 / spacing_mm / 3.0 * (2 if style == "grid" else 1)),
+            }
+        if (not remove or old) and not dry_run:   # dry run: open_project saves nothing
+            if True:
+                if remove:
+                    proj.elements.pop(ld.LAYDOWN_ID, None)
+                push(proj.history, make_entry(
+                    command="tools laydown" + (" --remove" if remove else ""),
+                    patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        payload["next"] = ("preview the plan: the laydown sews first, in the design's first "
+                           "thread; on towels add a water-soluble topping too")
+        emit(ctx, payload)
