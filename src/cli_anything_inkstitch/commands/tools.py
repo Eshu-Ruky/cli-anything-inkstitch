@@ -1568,7 +1568,11 @@ def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None =
             pc = min(pc, _rz.PILE_NARROW_COMP_MM)
     p = {"pull_compensation_mm": f"{pc:g}"}
     if f["spacing_mm"] is not None:
-        p["zigzag_spacing_mm"] = f"{f['spacing_mm']:g}"
+        sp_mm = f["spacing_mm"]
+        from cli_anything_inkstitch.embroidery import resize as _rz
+        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
+            sp_mm = max(sp_mm, _rz.PILE_NARROW_SPACING_MM)   # lighter small text on pile
+        p["zigzag_spacing_mm"] = f"{sp_mm:g}"
     if f.get("short_inset") is not None:
         # A sharp inner-rail kink (a tail joining a ring) piles the short-stitch inset into two bare
         # wedges; the column reads better with it off, at the same density (see short_stitch_kink).
@@ -2772,10 +2776,11 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
               help="Gaps narrower than twice this are pressed down too (default 3; 0: follow "
                    "each shape).")
 @click.option("--angle", type=float, default=None, help="Row angle, degrees (default 45).")
-@click.option("--shape", type=click.Choice(["hull", "smooth", "follow"]), default="hull",
-              show_default=True,
-              help="Outline: hull = one smooth convex outline per separate piece (a line of "
-                   "text); smooth = notches closed, outline kept; follow = the grown art.")
+@click.option("--shape", type=click.Choice(["contour", "follow", "smooth", "hull"]),
+              default="contour", show_default=True,
+              help="Outline: contour = the design grown by the margin (the negative space "
+                   "stays bare; follow is the old name); smooth = notches closed; hull = one "
+                   "convex outline per separate piece.")
 @click.option("--edge/--no-edge", default=True, show_default=True,
               help="Run a line round each piece just inside its edge (a clean edge instead "
                    "of the rows' staircase).")

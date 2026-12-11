@@ -127,3 +127,21 @@ Still no lint or density errors on any design.
   gap (`tools letter-spacing`): the counters of E, 0, 2, 6 are open in the
   render and the density peak fell to 28. The numbers are starting points
   for the towel sew-out, not measurements.
+
+## After Ruky's second review (2026-12-11)
+
+- **Laydown back to a contour**: the hull bridged the wave's troughs, made a
+  hexagon round the flower and blocks round the text; unless the laydown
+  thread matches the garment exactly, that lattice in the negative space
+  shows. Default `--shape contour` (the art grown 1-1.5 mm), still with the
+  running edge; `hull` and `smooth` stay as options. Laydown areas:
+  small_lettering 843 → 719 mm², tight_curves 1333 → 939, wide_shape
+  2478 → 2236.
+- **Worksheet**: thread 1 reads "Knockdown (match fabric)" with a note to
+  sew it in a thread matching the garment (`out/small_lettering_ws.png`).
+- **Small text on pile**: comp 0.25 → 0.15 mm a side under 2 mm wide
+  (Wilcom's figure for a 2 mm column), satin spacing no closer than 0.5 mm
+  there, and "EST 2026" (4 mm) spread 0.6 mm per gap ("Brooklyn NY" 0.4).
+  small_lettering 2036 stitches, 12 trims, peak 28/mm².
+- wide_shape's blue split bar: P7-9d (its thread found the lines move with
+  the render dpi, so they are render aliasing, not stitches; being checked).

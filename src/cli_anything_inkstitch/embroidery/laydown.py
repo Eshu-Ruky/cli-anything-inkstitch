@@ -64,12 +64,15 @@ DEFAULT = ("open", 1.5, 1.5)
 BRIDGE_MM = 1.0
 ANGLE = 45.0
 
-# Outline of each piece (P7-9 review: "a jagged, character-hugging perimeter
-# rather than a smooth shape"). hull: the convex hull of each piece (one smooth
-# outline per line of text; the default); smooth: notches narrower than
-# 2 x SMOOTH_MM closed, counters filled; follow: the grown art itself (P7-5).
-SHAPES = ("hull", "smooth", "follow")
-SHAPE = "hull"
+# Outline of each piece. contour (default): the grown art itself, so the
+# laydown follows the design 1-1.5 mm out and leaves the negative space bare
+# (Ruky's second review: a hull bridged the wave's troughs, made a hexagon round
+# the flower and blocks round the text, and unless the thread matches the towel
+# exactly that lattice shows). "follow" is the old name. smooth: notches
+# narrower than 2 x SMOOTH_MM closed, counters filled; hull: the convex hull
+# of each piece (one band per line of text, the first review's ask).
+SHAPES = ("contour", "follow", "smooth", "hull")
+SHAPE = "contour"
 SMOOTH_MM = 4.0
 # A running stitch round each piece just inside its edge tacks the open rows'
 # ends down, so the laydown's edge is a line, not the staircase a 1.5 mm grid
@@ -135,7 +138,7 @@ def silhouette(geom, shape: str, mm_per_uu: float, *, smooth_mm: float = SMOOTH_
     Pieces whose new outlines overlap are merged into one."""
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
-    if shape == "follow":
+    if shape in ("contour", "follow"):
         return geom
     out = []
     for p in pieces(geom):

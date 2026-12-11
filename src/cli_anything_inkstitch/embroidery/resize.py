@@ -103,11 +103,17 @@ def _underlay_state(params: dict) -> tuple:
 # side on the ~1 mm columns of 4-6 mm lettering doubled them and closed the
 # counters of "EST 2026". Compensation grows with column width (Wilcom, "Push
 # and pull compensation": ~0.15 mm at 2 mm, ~0.3 mm at 7 mm); below 2 mm the
-# pile fabrics get no more than PILE_NARROW_COMP_MM a side. A starting number,
+# pile fabrics get no more than PILE_NARROW_COMP_MM a side (0.25 at first;
+# Ruky's second review still saw the counters closing: Wilcom's 0.15). A starting number,
 # not a measurement: P7-9a's towel sew-out decides it.
 PILE_FABRICS = ("towel", "fleece")
 PILE_NARROW_BELOW_MM = 2.0
-PILE_NARROW_COMP_MM = 0.25
+PILE_NARROW_COMP_MM = 0.15
+# ... and a lighter satin there: no closer than this (second review: "a lighter
+# density/pull-comp pass on sub-6 mm text" so it doesn't blur into blobs on
+# pile). Also a starting number for the P7-9a sew-out; the laydown under it
+# keeps the pile from showing through the open zigzag.
+PILE_NARROW_SPACING_MM = 0.5
 
 
 def pull_comp_for(width_mm: float, fabric_pc_mm: float, fabric: str | None = None) -> float:
@@ -189,14 +195,17 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
     split_after = (_float(out["set"][SPLIT_KEYS[0]]) if SPLIT_KEYS[0] in out["set"]
                    else cur_split)
 
-    def rule(median, split, b=base, seam_rule=True):
+    def rule(median, split, b=base, seam_rule=True, fab=fabric):
         sewn = sp.sewn_length_mm(median, split, method=method, random_phase=rphase)
         seam = seam_rule and sp.has_seam(median, split, method=method, random_phase=rphase)
-        return sp.spacing_for(sewn, base_mm=b, thread_weight=thread_weight, percent=percent,
-                              seam=seam)
-    rule_old = rule(old["median"], cur_split, base_old)
+        v = sp.spacing_for(sewn, base_mm=b, thread_weight=thread_weight, percent=percent,
+                           seam=seam)
+        if fab in PILE_FABRICS and median < PILE_NARROW_BELOW_MM:
+            v = max(v, PILE_NARROW_SPACING_MM)
+        return v
+    rule_old = rule(old["median"], cur_split, base_old, fab=fo)
     # before P7-1a a seamed split column could be closed to the wide band
-    rule_old_noseam = rule(old["median"], cur_split, base_old, seam_rule=False)
+    rule_old_noseam = rule(old["median"], cur_split, base_old, seam_rule=False, fab=fo)
     # what params auto-spacing wrote for a split column (it judges min(width, split))
     rule_old_auto = sp.spacing_for(min(old["median"], cur_split) if cur_split else old["median"],
                                    base_mm=base_old, thread_weight=thread_weight, percent=percent)

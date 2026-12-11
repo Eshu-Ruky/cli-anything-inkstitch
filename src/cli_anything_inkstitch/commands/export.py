@@ -255,7 +255,9 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm):
             raise UserError(f"pyembroidery cannot read .{fmt} back; pick another --format")
         machine = ws.machine_summary(pattern)
         sheet = ws.build(threadlist, machine, proj.session,
-                         title=title or Path(proj.svg_path).stem, fmt=fmt, spm=spm)
+                         title=title or Path(proj.svg_path).stem, fmt=fmt, spm=spm,
+                         laydown=ws.laydown_thread(_tree.getroot()) if _tree is not None
+                         else None)
         # thread as sewn: stitches, split stitches and untrimmed travel; not
         # frame moves after a cut (needle_path.py)
         segments = [[(a, b) for a, b, kind in blk["segments"] if kind != "jump"]

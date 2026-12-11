@@ -45,7 +45,7 @@ RECIPES = {
 
 
 # letter spacing added for small text on pile (mm), P7-9 review
-SPACING = {"small_lettering": 0.4}
+SPACING = {"small_lettering": [("text0", 0.4), ("text1", 0.6)]}   # 6 mm and 4 mm lines
 
 
 def run(*a, check=True):
@@ -95,8 +95,9 @@ def gate_design(design, out, work):
     steps["set_fabric"] = {"from": d["from"], "changed": len(d["recalculated"]),
                            "kept": d["kept_hand_set"]}
     if spacing:      # small text on pile: air between letters first (P7-9a)
-        steps["letter_spacing"] = run("tools", "letter-spacing", "--project", proj,
-                                      "--add-mm", str(spacing))["lines"]
+        steps["letter_spacing"] = [run("tools", "letter-spacing", "--project", proj,
+                                       "--id", line, "--add-mm", str(mm))["lines"][0]
+                                   for line, mm in spacing]
     if laydown:
         steps["laydown"] = run("tools", "laydown", "--project", proj)["laydown"]
     d = run("tools", "auto-overlap", "--project", proj, check=False)

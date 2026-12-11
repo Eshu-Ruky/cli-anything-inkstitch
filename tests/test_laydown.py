@@ -233,6 +233,15 @@ class TestShape:
         assert out["hull"].buffer(0.01).contains(out["follow"])
         assert out["follow"].area <= out["smooth"].area <= out["hull"].area + 0.01
 
+    def test_default_is_the_contour(self, tmp_path):
+        # second review: a hull bridges the negative space, which shows unless the
+        # laydown thread matches the garment exactly
+        proj, svg = _project(tmp_path, ELL)
+        d = _lay(proj, "--no-edge")
+        assert d["laydown"]["shape"] == "contour"
+        (poly,) = _geom(svg)
+        assert poly.area < poly.convex_hull.area * 0.75
+
     def test_edge_is_a_running_line_inside_the_piece(self, tmp_path):
         proj, svg = _project(tmp_path, ELL)
         _lay(proj)

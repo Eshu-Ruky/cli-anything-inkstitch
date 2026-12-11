@@ -121,9 +121,9 @@ class TestLetterSpacing:
 
 class TestPileNarrowComp:
     def test_rule(self):
-        assert rz.pull_comp_for(1.2, 0.5, "towel") == 0.25
+        assert rz.pull_comp_for(1.2, 0.5, "towel") == 0.15
         assert rz.pull_comp_for(3.0, 0.5, "towel") == 0.5      # wide columns keep it
-        assert rz.pull_comp_for(1.2, 0.3, "fleece") == 0.25
+        assert rz.pull_comp_for(1.2, 0.3, "fleece") == 0.15
         assert rz.pull_comp_for(1.2, 0.4, "cap") == 0.4        # not a pile fabric
         assert rz.pull_comp_for(1.2, 0.2, "standard") == 0.2
 
@@ -131,10 +131,13 @@ class TestPileNarrowComp:
         from test_resize import _col
         proj, svg = _project(tmp_path, _col("small", 5, 1.2) + _col("big", 20, 4))
         _run(proj, "document", "set-fabric", "towel")
-        assert _attrs(svg, "small")["pull_compensation_mm"] == "0.25"
+        assert _attrs(svg, "small")["pull_compensation_mm"] == "0.15"
         assert _attrs(svg, "big")["pull_compensation_mm"] == "0.5"
+        assert _attrs(svg, "small")["zigzag_spacing_mm"] == "0.5"     # lighter small text
+        assert float(_attrs(svg, "big")["zigzag_spacing_mm"]) < 0.5
         _run(proj, "document", "set-fabric", "standard")       # reversible
         assert _attrs(svg, "small")["pull_compensation_mm"] == "0.2"
+        assert float(_attrs(svg, "small")["zigzag_spacing_mm"]) < 0.5
 
     @pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
     def test_engine_sews_the_narrow_column_narrower(self, tmp_path):
@@ -149,5 +152,5 @@ class TestPileNarrowComp:
         def width(pts):
             ys = [y for x, y in pts if 15 < x < 35]
             return max(ys) - min(ys)
-        # 1.2 mm drawn: 0.25 a side sews ~1.7, 0.5 a side ~2.2
-        assert width(_points(ctl)) - width(_points(towel)) == pytest.approx(0.5, abs=0.12)
+        # 1.2 mm drawn: 0.15 a side sews ~1.5, 0.5 a side ~2.2
+        assert width(_points(ctl)) - width(_points(towel)) == pytest.approx(0.7, abs=0.12)
