@@ -119,7 +119,7 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
 - [ ] **P6-4** Named styles/templates (reusable parameter sets). *Needs: P6-3*
 - [ ] **P6-5** Colorways: multiple thread schemes per design, export each. *Needs: P6-3*
 - [ ] **P6-6** Resize with recalculation of density, underlay, and compensation. *Needs: P5-4*
-- [x] **P6-7** Import own pre-digitized letters as a font with baseline/spacing alignment. *Needs: P6-2* — done 2026-12-11 (PR pending): `font align` / `font import --align` place every letter by its shape against heights measured from the font's own letters (descenders hung from the x-height, round letters centred) and space with an even box gap, word space and profile kerning, defaults mined from the shipped fonts; re-importing two shipped fonts letter by letter came back within 0.1 mm median (plain import: descenders 4-5 mm off). font_format/align.py; docs/evidence/P6-7
+- [x] **P6-7** Import own pre-digitized letters as a font with baseline/spacing alignment. *Needs: P6-2* — done 2026-12-11 (PR #24): `font align` / `font import --align` place every letter by its shape against heights measured from the font's own letters (descenders hung from the x-height, round letters centred) and space with an even box gap, word space and profile kerning, defaults mined from the shipped fonts; re-importing two shipped fonts letter by letter came back within 0.1 mm median (plain import: descenders 4-5 mm off). font_format/align.py; docs/evidence/P6-7
 - [ ] **P6-8** ✅ **Gate:** Make 5 personalized cap files from a name list. *Needs: P6-1 … P6-7*
 
 ## Phase 7 — Fabric intelligence & production
