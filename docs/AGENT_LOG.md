@@ -1179,7 +1179,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P7-1 / P7-1a — Auto Fabric; seamed split satins stay out of the wide band
 - Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
-- Branch / PR: `claude/project-thread-tahoma` / PR pending
+- Branch / PR: `claude/project-thread-tahoma` / PR #31
 - Status: done (P7-1b open, needs a sew-out)
 - What changed: `document set-fabric FABRIC` (commands/document.py, embroidery/fabric.py) stores the fabric in `session.context["fabric"]` (the engine never reads it, so not SVG metadata) and applies it to every element: satins through resize.recalc_satin at their own width (new `old_fabric` and `adopt_unset` arguments) plus the ladder's short-stitch keys; tatami fills from `FILL_FABRICS` (skill §13 recipes and §6 low-end pull comp; cap = presets/cap-structured-fill.json), other fill methods only underlay settings, cross-stitch/legacy skipped. Readers cited in fabric.py (FillStitch.row_spacing, fill_underlay_angle absolute degrees, fill_underlay_row_spacing, pull_compensation_px; satin_column.py ladder params). Widths are measured on a baked copy (CLAUDE.md rule 5) and written to the original by id. `document resize --fabric auto` and `tools shapes-to-satin` default to the project fabric. New `towel` fabric (fleece's ladder, pull comp 0.5). P7-1a: `spacing.has_seam` / `spacing_for(seam=True)`, used by auto-spacing, resize and set-fabric.
 - How it was verified: tests/test_fabric.py (16): rules, hand-set kept, round trip, dry run, two-step undo, resize follows the project fabric; engine: fleece rows 0.35 vs control 0.25, knit sews 45/-45 underlay where the control sews 90 (direction histogram with a control: 25 diagonal stitches in the control from travel/locks, so the test bounds it rather than asserting zero), fleece satin 0.2 mm wider than standard (0.1 more comp per side); seam: 0.36 → 36/mm², 0.4 → 28 on wide_shape. docs/evidence/P7-1: all 5 reference designs × 5 fabrics exported, round trip reversible on all 5, sheets looked at whole.
@@ -1189,7 +1189,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P7-5 — laydown (knockdown) stitch
 - Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
-- Branch / PR: `claude/project-thread-tahoma` / PR pending
+- Branch / PR: `claude/project-thread-tahoma` / PR #31
 - Status: done
 - What changed: `tools laydown` (commands/tools.py end, embroidery/laydown.py): one filled path `laydown`, the art footprint (coverage.art_area + running lines widened 0.5 mm) grown by a margin and smoothed by `bridge_mm`, inserted as a root child before the first art branch so it sews first (nodes.py iterate_nodes: document order) with no transform; tatami at open row spacing, `grid` turns the fill underlay into the crossing direction (fill_underlay_angle = angle + 90, same row spacing). Defaults per project fabric. Params go through the schema validator.
 - How it was verified: tests/test_laydown.py (8): placement first, first-thread colour, bridged footprint bounds, replace/remove/dry run, fabric presets, running-line footprint, dense-fill refusal; engine: stitches 1.5 mm past the art and in the gap between shapes (control: none), under 400 extra stitches, open sews one direction and grid two (measured by stitch midpoint; filtering points first paired non-consecutive stitches and found nothing). docs/evidence/P7-5: towel lettering and logo with grid/open laydowns, looked at whole.
