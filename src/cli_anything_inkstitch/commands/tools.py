@@ -2660,3 +2660,97 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
     if param_errors:
         payload["param_errors"] = param_errors
     emit(ctx, payload)
+
+
+# --- P7-2 / P7-3: automatic overlaps and knockouts (embroidery/overlap.py) ---------------------
+
+def _overlap_fabric(proj, fabric):
+    """--fabric, else the project's fabric context (P7-1), else standard."""
+    name = fabric or ((proj.session.get("context") or {}).get("fabric")) or "standard"
+    if name not in FABRICS:
+        raise UserError(f"unknown fabric {name!r}; one of {', '.join(FABRICS)}")
+    return name
+
+
+def _overlap_run(ctx, project_path, mode, ids, fabric, margin_mm, dry_run, verify=False, **kw):
+    from cli_anything_inkstitch.embroidery import overlap as ov
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        root = tree.getroot()
+        fname = _overlap_fabric(proj, fabric)
+        uu = ov.uu_per_mm(root)
+        items = ov.collect(root, set(ids) if ids else None)
+        planner = ov.plan_overlaps if mode == "overlap" else ov.plan_knockouts
+        changes, skipped = planner(items, FABRICS[fname], margin_mm=margin_mm, uu=uu, **kw)
+        rejected = []
+        if verify and changes:
+            from cli_anything_inkstitch.binary import discover
+            binary = discover(None, proj.session)
+            if binary is None:
+                raise UserError("auto-knockout checks each cut with the Ink/Stitch binary, "
+                                "which wasn't found; pass --no-verify to cut without the check")
+            changes, rejected = ov.verify_knockouts(binary, root, items, changes)
+        payload = {"fabric": fname, "dry_run": dry_run, "changes": ov.describe(changes, uu)}
+        if rejected:
+            payload["not_worth_it"] = ov.describe(rejected, uu)
+        if skipped:
+            payload["skipped"] = skipped
+        if changes and not dry_run:
+            before_xml = etree.tostring(root).decode("utf-8")
+            payload["changes"] = ov.apply(root, items, changes)
+            push(proj.history, make_entry(
+                command=f"tools auto-{mode} ({len(changes)} changed)",
+                patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        emit(ctx, payload)
+
+
+@tools.command("auto-overlap")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--id", "ids", multiple=True, help="Only grow these fills (default: all).")
+@click.option("--fabric", default=None,
+              help="Fabric preset for the margin (default: the project's fabric context, "
+                   "else standard).")
+@click.option("--margin-mm", type=float, default=None,
+              help="Underlap depth (default: max(fabric joint overlap, 2 x pull compensation)).")
+@click.option("--touch-mm", type=float, default=0.2, show_default=True,
+              help="A gap this narrow between two colours counts as touching and is closed.")
+@click.option("--dry-run", is_flag=True, help="Report what would grow; change nothing.")
+@click.pass_context
+def auto_overlap(ctx, project_path, ids, fabric, margin_mm, touch_mm, dry_run):
+    """Grow each fill under the later colours it touches (P7-2).
+
+    Fabric pull opens a line of bare fabric where two colours meet edge to edge.
+    Each fill is extended into every element of another colour sewn after it that
+    it touches, by the margin, and never outside that element, so the new edge is
+    always under thread. See embroidery/overlap.py.
+    """
+    _overlap_run(ctx, project_path, "overlap", ids, fabric, margin_mm, dry_run,
+                 touch_mm=touch_mm)
+
+
+@tools.command("auto-knockout")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--id", "ids", multiple=True, help="Only cut these fills (default: all).")
+@click.option("--fabric", default=None,
+              help="Fabric preset for the margin (default: the project's fabric context, "
+                   "else standard).")
+@click.option("--margin-mm", type=float, default=None,
+              help="Underlap kept at the covering element's edge (default as auto-overlap).")
+@click.option("--min-area-mm2", type=float, default=4.0, show_default=True,
+              help="Leave smaller hidden areas alone.")
+@click.option("--verify/--no-verify", default=True, show_default=True,
+              help="Keep a cut only if the engine then sews fewer stitches for that element "
+                   "(a small hole inside a fill can cost more travel than it saves).")
+@click.option("--dry-run", is_flag=True, help="Report what would be cut; change nothing.")
+@click.pass_context
+def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, verify, dry_run):
+    """Cut fill stitching hidden under later covering elements (P7-3).
+
+    The area of a fill under later dense fills and satins is removed, except a
+    margin band at their edges (the overlap). A fill with nothing left in view is
+    removed; one cut into pieces becomes several paths. Open stitching (meander,
+    tartan, cross-stitch, e-stitch, wide spacing) hides nothing. Each cut is
+    kept only if the engine then sews fewer stitches for that element; the rest
+    are listed under not_worth_it. See embroidery/overlap.py.
+    """
+    _overlap_run(ctx, project_path, "knockout", ids, fabric, margin_mm, dry_run,
+                 verify=verify, min_area_mm2=min_area_mm2)

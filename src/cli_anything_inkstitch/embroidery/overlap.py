@@ -1,0 +1,409 @@
+"""Automatic overlaps where colours touch (P7-2) and knockouts of stitching
+hidden under later layers (P7-3).
+
+Layering. The engine sews in document order: ``lib/elements/utils/nodes.py
+iterate_nodes`` is a postorder walk, so a later leaf is sewn later and lies
+on top. "Under" below always means "sewn earlier".
+
+Overlap (``plan_overlaps``). Fabric pulls a fill in along its rows, so two
+colours drawn edge to edge open a line of bare fabric at the seam. Each fill
+is grown under every LATER element of another colour that it touches, by
+``margin`` into that element and never outside it (``A ∪ (A ⊕ m ∩ B)``), so
+the grown edge is always covered by the thread sewn on top. A hairline gap
+(up to ``touch_mm``, e.g. a trace's anti-aliasing seam) is closed too.
+
+Knockout (``plan_knockouts``). A fill under a later element that covers it
+sews thread nobody sees: stiffer, heavier, more needle holes. It is cut back
+to what shows plus a ``margin`` band under the covering edge beside it
+(``A ∩ (visible ⊕ m)``): the same underlap the overlap leaves, so overlap
+then knockout keeps the seam closed, while a band under an edge with nothing
+in view beside it (an outline sharing the fill's outer edge) goes too. An
+element left with nothing visible is removed.
+
+Margin. ``max(fabric joint_overlap_mm, 2 x pull compensation)``: the
+fabric preset's tuck under a meeting column (commands/tools.py FABRICS
+joint_overlap_mm, 0.4 woven/cap, 0.6 knit/fleece), which already equals
+twice the preset's pull compensation on standard, twill, knit and fleece;
+an element given more pull compensation than its preset (the cap preset's
+0.4 mm, or one set by hand) pulls in further and tucks further.
+
+What the engine reads. A fill's shape is its path, flattened, with the
+LARGEST subpath as the shell and every other subpath a hole
+(``lib/elements/fill_stitch.py FillStitch.original_shape``), not even-odd.
+So a grown or knocked-out polygon is written as its exterior then its
+interiors, and a result in several pieces becomes several path elements (one
+path with two shells would read the smaller as a hole). Pull compensation is
+``pull_compensation_mm`` (``FillStitch.pull_compensation_px`` /
+``SatinColumn.pull_compensation_px``), split "a b" values taken at their
+larger side. Coverage: a fill covers when its method lays parallel rows
+(``row_spacing_mm`` is read for it, ``FillStitch.row_spacing`` select_items)
+at most ``COVER_SPACING_MAX_MM`` apart; a satin when its
+``zigzag_spacing_mm`` (``SatinColumn.zigzag_spacing``) is at most that.
+Meander, tartan and cross-stitch fills, e-stitch and running stitches are
+open: fabric shows through them, so nothing under them is knocked out.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from lxml import etree
+
+INK_NS = "http://inkstitch.org/namespace"
+SVG_NS = "http://www.w3.org/2000/svg"
+
+# fill methods that lay parallel rows at row_spacing_mm (lib/elements/fill_stitch.py
+# row_spacing select_items: tatami, contour, guided, circular, linear gradient, legacy).
+# classify() returns "auto_fill" for a fill with no fill_method (the engine's default,
+# tatami_fill) and "legacy_fill" for auto_fill="false".
+ROW_FILLS = {"auto_fill", "tatami_fill", "contour_fill", "guided_fill", "circular_fill",
+             "linear_gradient_fill", "legacy_fill"}
+OPEN_FILLS = {"meander_fill", "tartan_fill", "cross_stitch"}
+SATINS = {"satin_column"}
+# the widest spacing that still hides what is under it: 0.6 mm is the edge of the usual row
+# spacing range (coverage.py LOW_COVERAGE = thread width / 0.6), past which fabric shows between
+# rows, and the top of the schema's usual satin zigzag_spacing range.
+COVER_SPACING_MAX_MM = 0.6
+ROW_SPACING_DEFAULT_MM = 0.25     # FillStitch.row_spacing default
+ZIGZAG_SPACING_DEFAULT_MM = 0.4   # SatinColumn.zigzag_spacing default
+TOUCH_MM = 0.2                    # a gap this narrow counts as touching (a trace seam)
+KNOCKOUT_MIN_MM2 = 4.0            # smaller hidden areas are left alone (a choice, not measured)
+FLATTEN = 24                      # points per curve when reading d (coverage.py uses the same)
+SIMPLIFY_MM = 0.01                # written polygons are simplified this far
+
+
+@dataclass
+class Item:
+    elem: object
+    id: str
+    order: int
+    kind: str               # stitch type from classify()
+    color: str
+    area: object            # shapely geometry in root user units
+    covers: bool
+    editable: bool
+    why_not: str | None = None
+    pull_mm: float = 0.0
+
+
+@dataclass
+class Change:
+    id: str
+    action: str             # "grow" | "knockout" | "remove"
+    before: object
+    after: object           # shapely geometry (Polygon/MultiPolygon) or None for remove
+    neighbours: list = field(default_factory=list)
+    margin_mm: float = 0.0
+    stitches: tuple | None = None     # (before, after) for this element alone, from the engine
+
+
+def _local(e):
+    return etree.QName(e.tag).localname if isinstance(e.tag, str) else None
+
+
+def _first_float(v, default):
+    if v in (None, ""):
+        return default
+    try:
+        return max(float(x) for x in str(v).split())
+    except ValueError:
+        return default
+
+
+def uu_per_mm(root) -> float:
+    from cli_anything_inkstitch.svg.geometry import PIXELS_PER_MM
+    from cli_anything_inkstitch.svg.units import document_scale
+    sx = (document_scale(root) or (1.0, 1.0))[0]
+    return PIXELS_PER_MM / sx
+
+
+def _leaves(root):
+    """Embroiderable leaves in stitch order (sequence._leaves skips defs, metadata
+    and command plumbing; hidden ones are skipped as iterate_nodes does)."""
+    from cli_anything_inkstitch.embroidery.sequence import _leaves as leaves
+    from cli_anything_inkstitch.svg.elements import _style_dict
+    for child in root:
+        for e in leaves(child):
+            hidden = False
+            for n in [e, *e.iterancestors()]:
+                if not isinstance(n.tag, str):
+                    continue
+                st = _style_dict(n)
+                if st.get("display") == "none" or n.get("display") == "none":
+                    hidden = True
+                    break
+            if not hidden:
+                yield e
+
+
+def collect(root, ids=None) -> list[Item]:
+    """Every sewn element with an area, in stitch order."""
+    from cli_anything_inkstitch.embroidery.coverage import _fill_area, _satin_area
+    from cli_anything_inkstitch.embroidery.sequence import _paint
+    from cli_anything_inkstitch.svg.elements import classify
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    out = []
+    for order, e in enumerate(_leaves(root)):
+        if _local(e) != "path" or not e.get("d"):
+            continue
+        kind = classify(e)
+        if kind in ROW_FILLS or kind in OPEN_FILLS:
+            d = transform_d(e.get("d"), ctm_for(e))
+            area = _fill_area(d)
+            color = _paint(e, "fill")
+            spacing = _first_float(e.get(f"{{{INK_NS}}}row_spacing_mm"), ROW_SPACING_DEFAULT_MM)
+            covers = kind in ROW_FILLS and spacing <= COVER_SPACING_MAX_MM
+        elif kind in SATINS:
+            d = transform_d(e.get("d"), ctm_for(e))
+            area = _satin_area(d)
+            color = _paint(e, "stroke")
+            spacing = _first_float(e.get(f"{{{INK_NS}}}zigzag_spacing_mm"),
+                                   ZIGZAG_SPACING_DEFAULT_MM)
+            covers = spacing <= COVER_SPACING_MAX_MM
+        else:
+            continue
+        if area is None or area.is_empty:
+            continue
+        editable, why = kind in ROW_FILLS or kind in OPEN_FILLS, None
+        if not editable:
+            why = "satin columns are not reshaped; give it pull_compensation_mm instead"
+        elif e.get("clip-path") or any(a.get("clip-path") for a in e.iterancestors()
+                                       if isinstance(a.tag, str)):
+            editable, why = False, "clipped (the engine sews the clip's intersection)"
+        elif area.geom_type != "Polygon":
+            editable, why = False, "already several pieces in one path"
+        if ids and e.get("id") not in ids:
+            editable, why = False, "not selected"
+        pull = _first_float(e.get(f"{{{INK_NS}}}pull_compensation_mm"), 0.0)
+        out.append(Item(elem=e, id=e.get("id") or "", order=order, kind=kind,
+                        color=color, area=area, covers=covers, editable=editable,
+                        why_not=why, pull_mm=pull))
+    return out
+
+
+def margin_for(item: Item, fabric: dict, override_mm: float | None = None) -> float:
+    if override_mm is not None:
+        return override_mm
+    return max(fabric["joint_overlap_mm"], 2 * max(item.pull_mm, fabric["pull_comp_mm"]))
+
+
+def _connected_to(base, extra, tol):
+    """Pieces of `extra` that touch `base` (a growth must stay one shape with it)."""
+    from shapely.ops import unary_union
+    parts = getattr(extra, "geoms", [extra])
+    keep = [p for p in parts if not p.is_empty and p.area > 0 and p.distance(base) <= tol]
+    return unary_union(keep) if keep else None
+
+
+def plan_overlaps(items: list[Item], fabric: dict, *, margin_mm: float | None = None,
+                  touch_mm: float = TOUCH_MM, uu: float) -> tuple[list[Change], list[dict]]:
+    """Grow each editable fill under the later elements of other colours it touches."""
+    from shapely.ops import unary_union
+    changes, skipped = [], []
+    for i, a in enumerate(items):
+        later = [b for b in items[i + 1:] if b.color != a.color]
+        m = margin_for(a, fabric, margin_mm) * uu
+        tol = touch_mm * uu
+        touching = [b for b in later if a.area.distance(b.area) <= tol]
+        if not touching:
+            continue
+        if not a.editable:
+            skipped.append({"id": a.id, "touches": [b.id for b in touching], "why": a.why_not})
+            continue
+        grown_parts, names = [], []
+        reach = a.area.buffer(m, join_style="round")
+        for b in touching:
+            gap = a.area.distance(b.area)
+            target = b.area.buffer(gap + 1e-6 * uu, join_style="mitre") if gap > 0 else b.area
+            piece = reach.intersection(target)
+            piece = _connected_to(a.area, piece, gap + 1e-3 * uu)
+            if piece is not None and piece.difference(a.area).area > (0.01 * uu) ** 2:
+                grown_parts.append(piece)
+                names.append(b.id)
+        if not grown_parts:
+            continue
+        grown = unary_union([a.area, *grown_parts]).buffer(0)
+        if grown.geom_type != "Polygon":
+            # pieces that only touch at a point: keep the part holding the original
+            grown = max(grown.geoms, key=lambda g: g.intersection(a.area).area)
+        grown = grown.simplify(SIMPLIFY_MM * uu, preserve_topology=True)
+        if grown.symmetric_difference(a.area).area < (0.01 * uu) ** 2:
+            continue
+        changes.append(Change(id=a.id, action="grow", before=a.area, after=grown,
+                              neighbours=names, margin_mm=m / uu))
+        a.area = grown          # a later element sees the grown shape
+    return changes, skipped
+
+
+def plan_knockouts(items: list[Item], fabric: dict, *, margin_mm: float | None = None,
+                   min_area_mm2: float = KNOCKOUT_MIN_MM2, uu: float
+                   ) -> tuple[list[Change], list[dict]]:
+    """Cut each editable fill's area hidden under later covering elements."""
+    from shapely.ops import unary_union
+    changes, skipped = [], []
+    eps = (0.05 * uu) ** 2
+    for i, a in enumerate(items):
+        over = [b for b in items[i + 1:] if b.covers and b.area.intersects(a.area)]
+        if not over:
+            continue
+        cover = unary_union([b.area for b in over])
+        visible = a.area.difference(cover)
+        m = margin_for(a, fabric, margin_mm) * uu
+        if visible.area <= eps:
+            if not a.editable:
+                skipped.append({"id": a.id, "hidden_mm2": round(a.area.area / uu / uu, 2),
+                                "under": [b.id for b in over], "why": a.why_not})
+                continue
+            changes.append(Change(id=a.id, action="remove", before=a.area, after=None,
+                                  neighbours=[b.id for b in over], margin_mm=m / uu))
+            continue
+        # keep what shows plus the margin band under the covering edge next to it; an
+        # underlap band with nothing in view beside it (a shared outer edge) goes too
+        rest = a.area.intersection(visible.buffer(m, join_style="mitre", mitre_limit=2.0))
+        rest = rest.buffer(0)
+        cut = a.area.difference(rest)
+        if cut.is_empty or cut.area < min_area_mm2 * uu * uu:
+            continue
+        if not a.editable:
+            skipped.append({"id": a.id, "hidden_mm2": round(cut.area / uu / uu, 2),
+                            "under": [b.id for b in over], "why": a.why_not})
+            continue
+        parts = [p for p in getattr(rest, "geoms", [rest])
+                 if p.geom_type == "Polygon" and p.intersection(visible).area > eps]
+        if not parts:
+            continue
+        after = unary_union(parts).simplify(SIMPLIFY_MM * uu, preserve_topology=True)
+        changes.append(Change(id=a.id, action="knockout", before=a.area, after=after,
+                              neighbours=[b.id for b in over], margin_mm=m / uu))
+        a.area = after
+    return changes, skipped
+
+
+def _invert(m):
+    a, b, c, d, e, f = m
+    det = a * d - b * c
+    if abs(det) < 1e-12:
+        return None
+    return (d / det, -b / det, -c / det, a / det,
+            (c * f - d * e) / det, (b * e - a * f) / det)
+
+
+def polygon_d(poly, matrix=None) -> str:
+    """Exterior first, then holes: the order FillStitch.original_shape reads
+    (largest subpath = shell, the rest holes)."""
+    from cli_anything_inkstitch.svg.geometry import apply_matrix
+
+    def ring(coords):
+        pts = list(coords)[:-1]
+        if matrix is not None:
+            pts = [apply_matrix(matrix, x, y) for x, y in pts]
+        return "M " + " L ".join(f"{x:.4f},{y:.4f}" for x, y in pts) + " Z"
+    return " ".join([ring(poly.exterior.coords), *(ring(r.coords) for r in poly.interiors)])
+
+
+def apply(root, items: list[Item], changes: list[Change]) -> list[dict]:
+    """Write the changes into the SVG; returns per-element reports."""
+    from cli_anything_inkstitch.svg.geometry import ctm_for
+    by_id = {it.id: it for it in items}
+    uu = uu_per_mm(root)
+    reports = []
+    for ch in changes:
+        it = by_id[ch.id]
+        e = it.elem
+        rep = {"id": ch.id, "action": ch.action, "margin_mm": round(ch.margin_mm, 3),
+               "neighbours": ch.neighbours,
+               "area_before_mm2": round(ch.before.area / uu / uu, 2)}
+        if ch.stitches:
+            rep["stitches_before"], rep["stitches_after"] = ch.stitches
+        if ch.action == "remove":
+            e.getparent().remove(e)
+            rep["area_after_mm2"] = 0.0
+            reports.append(rep)
+            continue
+        inv = _invert(ctm_for(e))
+        if inv is None:
+            rep["skipped"] = "its transform can't be inverted"
+            reports.append(rep)
+            continue
+        parts = sorted(getattr(ch.after, "geoms", [ch.after]), key=lambda p: p.area,
+                       reverse=True)
+        e.set("d", polygon_d(parts[0], inv))
+        new_ids = []
+        prev = e
+        for k, p in enumerate(parts[1:], start=1):
+            twin = etree.fromstring(etree.tostring(e))
+            twin.tail = None
+            nid = f"{ch.id}_part{k}"
+            twin.set("id", nid)
+            twin.set("d", polygon_d(p, inv))
+            prev.addnext(twin)
+            prev = twin
+            new_ids.append(nid)
+        if new_ids:
+            rep["split_into"] = [ch.id, *new_ids]
+        rep["area_after_mm2"] = round(ch.after.area / uu / uu, 2)
+        reports.append(rep)
+    return reports
+
+
+def describe(changes: list[Change], uu: float) -> list[dict]:
+    out = []
+    for c in changes:
+        d = {"id": c.id, "action": c.action, "margin_mm": round(c.margin_mm, 3),
+             "neighbours": c.neighbours,
+             "area_before_mm2": round(c.before.area / uu / uu, 2),
+             "area_after_mm2": round((c.after.area if c.after is not None else 0) / uu / uu, 2),
+             "pieces": len(getattr(c.after, "geoms", [c.after])) if c.after is not None else 0}
+        if c.stitches:
+            d["stitches_before"], d["stitches_after"] = c.stitches
+        out.append(d)
+    return out
+
+
+def _engine_stitches(binary: str, svg_bytes: bytes, ids: list[str]) -> int:
+    """Stitches the engine plans for these elements alone (stitch_plan_preview with ids)."""
+    import tempfile
+    from pathlib import Path
+
+    from cli_anything_inkstitch.artifact.design_model import (
+        _render_plan,
+        extract_stitch_blocks,
+    )
+    with tempfile.TemporaryDirectory(prefix="inkstitch-knockout-") as td:
+        path = Path(td) / "design.svg"
+        path.write_bytes(svg_bytes)
+        return extract_stitch_blocks(_render_plan(binary, str(path), ids))["total_stitches"]
+
+
+def verify_knockouts(binary: str, root, items: list[Item], changes: list[Change]
+                     ) -> tuple[list[Change], list[Change]]:
+    """Keep a knockout only if the engine sews fewer stitches for that element.
+
+    A cut from a fill's edge saves its rows; a hole inside a fill makes the
+    engine break rows and travel round the hole, and below some size that costs
+    more than the hidden rows it saves (the SUMMIT mountain's two snow-cap holes,
+    32 mm², added 58 stitches: docs/evidence/P7-3). The engine decides, per
+    element, on the document with only that change applied. Removals always save.
+    """
+    import dataclasses
+    base = etree.tostring(root)
+    by_id = {it.id: it for it in items}
+    kept, rejected = [], []
+    for ch in changes:
+        if ch.action == "remove":
+            kept.append(ch)
+            continue
+        before_n = _engine_stitches(binary, base, [ch.id])
+        trial = etree.fromstring(base)
+        el = next(e for e in trial.iter() if isinstance(e.tag, str) and e.get("id") == ch.id)
+        rep = apply(trial, [dataclasses.replace(by_id[ch.id], elem=el)], [ch])[0]
+        after_n = _engine_stitches(binary, etree.tostring(trial), rep.get("split_into", [ch.id]))
+        ch.stitches = (before_n, after_n)
+        (kept if after_n < before_n else rejected).append(ch)
+    return kept, rejected
+
+
+def fabric_preset(name: str) -> dict:
+    from cli_anything_inkstitch.commands.tools import FABRICS
+    return FABRICS[name]
+

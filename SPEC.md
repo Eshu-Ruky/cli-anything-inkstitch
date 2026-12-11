@@ -324,6 +324,19 @@ When the engine has something to say, the payload carries it as `engine_message`
 
 `document open` stamps a missing `inkstitch_svg_version` the way the engine treats the file (`lib/update.py update_inkstitch_document`): a document with no Ink/Stitch params is new and gets the engine's current version (4, pinned to the source by `tests/test_svg_version.py`), written as `inkstitch:inkstitch_svg_version` like the engine's own (`lib/metadata.py`). A document that already has params but no version is legacy: it gets 3, so the engine still runs its 3 → 4 update. Before P1-30 every document got 3, and the engine's update then wrote `max_stitch_length_mm="3"` onto every fill (fills sewed at 3 mm, not the 4 mm default).
 
+#### Overlaps and knockouts (P7-2, P7-3)
+
+```
+tools auto-overlap   --project <abs> [--id <svg-id>…] [--fabric <preset>] [--margin-mm M] [--touch-mm 0.2] [--dry-run]
+tools auto-knockout  --project <abs> [--id <svg-id>…] [--fabric <preset>] [--margin-mm M] [--min-area-mm2 4]
+                     [--verify/--no-verify] [--dry-run]
+```
+
+Pure geometry in `embroidery/overlap.py` (no engine extension); one `document_replace` history entry each. Document order is stitch order (`lib/elements/utils/nodes.py iterate_nodes`), so "under" means "sewn earlier". The margin is `max(fabric joint_overlap_mm, 2 × pull_compensation_mm)`, the element's own pull compensation or the preset's, whichever is larger; `--fabric` defaults to `session.context.fabric`, else `standard`.
+
+* `auto-overlap` grows each fill under every later element of another colour within `--touch-mm` of it: `A ∪ (A ⊕ m ∩ B)`, never outside B. Payload `changes[]` (`id`, `action: grow`, `margin_mm`, `neighbours`, `area_before_mm2`, `area_after_mm2`); satins and clipped or multi-piece fills that touch are listed in `skipped` with a reason.
+* `auto-knockout` cuts each fill back to what shows under later covering elements plus the margin band beside it (`A ∩ (visible ⊕ m)`); with nothing in view it is removed (`action: remove`). Covering = row fills at `row_spacing_mm ≤ 0.6` and satins at `zigzag_spacing_mm ≤ 0.6`; meander, tartan, cross-stitch and e-stitch hide nothing. With `--verify` (default) each cut is kept only if the engine then plans fewer stitches for that element (`stitches_before`/`stitches_after`); the rest are under `not_worth_it`. A result in several pieces is written as several paths (`<id>`, `<id>_part1`, …): the engine reads a fill's largest subpath as its shell and the rest as holes (`lib/elements/fill_stitch.py original_shape`).
+
 ---
 
 ### 2.9 `validate` group

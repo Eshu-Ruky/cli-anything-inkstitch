@@ -1,0 +1,152 @@
+{
+ "landscape_overlap": {
+  "changes": [
+   {
+    "id": "sky",
+    "action": "grow",
+    "margin_mm": 0.4,
+    "neighbours": [
+     "hill"
+    ],
+    "area_before_mm2": 1219.27,
+    "area_after_mm2": 1244.23
+   },
+   {
+    "id": "hill",
+    "action": "grow",
+    "margin_mm": 0.4,
+    "neighbours": [
+     "lake"
+    ],
+    "area_before_mm2": 1035.37,
+    "area_after_mm2": 1048.11
+   }
+  ],
+  "control_before": {
+   "sky": {
+    "points_past_edge": 83,
+    "max_mm": 0.021,
+    "p90_mm": 0.011
+   },
+   "hill": {
+    "points_past_edge": 99,
+    "max_mm": 0.015,
+    "p90_mm": 0.011
+   },
+   "lake": {
+    "points_past_edge": 0,
+    "max_mm": 0.0,
+    "p90_mm": 0.0
+   },
+   "sun": {
+    "points_past_edge": 0,
+    "max_mm": 0.0,
+    "p90_mm": 0.0
+   }
+  },
+  "after": {
+   "sky": {
+    "points_past_edge": 184,
+    "max_mm": 0.407,
+    "p90_mm": 0.4
+   },
+   "hill": {
+    "points_past_edge": 138,
+    "max_mm": 0.41,
+    "p90_mm": 0.403
+   },
+   "lake": {
+    "points_past_edge": 0,
+    "max_mm": 0.0,
+    "p90_mm": 0.0
+   },
+   "sun": {
+    "points_past_edge": 0,
+    "max_mm": 0.0,
+    "p90_mm": 0.0
+   }
+  },
+  "stitches_before": 4776,
+  "stitches_after": 4878
+ },
+ "summit_knockout": {
+  "changes": [
+   {
+    "id": "sun",
+    "action": "knockout",
+    "margin_mm": 0.4,
+    "neighbours": [
+     "mountain",
+     "snow2"
+    ],
+    "area_before_mm2": 379.97,
+    "stitches_before": 764,
+    "stitches_after": 688,
+    "area_after_mm2": 335.68
+   }
+  ],
+  "not_worth_it": [
+   {
+    "id": "mountain",
+    "action": "knockout",
+    "margin_mm": 0.4,
+    "neighbours": [
+     "snow1",
+     "snow2"
+    ],
+    "area_before_mm2": 1009.99,
+    "area_after_mm2": 977.96,
+    "pieces": 1,
+    "stitches_before": 1935,
+    "stitches_after": 1992
+   }
+  ],
+  "skipped": [],
+  "hidden_points_before": {
+   "sun": 117,
+   "mountain": 40,
+   "snow1": 0,
+   "snow2": 0
+  },
+  "hidden_points_after": {
+   "sun": 3,
+   "mountain": 41,
+   "snow1": 0,
+   "snow2": 0
+  },
+  "stitches_before": 3471,
+  "stitches_after": 3396,
+  "render_diff_share": 0.0013,
+  "render_diff_control_same": 0.0,
+  "render_diff_control_last_block_dropped": 0.1268
+ },
+ "round_patch_knockout": {
+  "changes": [
+   {
+    "id": "patch_fill",
+    "action": "knockout",
+    "margin_mm": 0.4,
+    "neighbours": [
+     "patch_border"
+    ],
+    "area_before_mm2": 3737.68,
+    "stitches_before": 7443,
+    "stitches_after": 7203,
+    "area_after_mm2": 3608.93
+   }
+  ],
+  "not_worth_it": [],
+  "skipped": [],
+  "hidden_points_before": {
+   "patch_fill": 916
+  },
+  "hidden_points_after": {
+   "patch_fill": 0
+  },
+  "stitches_before": 9104,
+  "stitches_after": 8866,
+  "render_diff_share": 0.0,
+  "render_diff_control_same": 0.0,
+  "render_diff_control_last_block_dropped": 0.2062
+ }
+}
