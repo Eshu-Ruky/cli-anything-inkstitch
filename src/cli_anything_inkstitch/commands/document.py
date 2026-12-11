@@ -801,6 +801,8 @@ def json_cmd(ctx, project_path):
 
 # ---------------------------------------------------------------- P6-6 resize
 
+SATIN_TEXT_MIN_MM = 5.0   # digitizing skill section 12: text under 5 mm tall: don't satin
+
 def _resize_factor(scale, width_mm, height_mm, fit_mm, bbox_mm) -> float:
     given = [x is not None for x in (scale, width_mm, height_mm, fit_mm)]
     if sum(given) != 1:
@@ -985,6 +987,19 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
             warnings.append("lettering groups " + ", ".join(i or "?" for i in lettering)
                             + " keep their old Lettering scale: re-editing them in Ink/Stitch's "
                               "Lettering dialog re-renders at the old size")
+        # lettering that shrinks under a readable satin height: skill section 12
+        # ("Text < 5mm tall: don't satin"), on a cap the cap minimum (cap.py
+        # MIN_TEXT_MM, lint cap_text_small)
+        from cli_anything_inkstitch import cap as _cap
+        from cli_anything_inkstitch.lint import lettering_heights
+        ctx_ = proj.session.get("context") or {}
+        min_text = (_cap._num(ctx_, "cap_min_text_mm", _cap.MIN_TEXT_MM)
+                    if _cap.limits(ctx_) else SATIN_TEXT_MIN_MM)
+        for g, h in lettering_heights(root, 1.0 / mm1):
+            if h < min_text:
+                warnings.append(f"lettering {g.get('id')} is now {h:.1f} mm tall, under "
+                                f"{min_text:g} mm: satin letters close up and lose their "
+                                "shapes; use a bigger size, a small-text font or running stitch")
         if small:
             warnings.append(f"{len(small)} fill(s) now under the engine's small-fill area "
                             f"({SPECK_AREA_MM2:.1f} mm2): {', '.join(small[:10])}")
