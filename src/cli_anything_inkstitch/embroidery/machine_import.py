@@ -1,0 +1,932 @@
+"""Machine file (DST/PES/...) -> editable Ink/Stitch elements (P8-10).
+
+Two layers, so that nothing the machine file sews is ever lost:
+
+1. **Exact.** The engine's own importer (``--extension=input``,
+   ``lib/extensions/input.py`` -> ``lib/stitch_plan/generate_stitch_plan.py``)
+   turns the file into one ``manual_stitch`` path per run of stitches,
+   one group per colour block, trims/stops as command symbols
+   (``lib/svg/rendering.py color_block_to_paths``). That document re-sews the
+   file needle drop for needle drop, but it is not *editable*: a manual-stitch
+   path is a list of needle drops, so resizing it or changing a density means
+   redigitizing.
+
+2. **Recognized.** Each run is cut into pieces by stitch pattern, and each
+   piece that matches one of the engine's own stitch types is rebuilt as that
+   type, with the parameters measured from the stitches:
+
+   * zigzag rows sharing their end points -> ``satin_column`` (rails through
+     the row ends, every kept row is a rung; ``zigzag_spacing_mm``);
+   * back-and-forth parallel rows joined by short turn stitches -> tatami fill
+     (outline traced from the row ends, ``angle``, ``row_spacing_mm``,
+     ``max_stitch_length_mm``);
+   * anything else long enough -> running stitch (``running_stitch_length_mm``,
+     ``bean_stitch_repeats``).
+
+   Running pieces and sparse zigzags sewn inside the object that follows them
+   become that object's underlay (contour / center walk / zigzag underlay for
+   satins, fill underlay for fills); running pieces inside an adjacent fill
+   are its travel and are dropped (the engine routes its own). Lock stitches
+   are dropped (the engine adds its own ties). A piece that matches nothing
+   stays a ``manual_stitch`` path, so the import is always complete.
+
+Every attribute written here is one the engine reads; the readers are cited
+next to each writer below and the names are checked against the mined param
+table (``schema/engine_params.json``, CLAUDE.md rule 2).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from lxml import etree
+
+from cli_anything_inkstitch.svg.attrs import (
+    CONNECTION_END,
+    CONNECTION_START,
+    INKSCAPE_NS,
+    INKSTITCH_NS,
+    SVG_NS,
+    XLINK_NS,
+    qname,
+)
+
+PX_PER_MM = 96.0 / 25.4
+
+# ---- tuned thresholds (mm / degrees); each one is reasoned next to it ------
+# A stroke is a straight run of stitches: tatami rows are exactly straight
+# (lib/stitches/fill.py stitch_row walks one grating line), satin rows are a
+# single stitch. 12 degrees keeps a gently curving running stitch from being
+# cut into one stroke per stitch but never merges a row with its turn.
+STRAIGHT_DEG = 12.0
+# Consecutive rows of a zigzag point opposite ways: cos < -0.85 is ~148 deg,
+# loose enough for a satin turning a tight corner (rows fan out).
+REVERSAL_COS = -0.85
+# A row must be wider than this to count: the engine's lock stitches
+# ("half_stitch" ties, lib/stitches/ties.py) are back-and-forth stitches of
+# ~0.5 mm and must not read as a satin.
+MIN_ROW_MM = 0.6
+# Rows k and k+2 of a real zigzag are offset by the spacing; a bean stitch or a
+# lock sews the same segment again (offset ~0).
+MIN_ADVANCE_MM = 0.08
+# Fewer rows than this is not worth an object (and is often a tie-off).
+MIN_ROWS = 6
+# A turn stitch between tatami rows is about one row spacing long; anything
+# much longer is travel and ends the section.
+MAX_TURN_MM = 1.6
+# Zigzag rows sparser than this are underlay, not a top-stitched object
+# (engine zigzag underlay default spacing 3 mm, fill underlay rows 3 mm;
+# top stitching is well under 1 mm).
+UNDERLAY_SPACING_MM = 1.2
+# A running piece shorter than this, or one that never leaves a small box, is a
+# tie or a stub; the engine adds its own ties when it re-plans.
+MIN_RUN_MM = 2.0
+# Running stitch simplification tolerance (keeps corners, drops collinear
+# needle drops -- the engine resamples at running_stitch_length_mm).
+RUN_SIMPLIFY_MM = 0.1
+# How far a piece may stray outside an object and still be its underlay/travel.
+INSIDE_TOL_MM = 0.35
+INSIDE_FRACTION = 0.02
+# Satin rail simplification: a row may be dropped as a rung when both its ends
+# lie within this of the rails through the kept rows.
+RAIL_TOL_MM = 0.08
+
+_PARAMS_FILE = Path(__file__).resolve().parent.parent / "schema" / "engine_params.json"
+
+
+def _mined() -> dict:
+    return json.loads(_PARAMS_FILE.read_text())["stitch_types"]
+
+
+def check_param_names(kind: str, attrs: dict) -> None:
+    """Every inkstitch attribute written for an element of stitch type `kind`
+    must be one the engine reads (mined table, CLAUDE.md rule 2). Tatami is
+    the `auto_fill` type; its definer `fill_method` is mined on the other fill
+    types, and the value must be one of its mined options."""
+    mined = _mined()
+    known = set(mined[kind])
+    bad = [a for a in attrs if a not in known and a != "fill_method"]
+    if "fill_method" in attrs:
+        opts = mined["contour_fill"]["fill_method"]["options"]
+        if kind != "auto_fill" or attrs["fill_method"] not in opts:
+            bad.append("fill_method")
+    if bad:
+        raise AssertionError(f"{kind}: not engine params: {bad}")
+
+
+# ---------------------------------------------------------------------------
+# 1. read the engine's import document
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Run:
+    points: list[tuple[float, float]]          # px, absolute
+    trim_after: bool = False
+    stop_after: bool = False
+
+
+@dataclass
+class Block:
+    color: str
+    runs: list[Run] = field(default_factory=list)
+
+
+def _local(tag) -> str:
+    return etree.QName(tag).localname if isinstance(tag, str) else ""
+
+
+def _path_points(d: str) -> list[tuple[float, float]]:
+    """The engine writes `M x y x y ...` (rendering.py color_block_to_paths)."""
+    toks = d.replace(",", " ").replace("M", " ").replace("L", " ").split()
+    vals = [float(t) for t in toks]
+    return list(zip(vals[0::2], vals[1::2]))
+
+
+def read_engine_import(tree) -> tuple[list[Block], dict]:
+    """Blocks and runs from the engine's import SVG, transforms baked.
+
+    Structure written by lib/svg/rendering.py render_stitch_plan: one layer,
+    one ``<g id="__color_block_N__">`` per colour block, one manual-stitch path
+    per point list; trims/stops are command groups whose connector's
+    ``connection-end`` names the path (lib/commands.py add_commands; read back
+    the same way as lib/commands.py find_commands).
+    """
+    from cli_anything_inkstitch.svg.units import bake_transforms
+
+    bake_transforms(tree)            # CLAUDE.md rule 5: never read raw d
+    root = tree.getroot()
+    commands: dict[str, set[str]] = {}
+    for g in root.iter(f"{{{SVG_NS}}}g"):
+        conn = use = None
+        for c in g:
+            if _local(c.tag) == "path" and (CONNECTION_END in c.attrib):
+                conn = c
+            elif _local(c.tag) == "use":
+                use = c
+        if conn is None or use is None:
+            continue
+        target = conn.get(CONNECTION_END, "").lstrip("#")
+        if target.startswith("command_use"):      # connector drawn the other way
+            target = conn.get(CONNECTION_START, "").lstrip("#")
+        href = use.get(f"{{{XLINK_NS}}}href") or use.get("href") or ""
+        commands.setdefault(target, set()).add(href.lstrip("#").removeprefix("inkstitch_"))
+
+    blocks: list[Block] = []
+    for g in root.iter(f"{{{SVG_NS}}}g"):
+        if not (g.get("id") or "").startswith("__color_block_"):
+            continue
+        block = None
+        for p in g:
+            if _local(p.tag) != "path" or p.get(qname("stroke_method")) != "manual_stitch":
+                continue
+            style = p.get("style") or ""
+            color = "#000000"
+            for part in style.split(";"):
+                k, _, v = part.partition(":")
+                if k.strip() == "stroke":
+                    color = v.strip()
+            if block is None:
+                block = Block(color=color)
+                blocks.append(block)
+            cmds = commands.get(p.get("id"), set())
+            block.runs.append(Run(points=_path_points(p.get("d")),
+                                  trim_after="trim" in cmds,
+                                  stop_after="stop" in cmds))
+    size = {k: root.get(k) for k in ("width", "height", "viewBox")}
+    return blocks, size
+
+
+# ---------------------------------------------------------------------------
+# 2. segment a run by stitch pattern
+# ---------------------------------------------------------------------------
+
+def _mm(p):
+    return (p[0] / PX_PER_MM, p[1] / PX_PER_MM)
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1])
+
+
+def _len(v):
+    return math.hypot(v[0], v[1])
+
+
+def _unit(v):
+    n = _len(v)
+    return (v[0] / n, v[1] / n) if n > 1e-12 else (0.0, 0.0)
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1]
+
+
+def _median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return 0.0
+    n = len(xs)
+    return xs[n // 2] if n % 2 else 0.5 * (xs[n // 2 - 1] + xs[n // 2])
+
+
+@dataclass
+class Stroke:
+    """A straight run of stitches: points[i0..i1] of the run (inclusive)."""
+    i0: int
+    i1: int
+    a: tuple[float, float]
+    b: tuple[float, float]
+
+    @property
+    def length(self):
+        return _len(_sub(self.b, self.a))
+
+    @property
+    def dir(self):
+        return _unit(_sub(self.b, self.a))
+
+
+def strokes_of(pts) -> list[Stroke]:
+    cos_lim = math.cos(math.radians(STRAIGHT_DEG))
+    out: list[Stroke] = []
+    i0 = 0
+    first = None
+    for i in range(len(pts) - 1):
+        u = _unit(_sub(pts[i + 1], pts[i]))
+        if first is None:
+            first = u
+            continue
+        if _dot(first, u) < cos_lim:
+            out.append(Stroke(i0, i, pts[i0], pts[i]))
+            i0, first = i, u
+    if len(pts) >= 2:
+        out.append(Stroke(i0, len(pts) - 1, pts[i0], pts[-1]))
+    return out
+
+
+@dataclass
+class Piece:
+    kind: str                      # "zigzag" | "running"
+    i0: int
+    i1: int
+    rows: list[Stroke] = field(default_factory=list)
+    turns: int = 0                 # rows joined through a short turn stitch
+
+
+def segment(pts) -> list[Piece]:
+    """Cut a run (mm points) into zigzag pieces and the running pieces between."""
+    strokes = strokes_of(pts)
+    pieces: list[Piece] = []
+    k = 0
+    n = len(strokes)
+    while k < n:
+        if strokes[k].length < MIN_ROW_MM:
+            k += 1
+            continue
+        rows = [strokes[k]]
+        turns = 0
+        j = k
+        side = 0.0
+        while True:
+            nxt = j + 1
+            turn = False
+            if nxt < n and strokes[nxt].length < MAX_TURN_MM and nxt + 1 < n \
+                    and _dot(strokes[nxt + 1].dir, rows[-1].dir) < REVERSAL_COS \
+                    and strokes[nxt + 1].length >= MIN_ROW_MM:
+                nxt, turn = nxt + 1, True
+            if nxt < n and strokes[nxt].length >= MIN_ROW_MM \
+                    and _dot(strokes[nxt].dir, rows[-1].dir) < REVERSAL_COS:
+                rows.append(strokes[nxt])
+                turns += turn
+                j = nxt
+                side = 0
+            elif not turn and nxt < n and _open_zig(rows, strokes[nxt], side):
+                # an open zigzag (sparse underlay rows, zigzag stitch): rows
+                # turn > 60 deg, alternately left and right
+                side = _cross(rows[-1].dir, strokes[nxt].dir)
+                rows.append(strokes[nxt])
+                j = nxt
+            else:
+                break
+        if len(rows) >= MIN_ROWS and _advance(rows) >= MIN_ADVANCE_MM:
+            for sub in _split_by_density(rows):
+                t = turns if len(sub) == len(rows) else _count_turns(sub)
+                pieces.append(Piece("zigzag", sub[0].i0, sub[-1].i1, sub, t))
+            k = j + 1
+        else:
+            k += 1
+    # fill the gaps with running pieces
+    out: list[Piece] = []
+    cur = 0
+    for p in pieces:
+        if p.i0 > cur:
+            out.append(Piece("running", cur, p.i0))
+        out.append(p)
+        cur = p.i1
+    if cur < len(pts) - 1:
+        out.append(Piece("running", cur, len(pts) - 1))
+    return out
+
+
+def _cross(a, b) -> float:
+    return a[0] * b[1] - a[1] * b[0]
+
+
+def _open_zig(rows, nxt: Stroke, side: float) -> bool:
+    last = rows[-1]
+    if nxt.length < MIN_ROW_MM or not (0.5 <= nxt.length / last.length <= 2.0):
+        return False
+    if _dot(last.dir, nxt.dir) > 0.5:          # turn of less than 60 deg
+        return False
+    c = _cross(last.dir, nxt.dir)
+    return side == 0 or (c > 0) != (side > 0)
+
+
+def _count_turns(rows) -> int:
+    """Rows joined through a separate turn stitch (tatami) rather than sharing
+    their end point (satin)."""
+    return sum(1 for a, b in zip(rows, rows[1:]) if b.i0 > a.i1)
+
+
+def _split_by_density(rows) -> list[list]:
+    """Underlay zigzag rows run straight into the top stitching with no break;
+    cut where the cycle advance jumps across UNDERLAY_SPACING_MM."""
+    if len(rows) < 2 * MIN_ROWS:
+        return [rows]
+    adv = [_perp(rows[max(i - 2, 0)], rows[min(i + 2, len(rows) - 1)]) / 2
+           for i in range(len(rows))]
+    sparse = [a >= UNDERLAY_SPACING_MM for a in adv]
+    groups: list[list] = [[rows[0]]]
+    labels = [sparse[0]]
+    for r, sp in zip(rows[1:], sparse[1:]):
+        if sp == labels[-1]:
+            groups[-1].append(r)
+        else:
+            groups.append([r])
+            labels.append(sp)
+    # fold slivers (a few rows at a transition) into the previous group
+    out: list[list] = []
+    pending: list = []
+    for g in groups:
+        if len(g) < MIN_ROWS:
+            if out:
+                out[-1].extend(g)
+            else:
+                pending.extend(g)
+        else:
+            out.append(pending + g)
+            pending = []
+    if pending:
+        out.append(pending)
+    return out
+
+
+def _mid(s: Stroke):
+    return ((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2)
+
+
+def _perp(r1: Stroke, r2: Stroke) -> float:
+    """Distance between the lines of two (near-parallel) rows, across them:
+    the advance along a satin column or across tatami rows, without the
+    slide along the rows that a shaped outline adds."""
+    return abs(_cross(r1.dir, _sub(_mid(r2), _mid(r1))))
+
+
+def _satin_spacing(rows) -> float:
+    """Median rung-to-rung distance as satin_column.py _stitch_distance takes
+    it (perpendicular to the previous stitch, larger of the two ends)."""
+    ds = []
+    for i in range(len(rows) - 2):
+        r, q = rows[i], rows[i + 2]
+        ds.append(max(abs(_cross(r.dir, _sub(q.a, r.a))), abs(_cross(r.dir, _sub(q.b, r.a)))))
+    return _median(ds)
+
+
+def _advance(rows) -> float:
+    return _median([_perp(rows[i], rows[i + 2]) for i in range(len(rows) - 2)])
+
+
+# ---------------------------------------------------------------------------
+# 3. objects
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Obj:
+    kind: str                       # satin | fill | running | manual | drop
+    pts: list                       # mm points this object came from
+    attrs: dict = field(default_factory=dict)
+    d: str = ""                     # path data in px
+    poly: object = None             # shapely polygon (mm), satin/fill
+    rows: list = field(default_factory=list)
+    spacing: float = 0.0
+    angle: float = 0.0
+    note: str = ""
+    trim_after: bool = False
+    stop_after: bool = False
+
+
+def _sides(rows):
+    """Row ends by side: rows alternate, so row k starts on side k % 2."""
+    A, B = [], []
+    for k, r in enumerate(rows):
+        (A if k % 2 == 0 else B).append(r.a)
+        (B if k % 2 == 0 else A).append(r.b)
+    return A, B
+
+
+def _row_pairs(rows):
+    """One (side A, side B) point pair per row -- a rung."""
+    pairs = []
+    for k, r in enumerate(rows):
+        pairs.append((r.a, r.b) if k % 2 == 0 else (r.b, r.a))
+    return pairs
+
+
+def _dist_point_seg(p, a, b):
+    ab = _sub(b, a)
+    L2 = _dot(ab, ab)
+    if L2 < 1e-12:
+        return _len(_sub(p, a))
+    t = max(0.0, min(1.0, _dot(_sub(p, a), ab) / L2))
+    return _len(_sub(p, (a[0] + ab[0] * t, a[1] + ab[1] * t)))
+
+
+def _keep_rungs(pairs, tol):
+    """Greedy: keep a row as a rung only when dropping it would move either
+    rail by more than `tol`. Equal node counts on both rails -> the engine
+    pairs nodes as rungs (lib/elements/satin_column.py _synthesize_rungs)."""
+    keep = [0]
+    i = 0
+    n = len(pairs)
+    while i < n - 1:
+        j = i + 1
+        while j + 1 < n:
+            cand = j + 1
+            ok = all(_dist_point_seg(pairs[m][s], pairs[i][s], pairs[cand][s]) <= tol
+                     for m in range(i + 1, cand) for s in (0, 1))
+            if not ok:
+                break
+            j = cand
+        keep.append(j)
+        i = j
+    return [pairs[k] for k in keep]
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.4f}".rstrip("0").rstrip(".")
+
+
+def _d_px(pts_mm, closed=False) -> str:
+    s = "M " + " L ".join(f"{_fmt(x * PX_PER_MM)},{_fmt(y * PX_PER_MM)}" for x, y in pts_mm)
+    return s + (" Z" if closed else "")
+
+
+def _round(v, q=0.05):
+    return round(round(v / q) * q, 3)
+
+
+def _swept(rows):
+    """Area the rows cover: the union of the quads between consecutive rows
+    (a satin ring closes on itself, so one outline polygon would not do)."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    quads = []
+    pairs = _row_pairs(rows)
+    for (a0, b0), (a1, b1) in zip(pairs, pairs[1:]):
+        g = Polygon([a0, b0, b1, a1])
+        if not g.is_valid:
+            g = g.buffer(0)
+        if not g.is_empty:
+            quads.append(g)
+    return unary_union(quads) if quads else Polygon()
+
+
+def zigzag_to_obj(rows, turns) -> Obj:
+    from shapely.geometry import Polygon
+    A, B = _sides(rows)
+    poly = _swept(rows)
+    # k -> k+2 is one zigzag cycle (row k+1 is the way back). The engine
+    # places rung k+2 `zigzag_spacing` from rung k measured the way
+    # satin_column.py _stitch_distance measures it: across the previous
+    # stitch, at both ends of the new one, the larger (the outside of a curve).
+    spacing = _satin_spacing(rows)
+    is_fill = turns >= 0.5 * (len(rows) - 1)
+    if is_fill:
+        # Tatami: rows k and k+1 are adjacent grating lines (fill.py
+        # intersect_region_with_grating), so a row spacing is half a cycle.
+        # Engine direction = Point(-1, 0).rotate(-angle) (utils/geometry.py
+        # Point.rotate) = (-cos a, sin a): a row along (dx, dy) in SVG (y
+        # down) has angle atan2(-dy, dx) mod 180. Median over all rows (folded
+        # to one direction first), so one clipped end row cannot tilt it.
+        def a_of(v):
+            return math.degrees(math.atan2(-v[1], v[0]))
+        ref = a_of(rows[len(rows) // 2].dir)
+        offs = [((a_of(r.dir) - ref + 90.0) % 180.0) - 90.0 for r in rows]
+        ang = (ref + _median(offs)) % 180.0
+        return Obj("fill", [], poly=poly, rows=rows, spacing=_advance(rows) / 2, angle=ang)
+    obj = Obj("satin", [], poly=poly, rows=rows, spacing=spacing)
+    return obj
+
+
+def classify_run(run_mm) -> list[Obj]:
+    objs: list[Obj] = []
+    for p in segment(run_mm):
+        pts = run_mm[p.i0:p.i1 + 1]
+        if p.kind == "zigzag":
+            o = zigzag_to_obj(p.rows, p.turns)
+            o.pts = pts
+            o.stitch_lengths = [_len(_sub(pts[i + 1], pts[i])) for i in range(len(pts) - 1)]
+            objs.append(o)
+        else:
+            objs.append(Obj("running", pts))
+    return objs
+
+
+def _simplify(pts, tol):
+    from shapely.geometry import LineString
+    if len(pts) < 3:
+        return list(pts)
+    return list(LineString(pts).simplify(tol, preserve_topology=False).coords)
+
+
+def _path_len(pts):
+    return sum(_len(_sub(pts[i + 1], pts[i])) for i in range(len(pts) - 1))
+
+
+def _bean_repeats(pts) -> tuple[list, int]:
+    """A bean stitch sews A-B-A-B...: drop the back-and-forth, report repeats
+    (stroke.py bean_stitch_repeats: each stitch repeated 2*n extra times)."""
+    if len(pts) < 5:
+        return pts, 0
+    back = sum(1 for i in range(len(pts) - 2) if _len(_sub(pts[i], pts[i + 2])) < 0.05)
+    if back < 0.6 * (len(pts) - 2):
+        return pts, 0
+    # A B A B C B C D ...: keep every third point for repeats=1
+    uniq = [pts[0]]
+    for q in pts[1:]:
+        if all(_len(_sub(q, u)) > 0.05 for u in uniq[-2:]):
+            uniq.append(q)
+    return uniq, 1
+
+
+def _inside(pts, poly, tol=INSIDE_TOL_MM) -> bool:
+    from shapely.geometry import LineString, Point
+    if poly is None or poly.is_empty:
+        return False
+    if len(pts) < 2:
+        return poly.buffer(tol).contains(Point(pts[0]))
+    g = LineString(pts)
+    # a stitch or two crossing the edge (the first stitch of an underlay
+    # leaving the previous object's end point) does not make it foreign
+    return g.difference(poly.buffer(tol)).length <= INSIDE_FRACTION * g.length
+
+
+def _angle_diff(a, b) -> float:
+    d = abs(a - b) % 180.0
+    return min(d, 180.0 - d)
+
+
+def _merge_fills(objs: list[Obj]) -> list[Obj]:
+    """Monotone sections of one tatami fill come out as separate zigzags joined
+    by travel (lib/stitches/auto_fill.py sews one section, travels, sews the
+    next). Union the sections that share angle and spacing and touch, within
+    a stretch of the block that no satin interrupts; the merged fill sews
+    where its first section did."""
+    from shapely.ops import unary_union
+    out = list(objs)
+    start = 0
+    while start < len(out):
+        end = start
+        while end < len(out) and out[end].kind != "satin":
+            end += 1
+        idx = [i for i in range(start, end) if out[i].kind == "fill"]
+        parent = {i: i for i in idx}
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        for x in range(len(idx)):
+            for y in range(x + 1, len(idx)):
+                p, q = out[idx[x]], out[idx[y]]
+                if _angle_diff(p.angle, q.angle) < 2.0 \
+                        and abs(p.spacing - q.spacing) < 0.1 * max(p.spacing, q.spacing) + 0.02 \
+                        and p.poly.buffer(max(p.spacing, q.spacing) * 1.5).intersects(q.poly):
+                    parent[find(idx[y])] = find(idx[x])
+        groups: dict[int, list[int]] = {}
+        for i in idx:
+            groups.setdefault(find(i), []).append(i)
+        for members in groups.values():
+            if len(members) < 2:
+                continue
+            members.sort()
+            head = out[members[0]]
+            sp = min(out[m].spacing for m in members)
+            head.poly = unary_union([out[m].poly.buffer(out[m].spacing * 0.6)
+                                     for m in members]).buffer(-sp * 0.6)
+            for m in members[1:]:
+                head.rows = head.rows + out[m].rows
+                head.pts = head.pts + out[m].pts
+                head.stitch_lengths += out[m].stitch_lengths
+                out[m].kind = "merged"
+        start = end + 1
+    return [o for o in out if o.kind != "merged"]
+
+
+def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list[Obj]:
+    """All objects of one colour block, in sewing order."""
+    from shapely.geometry import LineString
+    seq: list[Obj] = []
+    for run, (trim, stop) in zip(runs_mm, flags):
+        objs = classify_run(run)
+        if objs:
+            objs[-1].trim_after = trim
+            objs[-1].stop_after = stop
+        seq.extend(objs)
+
+    seq = _merge_fills(seq)
+
+    # underlay and travel: running / sparse zigzag pieces inside the next or
+    # previous top object
+    tops = [i for i, o in enumerate(seq) if o.kind in ("satin", "fill")
+            and not _is_underlay_density(o)]
+    for i, o in enumerate(seq):
+        if o.kind in ("satin", "fill") and not _is_underlay_density(o):
+            continue
+        nxt = next((t for t in tops if t > i), None)
+        prv = next((t for t in reversed(tops) if t < i), None)
+        host = None
+        for t in (nxt, prv):
+            if t is not None and _inside(o.pts, seq[t].poly):
+                host = t
+                break
+        if host is None:
+            continue
+        h = seq[host]
+        if o.kind == "running":
+            if h.kind == "satin" and host > i:
+                h.underlay = getattr(h, "underlay", []) + [("run", o)]
+            o.kind = "drop"
+            o.note = f"{'underlay' if host > i else 'travel'} of {h.kind}"
+        else:          # sparse zigzag: underlay rows
+            if host > i:
+                h.underlay = getattr(h, "underlay", []) + [("zigzag", o)]
+                o.kind = "drop"
+                o.note = f"underlay of {h.kind}"
+
+    # what is left: small running pieces are ties/stubs; the rest is running
+    for o in seq:
+        if o.kind == "running":
+            L = _path_len(o.pts)
+            ext = LineString(o.pts).length if len(o.pts) > 1 else 0
+            box = (max(p[0] for p in o.pts) - min(p[0] for p in o.pts),
+                   max(p[1] for p in o.pts) - min(p[1] for p in o.pts))
+            if L < MIN_RUN_MM or max(box) < 1.0 or ext == 0:
+                o.kind = "drop"
+                o.note = "tie / stub"
+    # keep trim/stop on a surviving object
+    for i, o in enumerate(seq):
+        if o.kind == "drop" and (o.trim_after or o.stop_after):
+            for prev in reversed(seq[:i]):
+                if prev.kind != "drop":
+                    prev.trim_after |= o.trim_after
+                    prev.stop_after |= o.stop_after
+                    break
+    return seq
+
+
+def _is_underlay_density(o: Obj) -> bool:
+    if o.kind == "satin":
+        return o.spacing > UNDERLAY_SPACING_MM
+    if o.kind == "fill":
+        return o.spacing > UNDERLAY_SPACING_MM / 2
+    return False
+
+
+# ---------------------------------------------------------------------------
+# 4. parameters and SVG
+# ---------------------------------------------------------------------------
+
+def _row_stitch_lengths(o: Obj):
+    out = []
+    for r in o.rows:
+        pts = o.pts  # stitches inside rows
+    for i in range(len(o.pts) - 1):
+        out.append(_len(_sub(o.pts[i + 1], o.pts[i])))
+    return out
+
+
+def satin_attrs(o: Obj) -> tuple[str, dict]:
+    pairs = _keep_rungs(_row_pairs(o.rows), RAIL_TOL_MM)
+    A = [p[0] for p in pairs]
+    B = [p[1] for p in pairs]
+    d = _d_px(A) + " " + _d_px(B)
+    # lib/elements/satin_column.py: satin_column (node_to_elements dispatch),
+    # zigzag_spacing_mm (peak-to-peak), pull_compensation_mm, *_underlay.
+    attrs = {
+        "satin_column": "True",
+        "zigzag_spacing_mm": _fmt(max(_round(o.spacing, 0.01), 0.1)),
+        # the rails are the needle points the file sewed: compensation is in
+        # them already
+        "pull_compensation_mm": "0",
+        "contour_underlay": "False",
+        "center_walk_underlay": "False",
+        "zigzag_underlay": "False",
+    }
+    for kind, u in getattr(o, "underlay", []):
+        if kind == "zigzag":
+            attrs["zigzag_underlay"] = "True"
+            attrs["zigzag_underlay_spacing_mm"] = _fmt(_round(u.spacing, 0.1))
+        else:
+            # center walk runs down the middle; contour underlay follows the rails
+            centre = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in pairs]
+            from shapely.geometry import LineString, Point
+            cl = LineString(centre) if len(centre) > 1 else None
+            half_w = _median([_len(_sub(a, b)) for a, b in pairs]) / 2
+            if cl is not None and _median([cl.distance(Point(p)) for p in u.pts]) < 0.35 * half_w:
+                attrs["center_walk_underlay"] = "True"
+            else:
+                attrs["contour_underlay"] = "True"
+    # widths = needle-point distance; the satin is as wide as its rows
+    return d, attrs
+
+
+def fill_attrs(o: Obj) -> tuple[str, dict]:
+    from shapely.geometry import MultiPolygon, Polygon
+    rs = o.spacing
+    # the rows' end points are on the outline, the first and last rows sit half
+    # a row inside it: grow by half a row spacing across the rows
+    poly = o.poly.buffer(rs / 2, join_style=2, mitre_limit=2.0).simplify(0.05)
+    geoms = [poly] if isinstance(poly, Polygon) else list(getattr(poly, "geoms", []))
+    parts = []
+    for g in geoms:
+        if g.is_empty:
+            continue
+        parts.append(_d_px(list(g.exterior.coords)[:-1], closed=True))
+        for hole in g.interiors:
+            parts.append(_d_px(list(hole.coords)[:-1], closed=True))
+    d = " ".join(parts)
+    row_lens = [x for x in o.stitch_lengths if x > 2 * rs + 0.2]
+    msl = sorted(row_lens)[int(0.95 * (len(row_lens) - 1))] if row_lens else 3.0
+    # lib/elements/fill_stitch.py: fill_method (dispatch), angle (deg),
+    # row_spacing_mm, max_stitch_length_mm, fill_underlay*.
+    attrs = {
+        "fill_method": "tatami_fill",
+        "angle": _fmt(round(o.angle, 1)),
+        "row_spacing_mm": _fmt(_round(rs, 0.01)),
+        "max_stitch_length_mm": _fmt(_round(msl, 0.1)),
+        "fill_underlay": "False",
+    }
+    for kind, u in getattr(o, "underlay", []):
+        if kind == "zigzag" and u.kind in ("drop",):
+            attrs["fill_underlay"] = "True"
+            attrs["fill_underlay_angle"] = _fmt(round(getattr(u, "angle", 0.0), 1))
+            attrs["fill_underlay_row_spacing_mm"] = _fmt(_round(u.spacing, 0.1))
+            break
+    return d, attrs
+
+
+def running_attrs(o: Obj) -> tuple[str, dict]:
+    pts, bean = _bean_repeats(o.pts)
+    lens = [_len(_sub(pts[i + 1], pts[i])) for i in range(len(pts) - 1)]
+    sl = _median([x for x in lens if x > 0.3]) or 2.5
+    pts = _simplify(pts, RUN_SIMPLIFY_MM)
+    # lib/elements/stroke.py: stroke_method running_stitch (default),
+    # running_stitch_length_mm, bean_stitch_repeats.
+    attrs = {"running_stitch_length_mm": _fmt(_round(sl, 0.1))}
+    if bean:
+        attrs["bean_stitch_repeats"] = str(bean)
+    return _d_px(pts), attrs
+
+
+def build_svg(blocks_objs: list[tuple[str, list[Obj]]], size: dict, source_name: str):
+    """A px-unit document: one layer per colour block, objects in sewing order."""
+    from cli_anything_inkstitch.svg.attrs import NSMAP
+    root = etree.Element(f"{{{SVG_NS}}}svg", nsmap=NSMAP)
+    for k in ("width", "height", "viewBox"):
+        if size.get(k):
+            root.set(k, size[k])
+    md = etree.SubElement(root, f"{{{SVG_NS}}}metadata")
+    # lib/metadata.py InkStitchMetadata reads inkstitch:<name> children of
+    # <metadata>; version 4 = lib/update.py INKSTITCH_SVG_VERSION (no upgrade)
+    etree.SubElement(md, qname("inkstitch_svg_version")).text = "4"
+    stats = {"satin": 0, "fill": 0, "running": 0, "manual": 0, "dropped": 0}
+    n = 0
+    for bi, (color, objs) in enumerate(blocks_objs):
+        layer = etree.SubElement(root, f"{{{SVG_NS}}}g", {
+            "id": f"block_{bi + 1}",
+            qname("label", INKSCAPE_NS): f"{source_name} colour {bi + 1}",
+            qname("groupmode", INKSCAPE_NS): "layer",
+        })
+        for o in objs:
+            if o.kind == "drop":
+                stats["dropped"] += 1
+                continue
+            n += 1
+            if o.kind == "satin":
+                d, attrs = satin_attrs(o)
+                kind = "satin_column"
+                style = f"fill:none;stroke:{color};stroke-width:0.4"
+            elif o.kind == "fill":
+                d, attrs = fill_attrs(o)
+                kind = "auto_fill"
+                style = f"fill:{color};fill-rule:evenodd;stroke:none"
+            elif o.kind == "running":
+                d, attrs = running_attrs(o)
+                kind = "running_stitch"
+                style = f"fill:none;stroke:{color};stroke-width:0.4"
+            else:
+                d = _d_px(o.pts)
+                # the engine's own encoding (rendering.py color_block_to_paths)
+                attrs = {"stroke_method": "manual_stitch"}
+                kind = "manual_stitch"
+                style = f"fill:none;stroke:{color};stroke-width:0.4"
+            # lib/elements/element.py trim_after / stop_after params
+            if o.trim_after:
+                attrs["trim_after"] = "True"
+            if o.stop_after:
+                attrs["stop_after"] = "True"
+            check_param_names(kind, attrs)
+            stats[o.kind] += 1
+            el = etree.SubElement(layer, f"{{{SVG_NS}}}path", {
+                "id": f"{o.kind}_{n}", "d": d, "style": style})
+            for k, v in attrs.items():
+                el.set(qname(k), v)
+    return etree.ElementTree(root), stats
+
+
+def recognize(blocks: list[Block], *, exact: bool = False):
+    out = []
+    for b in blocks:
+        runs = [[_mm(p) for p in r.points] for r in b.runs]
+        flags = [(r.trim_after, r.stop_after) for r in b.runs]
+        if exact:
+            objs = [Obj("manual", run, trim_after=t, stop_after=s)
+                    for run, (t, s) in zip(runs, flags)]
+        else:
+            objs = recognize_block(runs, flags)
+        out.append((b.color, objs))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 5. how close is the re-planned design to the file?
+# ---------------------------------------------------------------------------
+
+def _raster(segments, bounds, px_per_mm):
+    from PIL import Image, ImageDraw
+    x0, y0, x1, y1 = bounds
+    w = int((x1 - x0) * px_per_mm) + 3
+    h = int((y1 - y0) * px_per_mm) + 3
+    img = Image.new("L", (w, h), 0)
+    dr = ImageDraw.Draw(img)
+    for a, b, kind in segments:
+        if kind == "jump":
+            continue
+        dr.line([((a[0] - x0) * px_per_mm + 1, (a[1] - y0) * px_per_mm + 1),
+                 ((b[0] - x0) * px_per_mm + 1, (b[1] - y0) * px_per_mm + 1)], fill=255, width=1)
+    return img
+
+
+def coverage_agreement(blocks_a: list[dict], blocks_b: list[dict], *,
+                       tol_mm: float = 0.5, px_per_mm: float = 10.0) -> dict:
+    """Where the thread lies, file vs re-plan, per colour block (in order).
+
+    Each block's thread (stitches, split stitches and untrimmed travel --
+    needle_path.thread_blocks) is drawn as 0.1 mm lines; `a_in_b` is the share
+    of A's thread pixels within `tol_mm` of B's thread, `b_in_a` the reverse.
+    A re-planned tatami lays its rows on another phase than the file did, so
+    the tolerance must exceed a row spacing; 0.5 mm is two 0.25 mm rows. The
+    controls in tests/test_machine_import.py pin it: a file against itself
+    reads 1.0, against itself shifted 1.5 mm far lower.
+    """
+    import numpy as np
+    from PIL import ImageFilter
+    pts = [p for b in blocks_a + blocks_b for s in b["segments"] for p in s[:2]]
+    if not pts:
+        return {"blocks": [], "a_in_b": 1.0, "b_in_a": 1.0}
+    bounds = (min(p[0] for p in pts) - 1, min(p[1] for p in pts) - 1,
+              max(p[0] for p in pts) + 1, max(p[1] for p in pts) + 1)
+    size = 2 * int(round(tol_mm * px_per_mm)) + 1
+    rows = []
+    tot = [0, 0, 0, 0]
+    for i in range(max(len(blocks_a), len(blocks_b))):
+        sa = blocks_a[i]["segments"] if i < len(blocks_a) else []
+        sb = blocks_b[i]["segments"] if i < len(blocks_b) else []
+        ra, rb = _raster(sa, bounds, px_per_mm), _raster(sb, bounds, px_per_mm)
+        da, db = ra.filter(ImageFilter.MaxFilter(size)), rb.filter(ImageFilter.MaxFilter(size))
+        A, B = np.asarray(ra) > 0, np.asarray(rb) > 0
+        a_in = int((A & (np.asarray(db) > 0)).sum())
+        b_in = int((B & (np.asarray(da) > 0)).sum())
+        rows.append({"block": i + 1,
+                     "a_in_b": round(a_in / max(A.sum(), 1), 4),
+                     "b_in_a": round(b_in / max(B.sum(), 1), 4)})
+        tot = [tot[0] + a_in, tot[1] + int(A.sum()), tot[2] + b_in, tot[3] + int(B.sum())]
+    return {"blocks": rows,
+            "a_in_b": round(tot[0] / max(tot[1], 1), 4),
+            "b_in_a": round(tot[2] / max(tot[3], 1), 4)}
