@@ -332,3 +332,19 @@ class TestEngineSplit:
         pts = [p for p in _points(proj) if 10 < p[0] < 40]
         segs = [abs(b[1] - a[1]) for a, b in zip(pts, pts[1:]) if abs(b[0] - a[0]) < 1]
         assert max(segs) == pytest.approx(5, abs=0.3)
+
+
+class TestSmallLettering:
+    def test_warns_when_lettering_shrinks_under_five_mm(self, tmp_path):
+        # Ruky's review of the 0.5x cap logo: the smallest one read worst. Its
+        # lettering is 4.7 mm tall there, under skill section 12's 5 mm satin minimum
+        import shutil
+        from pathlib import Path
+        svg = tmp_path / "cap_logo.svg"
+        shutil.copy(Path(__file__).parent / "fixtures" / "reference" / "cap_logo.svg", svg)
+        proj = str(tmp_path / "c.json")
+        assert _cli("document", "open", "--project", proj, "--svg", str(svg)).exit_code == 0
+        small = _resize(proj, "--scale", "0.5", "--dry-run")["warnings"]
+        assert any("lettering text0" in w and "under 5 mm" in w for w in small)
+        assert not any("lettering" in w for w in _resize(proj, "--scale", "1.2",
+                                                         "--dry-run")["warnings"])

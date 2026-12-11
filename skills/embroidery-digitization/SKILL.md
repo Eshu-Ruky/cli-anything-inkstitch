@@ -733,6 +733,10 @@ reference designs at 0.5x and 2x (`docs/evidence/P6-6/`):
    stroke's width), command marker positions (not their icons), ripple
    line counts (a count, so density changes unless it is scaled), and the
    hoop fit.
+6. **Small text is the first thing to break on a shrink.** At 0.5x the
+   cap logo's lettering is 4.7 mm tall, under the 5 mm satin minimum
+   (section 12), and Ruky picked that size out as the least readable.
+   Check lettering height after every shrink (`document resize` warns).
 
 ---
 
