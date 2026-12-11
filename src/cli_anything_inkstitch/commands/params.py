@@ -651,13 +651,15 @@ def auto_spacing(ctx, project_path, ids_csv, thread_weight, percent, overwrite, 
         # (spacing.sewn_length_mm). Split length: gate.split_length_mm.
         split = split_length_mm(obj)
         p = obj.get("params") or {}
-        sewn = sp.sewn_length_mm(
-            w, split, method=p.get("split_method"),
-            random_phase=str(p.get("random_split_phase", "")).lower() in ("true", "1", "yes"))
-        new = sp.spacing_for(sewn, thread_weight=int(thread_weight), percent=percent)
+        rphase = str(p.get("random_split_phase", "")).lower() in ("true", "1", "yes")
+        sewn = sp.sewn_length_mm(w, split, method=p.get("split_method"), random_phase=rphase)
+        # a seamed split never closes to the wide band (P7-1a, spacing.spacing_for)
+        seam = sp.has_seam(w, split, method=p.get("split_method"), random_phase=rphase)
+        new = sp.spacing_for(sewn, thread_weight=int(thread_weight), percent=percent, seam=seam)
         entry = {"id": sid, "width_mm": round(w, 2),
                  "width_range_mm": [round(inner[0], 2), round(inner[-1], 2)],
-                 "band": sp.band(sewn), "old": old, "new": f"{new:g}"}
+                 "band": "standard" if seam and sp.band(sewn) == "wide" else sp.band(sewn),
+                 "old": old, "new": f"{new:g}"}
         if split:
             entry["split_mm"] = split
             entry["sewn_mm"] = round(sewn, 2)

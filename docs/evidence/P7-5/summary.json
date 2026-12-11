@@ -1,0 +1,74 @@
+{
+ "small_lettering": {
+  "none": {
+   "stitches": 1473,
+   "density_peak_per_mm2": 20.0
+  },
+  "grid": {
+   "laydown": {
+    "id": "laydown",
+    "style": "grid",
+    "spacing_mm": 1.5,
+    "margin_mm": 1.5,
+    "bridge_mm": 1.0,
+    "angle": 45.0,
+    "color": "#e0c060",
+    "area_mm2": 676.1,
+    "approx_stitches": 300
+   },
+   "stitches": 2095,
+   "density_peak_per_mm2": 36.0
+  },
+  "open": {
+   "laydown": {
+    "id": "laydown",
+    "style": "open",
+    "spacing_mm": 1.5,
+    "margin_mm": 1.5,
+    "bridge_mm": 1.0,
+    "angle": 45.0,
+    "color": "#e0c060",
+    "area_mm2": 676.1,
+    "approx_stitches": 150
+   },
+   "stitches": 1790,
+   "density_peak_per_mm2": 32.0
+  }
+ },
+ "cap_logo": {
+  "none": {
+   "stitches": 5012,
+   "density_peak_per_mm2": 36.0
+  },
+  "grid": {
+   "laydown": {
+    "id": "laydown",
+    "style": "grid",
+    "spacing_mm": 1.5,
+    "margin_mm": 1.5,
+    "bridge_mm": 1.0,
+    "angle": 45.0,
+    "color": "#e0c060",
+    "area_mm2": 2204.5,
+    "approx_stitches": 979
+   },
+   "stitches": 6194,
+   "density_peak_per_mm2": 36.0
+  },
+  "open": {
+   "laydown": {
+    "id": "laydown",
+    "style": "open",
+    "spacing_mm": 1.5,
+    "margin_mm": 1.5,
+    "bridge_mm": 1.0,
+    "angle": 45.0,
+    "color": "#e0c060",
+    "area_mm2": 2204.5,
+    "approx_stitches": 489
+   },
+   "stitches": 5623,
+   "density_peak_per_mm2": 36.0
+  }
+ }
+}

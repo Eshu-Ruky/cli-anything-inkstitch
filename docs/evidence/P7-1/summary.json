@@ -1,0 +1,429 @@
+{
+ "cap_logo": {
+  "asis": {
+   "stitches": 4874,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "twill": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 8,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 9,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 4884,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "knit": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 8,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 9,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 5346,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "fleece": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 8,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 9,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 5001,
+   "density_peak_per_mm2": 36.0,
+   "density_high": [
+    "error"
+   ],
+   "lint_errors": []
+  },
+  "cap": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 8,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 9,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 5546,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "round_trip_ok": true
+ },
+ "round_patch": {
+  "asis": {
+   "stitches": 9104,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "twill": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 8819,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "knit": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 9515,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "fleece": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 8656,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "cap": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 10131,
+   "density_peak_per_mm2": 36.0,
+   "density_high": [
+    "error"
+   ],
+   "lint_errors": []
+  },
+  "round_trip_ok": true
+ },
+ "small_lettering": {
+  "asis": {
+   "stitches": 1527,
+   "density_peak_per_mm2": 24.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "twill": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 31,
+     "fill": 1,
+     "run": 3,
+     "skipped": 0
+    },
+    "changed": 32,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1432,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "knit": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 31,
+     "fill": 1,
+     "run": 3,
+     "skipped": 0
+    },
+    "changed": 32,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1443,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "fleece": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 31,
+     "fill": 1,
+     "run": 3,
+     "skipped": 0
+    },
+    "changed": 32,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1475,
+   "density_peak_per_mm2": 24.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "cap": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 31,
+     "fill": 1,
+     "run": 3,
+     "skipped": 0
+    },
+    "changed": 32,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1467,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "round_trip_ok": true
+ },
+ "tight_curves": {
+  "asis": {
+   "stitches": 1668,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "twill": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1679,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "knit": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1971,
+   "density_peak_per_mm2": 36.0,
+   "density_high": [
+    "error"
+   ],
+   "lint_errors": []
+  },
+  "fleece": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 1932,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "cap": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 1,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 2,
+    "kept_hand_set": {},
+    "unmanaged": {}
+   },
+   "stitches": 2027,
+   "density_peak_per_mm2": 24.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "round_trip_ok": true
+ },
+ "wide_shape": {
+  "asis": {
+   "stitches": 2627,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "twill": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 2,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 3,
+    "kept_hand_set": {
+     "wide_satin": [
+      "split"
+     ]
+    },
+    "unmanaged": {}
+   },
+   "stitches": 2829,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "knit": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 2,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 3,
+    "kept_hand_set": {
+     "wide_satin": [
+      "split"
+     ]
+    },
+    "unmanaged": {}
+   },
+   "stitches": 2936,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "fleece": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 2,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 3,
+    "kept_hand_set": {
+     "wide_satin": [
+      "split"
+     ]
+    },
+    "unmanaged": {}
+   },
+   "stitches": 2802,
+   "density_peak_per_mm2": 32.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "cap": {
+   "set_fabric": {
+    "from": "standard",
+    "elements": {
+     "satin": 2,
+     "fill": 1,
+     "run": 0,
+     "skipped": 0
+    },
+    "changed": 3,
+    "kept_hand_set": {
+     "wide_satin": [
+      "split"
+     ]
+    },
+    "unmanaged": {}
+   },
+   "stitches": 3059,
+   "density_peak_per_mm2": 28.0,
+   "density_high": [],
+   "lint_errors": []
+  },
+  "round_trip_ok": true
+ }
+}

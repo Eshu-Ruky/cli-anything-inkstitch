@@ -198,7 +198,8 @@ document list-palettes                                            # palette name
 document set-collapse-len   --project <abs>  --mm <f>            # default 3.0
 document set-min-stitch-len --project <abs>  --mm <f>            # default 0.1
 document json       --project <abs>                              # dump raw project JSON
-document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
+document set-fabric [FABRIC] --project <abs> [--from <fabric>] [--thread-weight 30|40|60|100] [--percent <f>] [--overwrite] [--dry-run] [--list]   # Auto Fabric: apply a fabric to every element (P7-1)
+document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|towel|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 ```
 
 **Reads**: project JSON, SVG.
@@ -314,6 +315,7 @@ tools flip-satin            --project <abs>  --id <svg-id>
 tools auto-run              --project <abs>  --ids <id,id,…>     # auto-route running stitches
 tools break-apart           --project <abs>  --id <svg-id>       # for compound paths
 tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-threshold-mm 1.35] [--satin-threshold-mm 1.35]
+tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first (P7-5)
                             [--keep-fills] [--keep-strokes] [--keep-satins] [--keep-empty-groups] [--dry-run]
                             # engine Cleanup (lib/extensions/cleanup.py); payload `removed` / dry-run `would_remove` (ids)
 ```

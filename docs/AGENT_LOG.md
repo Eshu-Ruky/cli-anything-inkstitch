@@ -1079,7 +1079,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P6-1 — batch lettering fitted per name
 - Date / agent: 2026-12-10 / Claude Code (cloud session, roadmap thread)
-- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR pending
+- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR #29
 - Status: done
 - What changed: new `font batch` (commands/font.py) and embroidery/batch.py. Ink/Stitch's Batch Lettering extension does the lettering (args and output naming read from lib/extensions/batch_lettering.py); it applies one scale to every name and clamps it to the font's range, so we measure every name at one scale (decoded DST extents), render each at the largest whole-percent scale that fits the box (names sharing a scale share a call), re-decode, and step down 1 % while over (pull compensation is physical mm, so size is only nearly proportional). Names that only fit below min_scale are sewn at the minimum and flagged.
 - How it was verified: tests/test_batch_lettering.py (9): name files (txt, csv column, BOM, blanks), fit logic on a fake engine with a fixed 0.4 mm term (height-bound vs width-bound, a step down, below-minimum report, shared calls), and an engine differential: the engine's single 100 % scale sews ALEXANDER over a 100 mm box (control), fitted it and BO both fit and the files on disk measure what the payload says. docs/evidence/P6-1: five names in a 100 × 20 mm box, all fit (BO 79 % height-bound, ALEXANDER 53 %), sheet.png drawn to one mm scale and looked at.
@@ -1089,7 +1089,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P6-2 — font range warnings and better-fitting font suggestions
 - Date / agent: 2026-12-10 / Claude Code (cloud session, roadmap thread)
-- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR pending
+- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR #29
 - Status: done
 - What changed: new embroidery/font_fit.py estimates a line's width from font.json the way lib/lettering/font.py lays it out (forced letter case, horiz_adv_x / default / the glyph's SVG right edge, kerning "a b" then legacy "ab", word spacing default 20 px), and the scale each shipped font needs for a box. `font batch` now marks characters the font lacks (`missing_glyphs`, `fits: false`; the engine silently sews default_glyph) and, with `--suggest N` (default 3), lists fonts for every name that doesn't fit; the top one is rendered with Batch Lettering and its decoded size stored as `verified`. New `font suggest --text --max-width-mm --max-height-mm --like` gives the estimate only. Technique fonts (applique, cross stitch, multicolor, tartan, ripple, monogram) are only suggested when the original is one.
 - How it was verified: tests/test_font_fit.py (11): advances, space default, kerning keys, letter case, missing glyphs, SVG right edges in an mm-viewBox font (connector paths skipped, transformed glyph left out), limited_by, suggestion exclusions/ranking, the width margin, and an engine check on Barstitch Bold (advance table) and Bluenesia Satin (no advances). Engine differential in tests/test_batch_lettering.py: ALEXANDER over a 50 mm box at Barstitch Bold's minimum (control), the suggested font measured inside it; "BO~" flagged for "~". docs/evidence/P6-2: estimate vs engine on 21 fonts × 5 names (median +1.7 %, 92/105 within -3..+8 %, worst -6.2 %), and a 50 × 20 mm batch where four of five names can't fit Barstitch Bold and every suggestion measured 49.8 mm wide.
@@ -1099,7 +1099,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P6-3 — brand profiles
 - Date / agent: 2026-12-10 / Claude Code (cloud session, roadmap thread)
-- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR pending
+- Branch / PR: `claude/eshu-ruky-cli-setup-9c4pes` / PR #29
 - Status: done
 - What changed: new embroidery/brand.py and commands/brand.py (`brand create/list/show/apply`); `font batch --brand`. A profile holds threads (name, hex, number), fonts (primary/secondary), a default box and project context keys. The threads are written as an Ink/Stitch GIMP palette into Inkscape's palettes folder, which lib/threads/catalog.py searches before the bundled palettes; embroidery/palettes.py now reads that folder too (user_palettes_dir mirrors lib/utils/inkscape.py guess_inkscape_config_path: INKSCAPE_PROFILE_DIR, PYTHONPATH under home, the frozen binary's path before "extensions", else ~/.config/inkscape).
 - How it was verified: tests/test_brand.py (9): thread specs and validation (one-word numbers, duplicate colors), palette file read back by the engine-rule parser, palettes folder resolution, create/list/show, catalog threads, apply recolors + sets context + two undo steps restore it; engine differential: the same design's zip threadlist names Madeira threads under Madeira Polyneon (control) and "Summit Navy 1743" / "Summit Orange" after `brand apply`, so the engine found the palette where we wrote it.
@@ -1119,7 +1119,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P6-5 — colorways
 - Date / agent: 2026-12-11 / Claude Code (cloud session, roadmap thread)
-- Branch / PR: `claude/project-thread-oei3ax`, merged into `claude/eshu-ruky-cli-setup-9c4pes` / PR pending
+- Branch / PR: `claude/project-thread-oei3ax`, merged into `claude/eshu-ruky-cli-setup-9c4pes` / PR #29
 - Status: done
 - What changed: new `colorway` command group (commands/colorway.py: add, list, remove, slots, apply, export) and embroidery/colorways.py. Colorways are stored in brand profiles (embroidery/brand.py: validate_colorways, resolve_thread_ref, set/drop/get_colorway, install_colorway_palette) as one thread per slot; a slot is a distinct stitched colour in the engine's sewing order (lib/elements/utils/nodes.py node_to_elements: fill before stroke, reversed by stroke_first; lib/elements/clone.py: a clone sews its source's colour). `colorway export` recolors a copy per colorway, installs the colorway's own palette and names it in thread-palette metadata, runs the engine's zip extension once per colorway, and writes `<design>_<colorway>.<fmt>` plus an optional threadlist. `brand show` lists colorways.
 - How it was verified: tests/test_colorways.py (14): slot order (clone first, stroke_first, gradients and hidden skipped), recolor of every target, fit errors, thread references, validation (same thread twice allowed, two threads of one colour refused), palette read back by the engine-rule parser, add/list/remove, apply + undo. Engine differential: two colorways of one design give identical DST bytes and PES stitch records, different PES colours, and threadlists naming each colorway's threads in the engine's block order. Mutation controls: dropping the stroke_first reversal or the clone handling fails that test. Evidence docs/evidence/P6-5: SUMMIT in three colorways, 5846 stitches each, rendered whole and looked at.
@@ -1176,3 +1176,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a width metric that ignores the engine's rail pairing can't tell "the other rail" from "another part of the same letter". Read the engine's pairing before tuning a threshold.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### P7-1 / P7-1a — Auto Fabric; seamed split satins stay out of the wide band
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
+- Branch / PR: `claude/project-thread-tahoma` / PR #31
+- Status: done (P7-1b open, needs a sew-out)
+- What changed: `document set-fabric FABRIC` (commands/document.py, embroidery/fabric.py) stores the fabric in `session.context["fabric"]` (the engine never reads it, so not SVG metadata) and applies it to every element: satins through resize.recalc_satin at their own width (new `old_fabric` and `adopt_unset` arguments) plus the ladder's short-stitch keys; tatami fills from `FILL_FABRICS` (skill §13 recipes and §6 low-end pull comp; cap = presets/cap-structured-fill.json), other fill methods only underlay settings, cross-stitch/legacy skipped. Readers cited in fabric.py (FillStitch.row_spacing, fill_underlay_angle absolute degrees, fill_underlay_row_spacing, pull_compensation_px; satin_column.py ladder params). Widths are measured on a baked copy (CLAUDE.md rule 5) and written to the original by id. `document resize --fabric auto` and `tools shapes-to-satin` default to the project fabric. New `towel` fabric (fleece's ladder, pull comp 0.5). P7-1a: `spacing.has_seam` / `spacing_for(seam=True)`, used by auto-spacing, resize and set-fabric.
+- How it was verified: tests/test_fabric.py (16): rules, hand-set kept, round trip, dry run, two-step undo, resize follows the project fabric; engine: fleece rows 0.35 vs control 0.25, knit sews 45/-45 underlay where the control sews 90 (direction histogram with a control: 25 diagonal stitches in the control from travel/locks, so the test bounds it rather than asserting zero), fleece satin 0.2 mm wider than standard (0.1 more comp per side); seam: 0.36 → 36/mm², 0.4 → 28 on wide_shape. docs/evidence/P7-1: all 5 reference designs × 5 fabrics exported, round trip reversible on all 5, sheets looked at whole.
+- Lessons / gotchas for future agents: the first round-trip check compared against the as-is file and failed everywhere; Auto Fabric adopts unset values (width-rule spacing), so the baseline is the detected fabric applied. A 3.0 mm-wide test column sat exactly on fleece's zigzag threshold and flipped on float rounding after a resize; test widths away from band edges. The "diagonal stitches = 0" check on the control failed: travel and locks lay a few; measure with a control before asserting.
+- Follow-up tasks added to ROADMAP: P7-1b (stretch presets push stacked cells to 36-40/mm²)
+- Needs Ruky to test on a machine?: yes, P7-1b: sew cap_logo with `set-fabric fleece` on fleece and look at the border/fill edge
+
+### P7-5 — laydown (knockdown) stitch
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 7 thread)
+- Branch / PR: `claude/project-thread-tahoma` / PR #31
+- Status: done
+- What changed: `tools laydown` (commands/tools.py end, embroidery/laydown.py): one filled path `laydown`, the art footprint (coverage.art_area + running lines widened 0.5 mm) grown by a margin and smoothed by `bridge_mm`, inserted as a root child before the first art branch so it sews first (nodes.py iterate_nodes: document order) with no transform; tatami at open row spacing, `grid` turns the fill underlay into the crossing direction (fill_underlay_angle = angle + 90, same row spacing). Defaults per project fabric. Params go through the schema validator.
+- How it was verified: tests/test_laydown.py (8): placement first, first-thread colour, bridged footprint bounds, replace/remove/dry run, fabric presets, running-line footprint, dense-fill refusal; engine: stitches 1.5 mm past the art and in the gap between shapes (control: none), under 400 extra stitches, open sews one direction and grid two (measured by stitch midpoint; filtering points first paired non-consecutive stitches and found nothing). docs/evidence/P7-5: towel lettering and logo with grid/open laydowns, looked at whole.
+- Lessons / gotchas for future agents: engine angle 45 shows at 135 in SVG's y-down frame. A 3 mm bridge joined two lines of text with a blob and left the sides bare; the margin already joins close letters, so the bridge defaults to 1 mm.
+- Follow-up tasks added to ROADMAP: none (density under a grid laydown is part of P7-1b)
+- Needs Ruky to test on a machine?: worth it: a towel monogram with and without `tools laydown`
