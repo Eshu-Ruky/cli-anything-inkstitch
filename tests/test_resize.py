@@ -333,6 +333,15 @@ class TestEngineSplit:
         segs = [abs(b[1] - a[1]) for a, b in zip(pts, pts[1:]) if abs(b[0] - a[0]) < 1]
         assert max(segs) == pytest.approx(5, abs=0.3)
 
+    def test_engine_staggered_split_cuts_at_the_split_length(self, tmp_path):
+        # the other branch of sewn_length_mm (P6-6a): staggered cuts at 7, not in halves
+        body = _col("c", 10, 10, 'inkstitch:max_stitch_length_mm="7" '
+                                 'inkstitch:split_method="staggered"')
+        proj, _ = _project(tmp_path, body)
+        pts = [p for p in _points(proj) if 10 < p[0] < 40]
+        segs = [abs(b[1] - a[1]) for a, b in zip(pts, pts[1:]) if abs(b[0] - a[0]) < 1]
+        assert max(segs) > 6
+
 
 class TestSmallLettering:
     def test_warns_when_lettering_shrinks_under_five_mm(self, tmp_path):

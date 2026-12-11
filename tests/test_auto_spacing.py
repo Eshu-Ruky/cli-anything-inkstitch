@@ -220,3 +220,21 @@ class TestEngineSplits:
         # inner points); staggered: six places in turn (at most 39 of 233)
         assert self._modal_share(simple, 20, 32) > 0.9
         assert self._modal_share(stag, 20, 32) < 0.25
+
+
+class TestSplitSewnLength:
+    """P6-6a: a split satin is judged by the stitch it sews, not its split length."""
+
+    def test_default_split_sews_equal_parts(self, tmp_path):
+        # 10 mm split at 7: two 5 mm stitches, standard band (was wide, 0.36)
+        proj, _ = _project(tmp_path, _col("x", 5, 10, 'inkstitch:max_stitch_length_mm="7"'))
+        e = json.loads(_cli("params", "auto-spacing", "--project", proj,
+                            "--dry-run").output)["elements"][0]
+        assert (e["band"], e["new"], e["sewn_mm"]) == ("standard", "0.4", 5.0)
+
+    def test_staggered_split_sews_the_split_length(self, tmp_path):
+        proj, _ = _project(tmp_path, _col("x", 5, 10, 'inkstitch:max_stitch_length_mm="7" '
+                                                      'inkstitch:split_method="staggered"'))
+        e = json.loads(_cli("params", "auto-spacing", "--project", proj,
+                            "--dry-run").output)["elements"][0]
+        assert (e["band"], e["new"], e["sewn_mm"]) == ("wide", "0.36", 7.0)
