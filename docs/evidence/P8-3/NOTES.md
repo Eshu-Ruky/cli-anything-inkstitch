@@ -4,7 +4,7 @@ Agent-log entry and auto-digitizer lessons for the Phase 8 thread to fold into
 `docs/AGENT_LOG.md`, `docs/ROADMAP.md` and `skills/embroidery-digitization/SKILL.md` §16
 (parallel Phase 8 threads leave those shared files alone).
 
-PR: pending (branch `claude/project-thread-0s5n5a`).
+PR: #42 (branch `claude/project-thread-0s5n5a`).
 
 ## What shipped
 
