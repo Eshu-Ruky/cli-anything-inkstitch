@@ -1146,3 +1146,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the plain import's default "bbox-bottom" treats any height over the median as hanging below, so it sinks every ascender (b d f h k l, 0.7-1.4 mm on 16 mm letters) as well as missing descenders. Shipped embroidery fonts barely overshoot (median 0.02 % of cap height). Venezia's hanging numerals (3, 6, 9) can't be told from lining figures in separate files and stay up to 1.2 mm off; `font set-baseline` fixes them. The shipped spacing spread is wide (gap quartiles 0.049-0.143 × cap), and a few fonts appear twice (venezia/venezia_small etc.) in the medians.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: worth a sew-out of a word from Ruky's own letter files after `font import --align`
+
+### P6-6a — auto-spacing judges split satins by the stitch they sew
+- Date / agent: 2026-12-11 / Claude Code (cloud session, P6-6 thread)
+- Branch / PR: `claude/p6-6a-split-spacing` / PR pending
+- Status: done
+- What changed: `params auto-spacing` used min(width, split) for a split satin's band; it now uses `embroidery/spacing.py sewn_length_mm`, the longest stitch the engine sews: equal parts for the default split (satin_column.py `_get_split_points_default` -> running_stitch.py `split_segment_even_dist`), the split length for staggered/simple splits or a random phase. Payload adds `sewn_mm`. `document resize` already used this (P6-6).
+- How it was verified: tests/test_auto_spacing.py `TestSplitSewnLength` (10 mm split at 7: default -> standard 0.4, staggered -> wide 0.36); the existing split test still holds; engine plans for both split kinds in tests/test_resize.py `TestEngineSplit` (default: 5 mm stitches; staggered: stitches over 6 mm). On the 2x round_patch, auto-spacing now leaves the 8 mm split border at 0.4 mm (sewn 4 mm) instead of 0.36, the setting that gave the seam's density error in P6-6.
+- Lessons / gotchas for future agents: a split length is a maximum, not the stitch length; which one the engine sews depends on split_method.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

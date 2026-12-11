@@ -643,17 +643,24 @@ def auto_spacing(ctx, project_path, ids_csv, thread_weight, percent, overwrite, 
             continue
         w, inner = measured
         old = (obj.get("params") or {}).get("zigzag_spacing_mm")
-        # a split satin's stitches are no longer than its split length
-        # (gate.split_length_mm, satin_column.py max_stitch_length_px): judge
-        # how wide it sews, as check_satin does since P2-8
+        # a split satin sews shorter stitches than its width: judge the longest
+        # stitch it sews (P6-6a). The engine's default split cuts each stitch
+        # into equal parts (satin_column.py _get_split_points_default ->
+        # running_stitch.split_segment_even_dist), so 10 mm split at 7 sews
+        # 5 mm; staggered/simple or a random phase cut at the split length
+        # (spacing.sewn_length_mm). Split length: gate.split_length_mm.
         split = split_length_mm(obj)
-        sewn = min(w, split) if split else w
+        p = obj.get("params") or {}
+        sewn = sp.sewn_length_mm(
+            w, split, method=p.get("split_method"),
+            random_phase=str(p.get("random_split_phase", "")).lower() in ("true", "1", "yes"))
         new = sp.spacing_for(sewn, thread_weight=int(thread_weight), percent=percent)
         entry = {"id": sid, "width_mm": round(w, 2),
                  "width_range_mm": [round(inner[0], 2), round(inner[-1], 2)],
                  "band": sp.band(sewn), "old": old, "new": f"{new:g}"}
         if split:
             entry["split_mm"] = split
+            entry["sewn_mm"] = round(sewn, 2)
         if not split and sp.band(inner[0]) != sp.band(inner[-1]):
             # one value per element: a column that crosses bands gets its
             # median's; splitting it is the way to give each part its own
