@@ -13,7 +13,7 @@ Stitches / density peak (/mm²):
 |---|---|---|---|---|---|---|
 | cap_logo | 4874 / 28 | 4884 / 28 | 5346 / 28 | 5001 / 36 **err** | 5546 / 32 | yes |
 | round_patch | 9104 / 28 | 8819 / 28 | 9515 / 28 | 8656 / 28 | 10131 / 36 **err** | yes |
-| small_lettering | 1527 / 24 | 1432 / 28 | 1443 / 28 | 1475 / 24 | 1467 / 28 | yes |
+| small_lettering | 1527 / 24 | 1432 / 28 | 1406 / 28 | 1428 / 24 | 1436 / 24 | yes |
 | tight_curves | 1668 / 28 | 1679 / 32 | 1971 / 36 **err** | 1932 / 32 | 2027 / 24 | yes |
 | wide_shape | 2627 / 32 | 2829 / 28 | 2936 / 32 | 2802 / 32 | 3059 / 28 | yes |
 
@@ -53,3 +53,9 @@ Looked at whole: cap_logo, round_patch, small_lettering, tight_curves and
 wide_shape sheets. The knit/fleece fills show their wider rows as regular
 light lines at this scale (row spacing 0.3 / 0.35 mm against 0.38 mm thread);
 nothing moved or lost coverage.
+
+Re-run in the P7-9 gate (2026-12-11): fills under 5 mm in either direction
+no longer get the stretch/cap cross-hatch (skill §12; the gate found
+small_lettering's 4 mm fill under towel stacking to 40-44/mm²). Only
+small_lettering's knit, fleece and cap counts moved (table above); every
+other cell is unchanged.

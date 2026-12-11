@@ -2750,7 +2750,8 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
                    "each shape).")
 @click.option("--angle", type=float, default=None, help="Row angle, degrees (default 45).")
 @click.option("--color", default=None,
-              help="Thread colour (default: the design's first thread, no colour change).")
+              help="Thread colour (default: the garment colour from the context "
+                   "(garment_color, fabric_color, cap_color), else the design's first thread).")
 @click.option("--remove", is_flag=True, help="Remove the laydown.")
 @click.option("--dry-run", is_flag=True, help="Report, write nothing.")
 @click.pass_context
@@ -2760,8 +2761,9 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, c
 
     For towels, fleece and chunky knits: the laydown (knockdown) presses the
     pile flat before the design, so letters don't sink. It covers the design's
-    footprint grown by a margin, gaps between letters included, and replaces
-    any laydown this command added before. Defaults follow the project fabric
+    footprint grown by a margin (one path per separate piece, each trimmed
+    after), and replaces any laydown this command added before. `tools
+    sequence` never moves it. Defaults follow the project fabric
     (`document set-fabric`).
     """
     from cli_anything_inkstitch.binary import installed_version
@@ -2778,9 +2780,10 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, c
             raise UserError("project has no SVG; run `document open --svg` first")
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
-        old = [e for e in root.iter() if isinstance(e.tag, str) and e.get("id") == ld.LAYDOWN_ID]
+        old = [e for e in root.iter() if isinstance(e.tag, str) and ld.is_laydown_id(e.get("id"))]
         for e in old:
             e.getparent().remove(e)
+            proj.elements.pop(e.get("id"), None)
         fabric = (proj.session.get("context") or {}).get("fabric")
         p_style, p_spacing, p_margin = ld.preset(fabric)
         style = style or p_style
@@ -2803,48 +2806,63 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, c
             if geom is None or geom.is_empty:
                 raise UserError("could not find the design's footprint")
             first = targets[0][0]
+            from cli_anything_inkstitch.embroidery.sequence import paints
+            ctx_ = proj.session.get("context") or {}
+            color_source = "option" if color else None
             if color is None:
-                from cli_anything_inkstitch.svg.units import _inherited_style
-                for prop in ("fill", "stroke"):
-                    v = _inherited_style(first, prop) or first.get(prop)
-                    if v and v != "none" and not v.startswith("url("):
-                        color = v
+                # the garment's colour when it is known: the margin past the art
+                # shows, and in the garment's colour it disappears (one more colour
+                # change). P7-9 gate: in the first thread (purple) the margin
+                # framed the orange flower in purple stubs.
+                for k in ("garment_color", "fabric_color", "cap_color"):
+                    if ctx_.get(k):
+                        color, color_source = str(ctx_[k]), f"context {k}"
                         break
-                color = color or "#000000"
+            if color is None:
+                color = (paints(first) or ["#000000"])[0]
+                color_source = "first thread"
+            others = sorted({c for e, _k in targets for c in paints(e)
+                             if c.lower() != color.lower()})
             # a root child placed before the top-level branch that holds the first art
             # element: it sews first (iterate_nodes: document order) and needs no transform
             top = first
             while top.getparent() is not root:
                 top = top.getparent()
-            el = etree.Element(f"{{{SVG_NS}}}path")
-            el.set("id", ld.LAYDOWN_ID)
-            el.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL)
-            el.set("d", ld.to_d(geom))
-            el.set("style", f"fill:{color};stroke:none")
-            top.addprevious(el)
             schema = load_schema(prefer_version=installed_version(
                 ctx.obj.get("binary_override") if ctx.obj else None))
-            _apply_params_to_element(el, None, ld.params(style, spacing_mm, angle), schema,
-                                     force=True)
-            proj.elements.setdefault(ld.LAYDOWN_ID, {})["set_params"] = set_params_on(el)
-            proj.elements[ld.LAYDOWN_ID]["stitch_type"] = "auto_fill"
+            ids = []
+            for n, piece in enumerate(ld.pieces(geom)):
+                el = etree.Element(f"{{{SVG_NS}}}path")
+                pid = ld.LAYDOWN_ID if n == 0 else f"{ld.LAYDOWN_ID}_part{n}"
+                el.set("id", pid)
+                el.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL)
+                el.set("d", ld.to_d(piece))
+                el.set("style", f"fill:{color};stroke:none")
+                top.addprevious(el)
+                _apply_params_to_element(el, None, ld.params(style, spacing_mm, angle), schema,
+                                         force=True)
+                proj.elements.setdefault(pid, {})["set_params"] = set_params_on(el)
+                proj.elements[pid]["stitch_type"] = "auto_fill"
+                ids.append(pid)
             area_mm2 = geom.area * mm * mm
             payload["laydown"] = {
-                "id": ld.LAYDOWN_ID, "style": style, "spacing_mm": spacing_mm,
+                "id": ld.LAYDOWN_ID, "pieces": ids, "style": style, "spacing_mm": spacing_mm,
                 "margin_mm": margin_mm, "bridge_mm": bridge_mm, "angle": angle,
-                "color": color, "area_mm2": round(area_mm2, 1),
+                "color": color, "color_source": color_source, "area_mm2": round(area_mm2, 1),
                 # rough: one stitch per 3 mm of row (the default max stitch length) per row
                 "approx_stitches": int(area_mm2 / spacing_mm / 3.0 * (2 if style == "grid" else 1)),
             }
+            if color_source == "first thread" and others:
+                payload["warnings"] = [
+                    f"the laydown's {margin_mm:g} mm margin shows in {color} around art of "
+                    f"other colours ({', '.join(others[:6])}); sew it in the garment's colour: "
+                    "--color, or document set-context --set garment_color=#rrggbb"]
         if (not remove or old) and not dry_run:   # dry run: open_project saves nothing
-            if True:
-                if remove:
-                    proj.elements.pop(ld.LAYDOWN_ID, None)
-                push(proj.history, make_entry(
-                    command="tools laydown" + (" --remove" if remove else ""),
-                    patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
-        payload["next"] = ("preview the plan: the laydown sews first, in the design's first "
-                           "thread; on towels add a water-soluble topping too")
+            push(proj.history, make_entry(
+                command="tools laydown" + (" --remove" if remove else ""),
+                patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        payload["next"] = ("preview the plan: the laydown sews first; on towels add a "
+                           "water-soluble topping too")
         emit(ctx, payload)
 
 

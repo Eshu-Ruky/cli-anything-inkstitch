@@ -317,7 +317,7 @@ tools break-apart           --project <abs>  --id <svg-id>       # for compound 
 tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-threshold-mm 1.35] [--satin-threshold-mm 1.35]
                             [--keep-fills] [--keep-strokes] [--keep-satins] [--keep-empty-groups] [--dry-run]
                             # engine Cleanup (lib/extensions/cleanup.py); payload `removed` / dry-run `would_remove` (ids)
-tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first (P7-5)
+tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first, one trimmed path per separate part, colour = garment colour from context else first thread (P7-5, P7-9)
 tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 

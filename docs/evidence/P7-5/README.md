@@ -9,7 +9,7 @@ sews in the design's first thread and adds no colour change).
 
 | design | none | grid | open | laydown area |
 |---|---|---|---|---|
-| small_lettering | 1473 st, peak 20 | 2095 st, 36 | 1790 st, 32 | 676 mm² |
+| small_lettering | 1426 st, peak 20 | 2055 st, 32 | 1745 st, 28 | 676 mm² (2 pieces) |
 | cap_logo | 5012 st, 36 | 6194 st, 36 | 5623 st, 36 | 2205 mm² |
 
 The laydown adds 300-1200 stitches, inside the 800-1500 vendor guides quote
@@ -23,6 +23,13 @@ the margin already joins letters closer than 3 mm. The default bridge is now
 1 mm (it only smooths the notches); `--bridge-mm` closes wider gaps on
 purpose.
 
-The grid laydown puts small_lettering's peak at 36/mm² (one cell): the
-laydown is two more layers under the letters by design. Same open question
-as P7-1b.
+The grid laydown first put small_lettering's peak at 36/mm² (one cell); with
+the P7-9 small-fill rule (no cross-hatch under 5 mm) it is 32. cap_logo's 36
+is the towel preset's own (P7-1b).
+
+P7-9 gate changes (re-run 2026-12-11): a footprint in separate parts is
+written as one path per part (`laydown`, `laydown_part1`), each trimmed after.
+As one path the engine sewed the parts in one go and dragged a 25 mm thread
+from one text line to the other. The sheets still use `--color` for the
+picture; by default the laydown now takes the garment colour from the design
+context.
