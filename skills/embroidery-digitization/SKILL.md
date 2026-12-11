@@ -791,6 +791,47 @@ Learned applying every fabric to the reference designs (`docs/evidence/P7-1/`,
    sides bare. Sew it first, in the first thread, about 300-1200 stitches
    (towel guides quote 800-1500), crossed rows on towel and fleece.
 
+### Overlaps, knockouts, branching (P7-2, P7-3, P7-4)
+
+1. **Flat art arrives with colours edge to edge.** Grow the colour sewn
+   first under the one sewn after it by max(fabric joint overlap, 2 × pull
+   comp), never outside the later shape (`tools auto-overlap`).
+2. **Knock out only what pays.** Cut fill hidden under later dense fill or
+   satin back to its margin band, but keep a cut only where the engine then
+   sews fewer stitches: edge cuts pay, holes inside a fill mostly don't (an
+   8 mm hole added 24 stitches, a 20 mm one saved 233). `tools auto-knockout`.
+3. **Run overlap and knockout last**, once stitch types, params and order are
+   final: they read pull comp, spacing and document order.
+4. **Branching needs something sewn later on top.** Travel hidden under a
+   later centre or disc replaced 5-8 trims on layered art; on lettering and
+   badges nothing sews over the gaps, and every trim stays (correct).
+5. **Order decides whether branching is possible**: a cover sewn first hides
+   nothing, so put large covers last. Let fills and satins pick their own
+   entry and exit (they end nearest the next stitch); the travel decides both.
+6. **Never mark generated travel `autorun-underpath`**: `tools auto-run`
+   deletes those, leaving an untrimmed jump. Different-colour covers can show
+   a dark travel through a light fill: `--same-color-only` for light covers.
+
+### Production hand-off (P7-6, P7-7, P7-8)
+
+1. **Print the machine file's stitch count, not the plan's** (4874 vs 4885
+   on cap_logo); the operator's machine shows the file's. Trims per thread
+   aren't reliable from a machine file: report the total.
+2. **An unmatched thread is not "None".** The engine's Thread List prints
+   `None #None - None`; treat it as empty.
+3. **Show a cap customer the curve.** Place the design on the cap by arc
+   length; past ~60 mm it visibly compresses at the sides, above ~36 mm it
+   rounds away. Render twice (black and white) for alpha: the engine has no
+   transparent background.
+4. **Split a big design only where it must be split.** Keep whole every
+   object that fits one hooping, seam between letters, overlap cut pieces
+   1 mm across the seam (rehooping is never exact), origin at each hoop
+   centre (the engine's default origin differs per hooping and the pieces
+   miss by > 5 mm).
+5. **Alignment marks need bare fabric in the overlap.** A design that fills
+   its overlaps leaves none: prefer fewer, longer hoopings or a wider
+   overlap before accepting marks on stitching.
+
 ---
 
 ## 17. When this skill doesn't have the answer

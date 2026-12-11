@@ -1196,3 +1196,53 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: engine angle 45 shows at 135 in SVG's y-down frame. A 3 mm bridge joined two lines of text with a blob and left the sides bare; the margin already joins close letters, so the bridge defaults to 1 mm.
 - Follow-up tasks added to ROADMAP: none (density under a grid laydown is part of P7-1b)
 - Needs Ruky to test on a machine?: worth it: a towel monogram with and without `tools laydown`
+
+### P7-2 / P7-3 — automatic overlaps and knockouts
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 7 thread; folded in by the Phase 7 thread)
+- Branch / PR: `claude/project-thread-bg657o` / PR #35
+- Status: done
+- What changed: embroidery/overlap.py; `tools auto-overlap` and `tools auto-knockout` (`--dry-run`, `--id`, `--fabric`, `--margin-mm`; one undo step each). Overlap: each fill grows under every later element of another colour it touches (gap ≤ 0.2 mm counts), A ∪ (A ⊕ m ∩ B), never outside B. Knockout: each fill is cut to what shows under later covering elements plus the margin band, A ∩ (visible ⊕ m); covering = row fills and satins at spacing ≤ 0.6 mm; `--verify` keeps a cut only if the engine plans fewer stitches. Margin = max(fabric joint_overlap_mm, 2 × pull comp): 0.4 standard/twill, 0.6 knit/fleece, 0.8 cap; fabric from session.context (P7-1). Readers: nodes.py iterate_nodes (order), fill_stitch.py original_shape (largest subpath = shell, so a split result is written as `<id>`, `<id>_part1`...).
+- How it was verified: tests/test_overlap.py (18) incl. engine differentials (red's needle reaches < 25.1 mm before, > 25.3 after; hidden bg points > 100 → 0; a 6 mm interior hole rejected by the engine check, 20 mm kept). Landscape reach past the art edge 0.021 → 0.40-0.41 mm. SUMMIT: sun 764 → 688 stitches, snow-cap holes rejected (would add stitches). round_patch fill 7443 → 7203 stitches, hidden points 916 → 0, showing colour unchanged (control: border dropped 20.6 %). docs/evidence/P7-2, P7-3.
+- Lessons / gotchas for future agents: a knockout hole inside a fill usually costs stitches (rows break and travel round it): 8 × 8 mm in 40 × 30 added 24, 20 × 20 saved 233, so the engine decides per element. Plan colours drift by one in a channel; match blocks by nearest colour. A flat needle render can't show a pull gap: draw lower layers alone with the art edges and measure needle reach against a control.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: worth it on a landscape or SUMMIT sew-out (does 0.4 mm close the pull gap?)
+
+### P7-4 — branching: hidden travel instead of trims
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 7 thread; folded in by the Phase 7 thread)
+- Branch / PR: `claude/project-thread-d7agkg` / PR #32
+- Status: done
+- What changed: embroidery/branching.py; `tools sequence --branch` (`--keep-order`, `--same-color-only`, `--inset-mm`, `--max-travel-mm`); `--cap --branch` keeps the cap order and adds travel. sequence.plan refactored into sequence.runs() (no behaviour change); runs holding a branch travel are left alone by `--cap` alone. Readers: iterate_nodes (order), stroke.py stroke_method (running stitch default, first_stitch = first coordinate), fill_stitch.py get_ending_point/get_starting_point and satin_column.py end/start_at_nearest_point (the engine follows the travel's ends), stitch_plan.py (no locks under collapse_len), commands.py target_point.
+- How it was verified: tests/test_branching.py (13, 2 engine). Flower --keep-order: trims 6 → 1, 15.6 mm travel buried under the centre, 0 mm on open fabric (control: a straight travel across bare fabric measured 15.6 mm exposed). Disc-first sun: 9 → 1 trims, reordered rays first. mm-unit doc in a translate+scale group: same lengths. Reference designs and SUMMIT: unchanged, each pair's trim kept with a `not_branched` reason. docs/evidence/P7-4.
+- Lessons / gotchas for future agents: never mark generated travel `autorun-underpath` (`tools auto-run` deletes those and would leave an untrimmed jump); use an own marker and record the trim replaced. Overlapping units need the travel to step 1.5 mm into the next unit, not a zero-length join.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P7-6 — production worksheet (PDF)
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 7 thread; folded in by the Phase 7 thread)
+- Branch / PR: `claude/project-thread-ksqey3` / PR #33
+- Status: done
+- What changed: embroidery/worksheet.py, `export worksheet --project --out [--format] [--title] [--spm]`: one A4 page: the design to scale in its hoop or cap sewing field, size, stitches, colours, colour changes, trims, run time, format, fabric, backing, a thread-order table (swatch, name, number, brand, hex, stitches, needle box), notes and sign-off. Readers: lib/extensions/thread_list.py ThreadList (names/numbers via ThreadCatalog.match_and_apply_palette; parsed by line shape because labels are translated); counts from the machine file via pyembroidery; hoop/cap/fabric/backing from the project.
+- How it was verified: tests/test_worksheet.py (18, 5 engine). Differentials: palette metadata turns empty names into Madeira names with identical counts; recolouring changes the hex column. Controls: total = `export file` count = decoded count; per-thread counts sum to the total; size within 0.5 mm of the decoded box. Both sample pages looked at whole (docs/evidence/P7-6).
+- Lessons / gotchas for future agents: Thread List prints `None #None - None` for an unmatched colour; treat literal None as empty. The plan count (4885) and the DST count (4874) differ: print the file's. Per-thread trims aren't reliable from a machine file (DST put all 3 cap_logo trims in the last block): total only. Near-white thread gets a grey edge on the picture.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no (worth a look at whether the operator fields match the shop's)
+
+### P7-7 — realistic preview and cap-front mockup
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 7 thread; folded in by the Phase 7 thread)
+- Branch / PR: `claude/project-thread-zm8z6h` / PR #36
+- Status: done
+- What changed: embroidery/mockup.py; `preview realistic` (the engine's png_realistic on a fabric colour set as namedview pagecolor: png_simple.py generate_png, svg_data.py get_pagecolor) and `preview cap-mockup` (renders on black and on white give alpha by difference matting; wrapped onto a drawn structured/unstructured/trucker/beanie cap by arc length, sewable box from cap.py limits(), size checks from cap.py findings()).
+- How it was verified: tests/test_preview_mockup.py (20). Controls: matting a synthetic composite returns alpha < 1 % and colour ≤ 3/255 off; a 60 × 20 mm block measures 58.9 mm (2R sin(30/R), R 92) × 20; a 10 mm bill gap moves it 10 mm. Engine: fabric colour changes only background pixels; `--id` drops the other element; an empty design fails. cap_logo render 50.2 mm vs DST 50.0 mm. docs/evidence/P7-7.
+- Lessons / gotchas for future agents: the engine has no transparent background (`#RRGGBB00` and `none` both come out white): render twice. Inkscape must be on PATH or the engine exits 0 with no PNG; check the PNG magic bytes.
+- Follow-up ideas (not on the roadmap): a flat-garment (left chest) mockup reusing the matte; tune CAP_MODELS to a photo of a cap Ruky sells.
+- Needs Ruky to test on a machine?: no
+
+### P7-8 — multi-hoop splitting with alignment marks
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 7 thread; folded in by the Phase 7 thread)
+- Branch / PR: `claude/project-thread-fbbuid` / PR #34
+- Status: done
+- What changed: `multihoop split` (commands/multihoop.py, embroidery/multihoop.py): fewest hoopings covering the design with ≥ `--overlap-mm` (20) between neighbours, sewn row by row; one seam per overlap where it crosses fewest objects; objects that fit one hooping whole are never cut; the rest cut on lines 0.5 mm past the seam each way (1 mm overlap; fills/runs svg/knife.py, satins the engine's cut_satin, a ring crossed twice handed over per crossing); a global origin command at each frame centre (lib/output.py get_origin); two 6 mm alignment crosses per overlap in their own colour (earlier hooping last, later first), on bare fabric when there is any; each exported file decoded and checked inside its field. Writes hoop_<n>.svg, machine files and hoops.json; the project is unchanged.
+- How it was verified: tests/test_multihoop.py (15). Engine: the marks hooping 1 sews last land within DST resolution of hooping 2's after `move_mm`; without the origin command (control) they miss by > 5 mm; a doubly crossed satin ring is cut and its halves meet. cap_logo at 170 mm: 2 hoopings of 130x180 (seam between A and P, marks clear) and 2 × 2 of 100x100 (all marks on stitching, warned). docs/evidence/P7-8.
+- Lessons / gotchas for future agents: pieces reaching 0.5 mm past the seam were "crossing" it and recut forever (hang); flatten_path took SVG arcs to their endpoint (normalise to M/L/C/Z first); cut_satin's refit beziers overshoot ~0.2 mm, so fits allow 0.5 mm; a design exactly the field's width asked for two hoopings (tolerance 1e-6).
+- Follow-up ideas (not on the roadmap): smarter fallback mark spots; join ring pieces (one fewer tie-off); staggered layouts to keep tall lettering out of a horizontal seam.
+- Needs Ruky to test on a machine?: yes, a two-hooping sew-out (like P3-7)
