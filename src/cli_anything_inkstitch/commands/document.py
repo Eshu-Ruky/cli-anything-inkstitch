@@ -797,3 +797,258 @@ def json_cmd(ctx, project_path):
     with open_project(ctx, project_path) as (proj, _tree):
         # Always JSON regardless of --json
         click.echo(json.dumps(proj.data, indent=2, default=str))
+
+
+# ---------------------------------------------------------------- P6-6 resize
+
+SATIN_TEXT_MIN_MM = 5.0   # digitizing skill section 12: text under 5 mm tall: don't satin
+
+def _resize_factor(scale, width_mm, height_mm, fit_mm, bbox_mm) -> float:
+    given = [x is not None for x in (scale, width_mm, height_mm, fit_mm)]
+    if sum(given) != 1:
+        raise UserError("give exactly one of --scale, --width-mm, --height-mm, --fit")
+    if scale is not None:
+        s = scale
+    else:
+        w, h = bbox_mm
+        if w <= 0 or h <= 0:
+            raise UserError("the design has no measurable size")
+        if width_mm is not None:
+            s = width_mm / w
+        elif height_mm is not None:
+            s = height_mm / h
+        else:
+            try:
+                fw, fh = (float(v) for v in fit_mm.lower().split("x"))
+            except ValueError:
+                raise UserError("--fit takes WIDTHxHEIGHT in mm, e.g. 100x60") from None
+            s = min(fw / w, fh / h)
+    if not s > 0:
+        raise UserError("the scale must be positive")
+    return s
+
+
+def _resize_targets(root):
+    """(element, kind) for every stitchable shape, as the engine classes it."""
+    from lxml import etree
+    from cli_anything_inkstitch.artifact.design_model import (
+        _is_command_plumbing, _is_command_use, _kind_of)
+    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
+    for elem in root.iter():
+        if not isinstance(elem.tag, str) or not elem.get("id"):
+            continue
+        if etree.QName(elem.tag).localname not in ("path", "rect", "circle", "ellipse",
+                                                   "line", "polygon", "polyline"):
+            continue
+        if _is_command_use(elem) or _is_command_plumbing(elem) or in_nonrendered_container(elem):
+            continue
+        yield elem, _kind_of(elem, element_summary(elem)["stitch_type"])
+
+
+@document.command("resize")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--scale", type=float, default=None, help="Scale factor (0.5 = half size).")
+@click.option("--width-mm", "width_mm", type=float, default=None,
+              help="New design width in mm (height follows).")
+@click.option("--height-mm", "height_mm", type=float, default=None,
+              help="New design height in mm (width follows).")
+@click.option("--fit", "fit_mm", default=None, metavar="WxH",
+              help="Largest size that fits this box in mm, e.g. 100x60.")
+@click.option("--fabric", default="auto",
+              help="Fabric ladder the satins follow (standard, twill, knit, fleece, cap; "
+                   "auto: the one that explains the design's underlay).")
+@click.option("--thread-weight", type=click.Choice(["30", "40", "60", "100"]), default="40",
+              help="As params auto-spacing.")
+@click.option("--percent", type=float, default=100.0, help="As params auto-spacing.")
+@click.option("--no-recalc", is_flag=True,
+              help="Only scale the geometry; keep every setting.")
+@click.option("--overwrite", is_flag=True,
+              help="Recalculate settings that were set by hand too.")
+@click.option("--dry-run", is_flag=True, help="Report, write nothing.")
+@click.pass_context
+def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread_weight,
+           percent, no_recalc, overwrite, dry_run):
+    """Resize the design and recalculate the settings chosen from its size (P6-6).
+
+    The geometry and canvas scale; stitch density does not (every engine length is
+    in mm, so the engine lays the same spacing over the new shape). Then every
+    setting that follows a width rule is recalculated for the new size: satin
+    underlay, split, spacing and pull compensation (the fabric ladder and
+    params auto-spacing), fill underlay (on over 5 mm) and ripple line counts.
+    Values set by hand are kept and reported unless --overwrite.
+    """
+    import copy
+
+    from lxml import etree
+    from cli_anything_inkstitch.embroidery import resize as rz
+    from cli_anything_inkstitch.embroidery.wide_shapes import satin_advice
+    from cli_anything_inkstitch.history import document_replace, make_entry, push
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.elements import set_params_on
+    from cli_anything_inkstitch.svg.geometry import element_bbox_in_root
+    from cli_anything_inkstitch.svg.units import art_bbox, mm_per_user_unit, scale_design
+    from cli_anything_inkstitch.trace.image_import import SPECK_AREA_MM2
+
+    if fabric != "auto" and fabric not in rz._fabrics():
+        raise UserError(f"unknown fabric {fabric!r} (known: auto, {', '.join(rz._fabrics())})")
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        if tree is None:
+            raise ProjectError("project has no SVG; run `document open --svg` first")
+        root0 = tree.getroot()
+        mm = mm_per_user_unit(root0)
+        bb = art_bbox(tree)
+        if bb is None:
+            raise UserError("the design has no art to resize")
+        size0 = ((bb[2] - bb[0]) * mm, (bb[3] - bb[1]) * mm)
+        s = _resize_factor(scale, width_mm, height_mm, fit_mm, size0)
+
+        work = copy.deepcopy(tree)
+        geo = scale_design(work, s)
+        root = work.getroot()
+        mm1 = mm_per_user_unit(root)
+        bb1 = art_bbox(work)
+        size1 = ((bb1[2] - bb1[0]) * mm1, (bb1[3] - bb1[1]) * mm1)
+
+        def params_of(elem):
+            return {etree.QName(k).localname: v for k, v in elem.attrib.items()
+                    if k.startswith(rz.NS)}
+
+        satins, fills, ripples = [], [], []
+        advice, small = [], []
+        for elem, kind in _resize_targets(root):
+            p = params_of(elem)
+            if kind == "satin":
+                a = satin_advice(elem, mm1)
+                if a is None:
+                    continue
+                w1 = a["width_mm"]
+                new = {"median": w1["median"], "widest": w1["widest"]}
+                old = {k: v / s for k, v in new.items()}
+                satins.append((elem, p, old, new))
+                advice.append((elem, rz_advise_old(a["width_mm"], s, p)))
+            elif kind == "fill":
+                fb, _m = element_bbox_in_root(elem)
+                if fb is None:
+                    continue
+                wh1 = ((fb[2] - fb[0]) * mm1, (fb[3] - fb[1]) * mm1)
+                fills.append((elem, p, (wh1[0] / s, wh1[1] / s), wh1))
+                if wh1[0] * wh1[1] < SPECK_AREA_MM2:
+                    small.append(elem.get("id"))
+            elif kind == "run" and p.get("stroke_method") == "ripple_stitch":
+                ripples.append((elem, p))
+
+        if fabric == "auto":
+            fabric = rz.detect_fabric([(p, old) for _e, p, old, _n in satins])
+        changes, kept, unmanaged = {}, {}, {}
+        if not no_recalc:
+            results = []
+            for elem, p, old, new in satins:
+                results.append((elem, rz.recalc_satin(
+                    p, old, new, fabric=fabric, overwrite=overwrite,
+                    thread_weight=int(thread_weight), percent=percent)))
+            for elem, p, old_wh, wh in fills:
+                results.append((elem, rz.recalc_fill(p, old_wh, wh, overwrite=overwrite)))
+            for elem, p in ripples:
+                results.append((elem, rz.recalc_ripple(p, s)))
+            for elem, r in results:
+                sid = elem.get("id")
+                for name, value in r["set"].items():
+                    if value is None:
+                        elem.attrib.pop(qname(name), None)
+                    else:
+                        elem.set(qname(name), str(value))
+                if r["set"]:
+                    changes[sid] = r["set"]
+                if r["kept"]:
+                    kept[sid] = r["kept"]
+                if r["unmanaged"]:
+                    unmanaged[sid] = r["unmanaged"]
+
+        type_advice = []
+        for elem, was in advice:
+            a = satin_advice(elem, mm1)    # after the recalculation (a split may be new)
+            now = (a["choice"], _unsplit_over_max(a["width_mm"]["widest"], elem.get(qname(
+                "max_stitch_length_mm"))))
+            if now != was:
+                type_advice.append({"id": elem.get("id"), "was": was[0], "now": a["choice"],
+                                    "reason": a["reason"], "next": a["next"]})
+        hoop = proj.session.get("hoop") or {}
+        warnings = []
+        if hoop.get("width_mm") and hoop.get("height_mm"):
+            hw, hh = hoop["width_mm"], hoop["height_mm"]
+            if not ((size1[0] <= hw and size1[1] <= hh) or (size1[0] <= hh and size1[1] <= hw)):
+                warnings.append(f"{size1[0]:.1f} x {size1[1]:.1f} mm does not fit the "
+                                f"{hoop.get('name') or ''} hoop ({hw:g} x {hh:g} mm)")
+        lettering = [g.get("id") for g in root.iter()
+                     if isinstance(g.tag, str) and g.get(qname("lettering")) is not None]
+        if lettering:
+            # lib/gui/lettering/main_panel.py reads its settings (scale) from this
+            # attribute and re-renders from them: re-editing there undoes the resize
+            warnings.append("lettering groups " + ", ".join(i or "?" for i in lettering)
+                            + " keep their old Lettering scale: re-editing them in Ink/Stitch's "
+                              "Lettering dialog re-renders at the old size")
+        # lettering that shrinks under a readable satin height: skill section 12
+        # ("Text < 5mm tall: don't satin"), on a cap the cap minimum (cap.py
+        # MIN_TEXT_MM, lint cap_text_small)
+        from cli_anything_inkstitch import cap as _cap
+        from cli_anything_inkstitch.lint import lettering_heights
+        ctx_ = proj.session.get("context") or {}
+        min_text = (_cap._num(ctx_, "cap_min_text_mm", _cap.MIN_TEXT_MM)
+                    if _cap.limits(ctx_) else SATIN_TEXT_MIN_MM)
+        for g, h in lettering_heights(root, 1.0 / mm1):
+            if h < min_text:
+                warnings.append(f"lettering {g.get('id')} is now {h:.1f} mm tall, under "
+                                f"{min_text:g} mm: satin letters close up and lose their "
+                                "shapes; use a bigger size, a small-text font or running stitch")
+        if small:
+            warnings.append(f"{len(small)} fill(s) now under the engine's small-fill area "
+                            f"({SPECK_AREA_MM2:.1f} mm2): {', '.join(small[:10])}")
+
+        if not dry_run:
+            before_xml = etree.tostring(root0).decode("utf-8")
+            after_xml = etree.tostring(root).decode("utf-8")
+            tree._setroot(root)
+            for sid in changes:
+                el = next(e for e in root.iter() if isinstance(e.tag, str) and e.get("id") == sid)
+                proj.elements.setdefault(sid, {})["set_params"] = set_params_on(el)
+            cmd = f"document resize --scale {s:.6g}" + (" --no-recalc" if no_recalc else "")
+            push(proj.history, make_entry(command=cmd,
+                                          patch=document_replace(before_xml, after_xml)))
+
+        emit(ctx, {
+            "scale": round(s, 6),
+            "size_mm": {"before": [round(v, 2) for v in size0],
+                        "after": [round(v, 2) for v in size1]},
+            "fabric": fabric,
+            "recalculated": changes,
+            "kept_hand_set": kept,
+            "unmanaged": unmanaged,
+            "type_advice": type_advice,
+            "warnings": warnings,
+            "geometry": geo,
+            "dry_run": dry_run,
+            "next": "validate lint, then preview the plan: resizing past a band changes "
+                    "how a shape should be sewn (type_advice)",
+        })
+
+
+def _unsplit_over_max(widest_mm: float, split) -> bool:
+    """Wider than a machine sews in one stitch (artifact/gate.py SATIN_MAX_WIDTH_MM)
+    and not split: the same advice, but now a defect, so it is reported too."""
+    from cli_anything_inkstitch.artifact.gate import SATIN_MAX_WIDTH_MM
+    try:
+        split = float(split or 0) or None
+    except ValueError:
+        split = None
+    return widest_mm > SATIN_MAX_WIDTH_MM and not split
+
+
+def rz_advise_old(w1: dict, s: float, params: dict) -> tuple[str, bool]:
+    """wide_shapes.advise's choice for the column at its size before the resize."""
+    from cli_anything_inkstitch.embroidery.wide_shapes import advise
+    try:
+        split = float(params.get("max_stitch_length_mm") or 0) or None
+    except ValueError:
+        split = None
+    return (advise(w1["median"] / s, w1["narrowest"] / s, w1["widest"] / s, split)["choice"],
+            _unsplit_over_max(w1["widest"] / s, split))

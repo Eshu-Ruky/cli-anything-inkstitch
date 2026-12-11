@@ -102,6 +102,192 @@ def font_fonts(ctx):
     emit(ctx, {"fonts": fonts, "count": len(fonts)})
 
 
+@font.command("batch")
+@click.option("--font", "font_ref", default=None,
+              help="Shipped Ink/Stitch font: its directory name (see `font fonts`) or its name.")
+@click.option("--brand", "brand_name", default=None,
+              help="Brand profile (`brand create`): its primary font and box are the "
+                   "defaults for --font / --max-width-mm / --max-height-mm.")
+@click.option("--names", "names_path", required=True, type=click.Path(exists=True, dir_okay=False),
+              help="One name per line (.txt), or a .csv with a header row.")
+@click.option("--column", default=None, help="CSV column holding the names (default: the first).")
+@click.option("--max-width-mm", type=float, default=None, help="Widest a name may sew.")
+@click.option("--max-height-mm", type=float, default=None, help="Tallest a name may sew.")
+@click.option("--out-dir", required=True, type=click.Path(file_okay=False),
+              help="Where the files go: NNN-<name>.<format>.")
+@click.option("--formats", default="dst", show_default=True,
+              help="Comma list of machine formats (any the engine writes) and/or svg.")
+@click.option("--align", type=click.Choice(["left", "center", "right", "block", "letterspacing"]),
+              default="center", show_default=True, help="Line alignment (multi-word names).")
+@click.option("--trim", type=click.Choice(["off", "line", "word", "glyph"]), default="off",
+              show_default=True, help="Trim after every line, word or letter.")
+@click.option("--suggest", type=click.IntRange(0, 10), default=3, show_default=True,
+              help="For each name that doesn't fit: this many shipped fonts that would, in "
+                   "their own scale range (the first one measured by the engine); 0 = off.")
+@click.pass_context
+def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_height_mm,
+               out_dir, formats, align, trim, suggest):
+    """One file per name from a list, each fitted to a size box (P6-1).
+
+    Ink/Stitch's own Batch Lettering renders the names
+    (lib/extensions/batch_lettering.py); it takes one scale for the whole
+    batch, so each name is first measured, then rendered at the largest
+    whole-percent scale whose sewn size fits the box, inside the font's
+    min/max scale. A name that fits only below the font's minimum is sewn at
+    the minimum and reported (`fits: false`).
+    """
+    from cli_anything_inkstitch.binary import require
+    from cli_anything_inkstitch.embroidery import batch as bl
+    from cli_anything_inkstitch.embroidery.lettering import list_fonts, resolve_font
+
+    if brand_name:
+        from cli_anything_inkstitch.commands.brand import _load as _load_brand
+        prof = _load_brand(brand_name)
+        font_ref = font_ref or prof["fonts"].get("primary")
+        if max_width_mm is None and max_height_mm is None:
+            max_width_mm = prof["box"].get("max_width_mm")
+            max_height_mm = prof["box"].get("max_height_mm")
+    if not font_ref:
+        raise UserError("give --font (or a --brand with a primary font)")
+    if max_width_mm is None and max_height_mm is None:
+        raise UserError("give --max-width-mm and/or --max-height-mm")
+    if any(v is not None and v <= 0 for v in (max_width_mm, max_height_mm)):
+        raise UserError("--max-width-mm / --max-height-mm must be > 0")
+    binary = require(ctx.obj.get("binary_override"))
+    try:
+        fdir = resolve_font(font_ref, binary)
+    except FileNotFoundError:
+        match = [f for f in list_fonts(binary) if f["name"] == font_ref and f["source"] == "shipped"]
+        if not match:
+            raise UserError(f"unknown font {font_ref!r} (see `font fonts`)") from None
+        fdir = resolve_font(match[0]["font"], binary)
+    meta = bl.font_meta(fdir)
+    try:
+        names = bl.read_names(names_path, column)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
+    if not names:
+        raise UserError(f"no names in {names_path}")
+    fmts = [f.strip().lower().lstrip(".") for f in formats.split(",") if f.strip()]
+    if not fmts:
+        raise UserError("--formats is empty")
+    from cli_anything_inkstitch.embroidery import font_fit as ff
+    fonts = ff.catalog(binary)
+    like = ff.load_meta(fdir)
+    try:
+        rows = bl.batch(binary, names, meta, max_w=max_width_mm, max_h=max_height_mm,
+                        formats=fmts, align=align, trim=trim)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
+    for row in rows:
+        miss = ff.missing_glyphs(like, row["name"]) if like else []
+        if miss:
+            row["missing_glyphs"] = miss
+            row["fits"] = False
+            row["warning"] = ((row.get("warning", "") + "; ") if row.get("warning") else "") + (
+                f"the font has no {''.join(miss)!r}: the engine sews its default glyph in its place")
+    # P6-2: for names that don't fit, suggest fonts that reach the box inside their own range,
+    # and measure the best one for real (an estimate only ranks them).
+    if suggest and like is not None:
+        verify: dict[str, list[int]] = {}
+        for i, row in enumerate(rows):
+            if row["fits"]:
+                continue
+            sug = ff.suggest(fonts, row["name"], max_width_mm, max_height_mm, like=like, count=suggest)
+            row["suggestions"] = sug
+            if sug:
+                verify.setdefault(sug[0]["font"], []).append(i)
+        for fid, idx in verify.items():
+            smeta = bl.font_meta(resolve_font(fid, binary))
+            got = bl.batch(binary, [rows[i]["name"] for i in idx], smeta, max_w=max_width_mm,
+                           max_h=max_height_mm, formats=["dst"], align=align, trim=trim)
+            for i, g in zip(idx, got):
+                rows[i]["suggestions"][0]["verified"] = {
+                    k: g[k] for k in ("scale_pct", "width_mm", "height_mm", "stitches", "fits")}
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    files_out, warnings = [], []
+    for n, row in enumerate(rows, start=1):
+        written = []
+        for ext, data in sorted(row.pop("files").items()):
+            path = out / f"{n:03d}-{bl.slug(row['name'])}.{ext}"
+            path.write_bytes(data)
+            written.append(str(path))
+        row["files"] = written
+        files_out.append(row)
+        if row.get("warning"):
+            warnings.append(f"{row['name']}: {row['warning']}")
+    payload = {"font": meta["name"], "font_dir": meta["dir"],
+               "scale_range_pct": [bl.clamp_pct(0, meta), bl.clamp_pct(10 ** 6, meta)],
+               "max_width_mm": max_width_mm, "max_height_mm": max_height_mm,
+               "names": files_out, "all_fit": all(r["fits"] for r in files_out),
+               "warnings": warnings}
+
+    lines = []
+    for r in files_out:
+        lines.append(f"{r['name']}: {r['scale_pct']} %, {r['width_mm']:.1f} x {r['height_mm']:.1f}"
+                     f" mm, {r['stitches']} st{'' if r['fits'] else '  (DOES NOT FIT)'}")
+        if r.get("suggestions"):
+            s = r["suggestions"][0]
+            v = s.get("verified") or {}
+            lines.append(f"  try {s['font']} ({s['name']}): about {s['est_scale_pct']} %"
+                         + (f", measured {v['width_mm']:.1f} x {v['height_mm']:.1f} mm"
+                            f"{'' if v.get('fits') else ' (still over)'}" if v else ""))
+    emit(ctx, payload, human="\n".join(lines + [f"warning: {w}" for w in warnings]))
+
+
+@font.command("suggest")
+@click.option("--text", required=True, help="The text (one line).")
+@click.option("--max-width-mm", type=float, default=None)
+@click.option("--max-height-mm", type=float, default=None)
+@click.option("--like", "like_ref", default=None,
+              help="A shipped font whose style the suggestions should match (and whose own "
+                   "range is checked first).")
+@click.option("--count", type=click.IntRange(1, 50), default=5, show_default=True)
+@click.pass_context
+def font_suggest(ctx, text, max_width_mm, max_height_mm, like_ref, count):
+    """Shipped fonts that sew TEXT inside a box within their scale range (P6-2).
+
+    Estimated from font.json (advances, kerning, letter case, size); see
+    embroidery/font_fit.py. `font batch` measures the best suggestion with the
+    engine; this command is the quick look.
+    """
+    from cli_anything_inkstitch.binary import require
+    from cli_anything_inkstitch.embroidery import font_fit as ff
+    from cli_anything_inkstitch.embroidery.lettering import resolve_font
+
+    if max_width_mm is None and max_height_mm is None:
+        raise UserError("give --max-width-mm and/or --max-height-mm")
+    binary = require(ctx.obj.get("binary_override"))
+    fonts = ff.catalog(binary)
+    like = None
+    payload = {"text": text, "max_width_mm": max_width_mm, "max_height_mm": max_height_mm}
+    if like_ref:
+        try:
+            like = ff.load_meta(resolve_font(like_ref, binary))
+        except FileNotFoundError:
+            like = next((m for m in fonts if m.get("name") == like_ref), None)
+        if like is None:
+            raise UserError(f"unknown font {like_ref!r}")
+        c = ff.check(like, text, max_width_mm, max_height_mm)
+        w, h = ff.estimate_mm(like, text, c["scale"])
+        payload["like"] = {"font": like["_id"], "name": like.get("name"),
+                           "range_pct": [round(float(like["min_scale"]) * 100),
+                                         round(float(like["max_scale"]) * 100)],
+                           **c, "est_width_mm": round(w, 1), "est_height_mm": round(h, 1)}
+    payload["suggestions"] = ff.suggest(fonts, text, max_width_mm, max_height_mm, like=like,
+                                        count=count)
+    lines = []
+    if like is not None:
+        lk = payload["like"]
+        lines.append(f"{lk['font']}: needs {lk['needed_scale'] * 100:.0f} %, range "
+                     f"{lk['range_pct'][0]}-{lk['range_pct'][1]} % ({lk['limited_by']})"
+                     + (f"; missing {''.join(lk['missing'])}" if lk["missing"] else ""))
+    lines += [f"{s['font']} ({s['name']}): about {s['est_scale_pct']} %, "
+              f"{s['est_width_mm']} x {s['est_height_mm']} mm" for s in payload["suggestions"]]
+    emit(ctx, payload, human="\n".join(lines) or "no font fits")
+
+
 @font.command("compose")
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.option("--font", "font_ref", required=True,
@@ -666,11 +852,16 @@ def _generate_preview_png(
                    "--baseline-method=reference-letter.  All other glyphs are shifted so "
                    "their visual bottom aligns with this letter's visual bottom.  "
                    "Good choices: 'x' (x-height), 'H' (cap-height).")
+@click.option("--align", "do_align", is_flag=True, default=False,
+              help="After importing, run `font align`: every letter placed on the baseline by its "
+                   "shape (descenders hung from the measured x-height, round letters centred) and, "
+                   "unless --script, even spacing with kerning. For letters digitized one file at "
+                   "a time with no shared origin. Its report is under `align`.")
 @click.pass_context
 def font_import(ctx, name, source_dirs, output_dir, pick_ext, size_mm, stitch_length_mm,
                 baseline_from_bottom_mm, skip_alts, is_script, bx_file, advance_padding,
                 per_char, sortable, description, keywords, dry_run,
-                baseline_method, reference_letter, stitch_mode):
+                baseline_method, reference_letter, stitch_mode, do_align):
     """Create an Inkstitch font by importing per-letter embroidery files (DST, PES, etc.).
 
     Each file in SOURCE_DIR is matched to a character via its filename. Supported
@@ -1101,6 +1292,15 @@ def font_import(ctx, name, source_dirs, output_dir, pick_ext, size_mm, stitch_le
             result["reference_letter"] = reference_letter[0]
     if import_warnings:
         result["warnings"] = import_warnings
+    if do_align:
+        # baseline: a BX file already places every letter from Embrilliance's own data
+        result["align"] = _run_align(odir, do_baseline=bx_offsets is None,
+                                     do_spacing=not is_script, gap_mm=None, closure=None,
+                                     dry_run=False)
+        try:
+            _generate_preview_png(odir, _load_font_json(odir), _load_font_svg(odir))
+        except Exception as e:  # noqa: BLE001
+            result["preview_error"] = str(e)
     emit(ctx, result)
 
 
@@ -1933,3 +2133,87 @@ def font_import_sheet(ctx, sheet, chars, name, output_dir, size_mm, ttf, descrip
                "below_baseline_mm": {c: v for c, v in below.items() if abs(v) >= 0.25},
                "spacing": "ttf side bearings" if spaced else "stitched width + 2 px",
                "split_dir": str(work) if keep_split else None})
+
+
+# ---------------------------------------------------------------------------
+# font align — baseline and spacing for letters digitized one file at a time (P6-7)
+# ---------------------------------------------------------------------------
+
+@font.command("align")
+@click.option("--font-dir", "font_dir", required=True, type=click.Path(exists=True, file_okay=False),
+              help="Font directory (font.json + ltr.svg), e.g. from `font import`.")
+@click.option("--baseline/--no-baseline", "do_baseline", default=True, show_default=True,
+              help="Put every letter on the baseline by its shape: flat feet on the line, flat "
+                   "tops on the measured cap/x-height line, round letters centred on their band, "
+                   "descenders hung from the x-height.")
+@click.option("--spacing/--no-spacing", "do_spacing", default=None,
+              help="Set side bearings, advances, word space and kerning pairs. "
+                   "Default on, off for fonts with a 'script' keyword (joined letters).")
+@click.option("--gap-mm", "gap_mm", type=float, default=None,
+              help="Gap between letter boxes. Default: the shipped fonts' median, "
+                   "0.097 × cap height.")
+@click.option("--kern-closure", "closure", type=float, default=None,
+              help="Share of the extra room two facing letters leave (A|V, T|o) that kerning "
+                   "takes back, 0-1. Default: the shipped fonts' median 0.459; 0 = no kerning.")
+@click.option("--dry-run", is_flag=True, help="Report the plan; write nothing.")
+@click.pass_context
+def font_align(ctx, font_dir, do_baseline, do_spacing, gap_mm, closure, dry_run):
+    """Align a font built from separate letter files: one baseline, even spacing, kerning.
+
+    Every height is measured from the font's own letters (H/E/... for caps,
+    x/z/n/... for x-height, h/k/l for ascenders), so nothing assumes a
+    proportion. Letters the rules don't know (symbols, marks below) are kept
+    where they were and listed under `kept`. Run it again after adding glyphs.
+    """
+    if closure is not None and not 0 <= closure <= 1:
+        raise UserError("--kern-closure must be between 0 and 1")
+    emit(ctx, _run_align(Path(font_dir), do_baseline, do_spacing, gap_mm, closure, dry_run))
+
+
+def _run_align(fdir: Path, do_baseline: bool, do_spacing, gap_mm, closure, dry_run: bool) -> dict:
+    """`font align` on a font directory; returns the payload."""
+    from cli_anything_inkstitch.font_format import align as al
+
+    meta = _load_font_json(fdir)
+    tree = _load_font_svg(fdir)
+    root = tree.getroot()
+    if do_spacing is None:
+        kw = meta.get("keywords") or []
+        kw = " ".join(kw) if isinstance(kw, list) else str(kw)
+        do_spacing = "script" not in kw.lower()
+        spacing_note = None if do_spacing else "script font: spacing left as is (--spacing to force)"
+    else:
+        spacing_note = None
+    baseline_y = _get_font_baseline_y(tree)
+    plan, placed = al.plan_font(root, baseline_y, baseline=do_baseline, spacing=do_spacing,
+                                gap_mm=gap_mm, closure=closure)
+    if not placed:
+        raise UserError(f"no GlyphLayer-* groups with paths in {font_svg_path(fdir).name}")
+    old_kern = len(meta.get("kerning_pairs") or {})
+    guides = {}
+    if not dry_run:
+        al.apply_plan(root, meta, plan)
+        if do_baseline:
+            guides = al.update_guides(root, plan, placed)
+        _save_font_svg(tree, fdir)
+        _save_font_json(fdir, meta)
+    mm = lambda v: None if v is None else round(v / al.PX_PER_MM, 2)  # noqa: E731
+    top = sorted(plan.kerning.items(), key=lambda kv: -kv[1])[:10]
+    result = {
+        "font_dir": str(fdir),
+        "dry_run": bool(dry_run),
+        "glyphs": len(placed),
+        "bands_mm": {k: mm(v) for k, v in plan.bands.items()},
+        "overshoot_mm": {k: mm(v) for k, v in plan.overshoot.items()},
+        "baseline": ({c: {"rule": plan.rule[c], "moved_mm": mm(plan.dy[c])}
+                      for c in sorted(plan.rule)} if do_baseline else None),
+        "kept": plan.kept,
+        "gap_mm": mm(plan.gap_px),
+        "word_space_mm": mm(plan.space_px),
+        "kerning_pairs": len(plan.kerning) if do_spacing else None,
+        "kerning_pairs_replaced": old_kern if (do_spacing and plan.advance) else 0,
+        "largest_kerning_mm": {k: mm(v) for k, v in top},
+        "guides_mm_above_baseline": guides,
+        "warnings": plan.warnings + ([spacing_note] if spacing_note else []),
+    }
+    return result

@@ -665,6 +665,79 @@ reference pipeline.
    engine check, and a look at the whole realistic render beside the
    source. Then do a test sew-out on the real cap.
 
+**Reusing a finished look** (P6-4, `params save-style` / `apply-style`)
+17. Save a style only from a design that passed the proof above, and
+   carry over only what every shape of a stitch type shares (underlay,
+   pull compensation, spacing). Fill angles are per shape (item 12), so a
+   style that copied one angle onto every fill would undo that rule;
+   `save-style` leaves out any param that differs between elements and
+   lists it under `varies`.
+18. Choose stitch types first (items 5–8), then apply the style. A style
+   never changes an element's type, so a shape left as tatami keeps tatami
+   and gets only the fill params.
+
+**Colorways** (P6-5, `docs/evidence/P6-5`: the same logo in three schemes)
+19. Give every colour role its own colour in the master design, even when
+   two roles share a thread in the first colorway. Colorways map by slot
+   (distinct colour in sewing order); two roles that share a hex are one
+   slot and can never be split by a later colorway.
+20. A colorway that puts one thread on two touching slots erases the edge
+   between them (tone on tone: the sun ran into the mountain). It also
+   saves colour changes (3 → 1 there). Check `merged_slots` and keep it
+   only where the shapes don't touch, or on purpose.
+21. Choose the colorway against the garment: navy mountains vanish on a
+   navy cap, so that colorway turns them white. The art's lightest and
+   darkest slots are the ones to swap.
+22. DST carries no colours and the engine writes PES v1 (Brother's nearest
+   PEC colour only). The threadlist is the only file that names the
+   threads, so ship it with every colorway.
+
+**Lettering from your own letter files** (P6-7, `font import --align`)
+23. Letter files carry no shared baseline: place each letter by its shape,
+   not its box. Flat feet on the baseline, flat tops on the cap / x line,
+   round letters centred on their band, descenders (g p q y) hung from the
+   x-height, j level with i's dot. Measure the band heights from the font's
+   own flat letters (H E ... for caps, x z n ... for x-height); never assume a
+   proportion. A box-bottom import put g/p/q/y 4-5 mm high and every
+   ascender 0.7-1.4 mm low on 16 mm letters.
+24. Space by an even gap between letter boxes, then kern back part of the
+   room facing diagonals leave (A|V, T|o). The shipped Ink/Stitch fonts put
+   a median 0.097 × cap height between two H's, a 0.42 × cap word space,
+   and kern back 46 % of the room (docs/evidence/P6-7/summary.json). Their
+   spread is wide (gap 0.05-0.14), so it is a house style, not a law.
+25. Numerals that hang below the line (Venezia's 3, 6, 9) can't be told
+   from lining figures in separate files: check them and fix with
+   `font set-baseline`.
+
+### Resizing a digitized design (P6-6, `document resize`)
+
+What an auto-digitizer must redo when a design changes size, learned on the
+reference designs at 0.5x and 2x (`docs/evidence/P6-6/`):
+
+1. **Scale the elements, never the stitches.** Density is in mm, so the
+   engine re-lays 0.25 mm rows over the new shape; scaling a stitch file
+   halves or doubles the row spacing (measured in tests/test_resize.py).
+2. **Every decision made from a width is stale.** At half size the cap
+   logo's letters drop from edge walk to centre walk and open to 0.45 mm;
+   at double size the round patch border needs a split and its zigzag
+   underlay a limit too; at 0.5x some small-lettering strokes are under
+   0.5 mm and should be running stitch (`type_advice`).
+3. **Judge spacing by the stitch the column sews, not its width.** A split
+   column sews equal parts: 10 mm split at 7 is two 5 mm stitches, a
+   standard-band column. Closing it to the wide band (0.36 mm) put a
+   density error on the 2x border's seam (P6-6a).
+4. **Keep what a person chose.** Only values that match the rule at the
+   old size are recalculated; never add underlay or compensation that the
+   design didn't have.
+5. **Things that scale with the art too:** stroke width (a zigzag
+   stroke's width), command marker positions (not their icons), ripple
+   line counts (a count, so density changes unless it is scaled), and the
+   hoop fit.
+6. **Small text is the first thing to break on a shrink.** At 0.5x the
+   cap logo's lettering is 4.7 mm tall, under the 5 mm satin minimum
+   (section 12), and Ruky picked that size out as the least readable.
+   Check lettering height after every shrink (`document resize` warns).
+
 ---
 
 ## 17. When this skill doesn't have the answer

@@ -110,6 +110,8 @@ from cli_anything_inkstitch.commands import (  # noqa: E402
     session as _session,
     font as _font,
     artifact as _artifact,
+    brand as _brand,
+    colorway as _colorway,
     regress as _regress,
 )
 
@@ -125,4 +127,6 @@ root.add_command(_schema_group.schema_group, "schema")
 root.add_command(_session.session, "session")
 root.add_command(_font.font, "font")
 root.add_command(_artifact.artifact, "artifact")
+root.add_command(_brand.brand, "brand")
+root.add_command(_colorway.colorway, "colorway")
 root.add_command(_regress.regress, "regress")

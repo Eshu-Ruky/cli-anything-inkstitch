@@ -198,6 +198,7 @@ document list-palettes                                            # palette name
 document set-collapse-len   --project <abs>  --mm <f>            # default 3.0
 document set-min-stitch-len --project <abs>  --mm <f>            # default 0.1
 document json       --project <abs>                              # dump raw project JSON
+document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 ```
 
 **Reads**: project JSON, SVG.
@@ -253,6 +254,9 @@ params copy        --project <abs>  --from <id> --to <id> [--to <id> …]  [--on
 params apply-preset --project <abs>  --id <svg-id>  --preset <name>      # presets are JSON files in ~/.config/cli-anything-inkstitch/presets/, then the built-ins in src/cli_anything_inkstitch/presets/ (user wins); --preset cap = cap-<style family>-<satin|fill> from context cap_style
 params save-preset  --project <abs>  --id <svg-id>  --preset <name>
 params list-presets [--json]
+params save-style   --project <abs>  --name <n>  [--ids a,b] [--skip p1,p2] [--description s] [--brand <brand>] [--force]   # per stitch type, the params all its elements share (P6-4); ~/.config/cli-anything-inkstitch/styles/<slug>.json
+params apply-style  --project <abs>  --style <name|path.json>  [--ids a,b] [--dry-run]   # each element gets its own type's params, never re-typed; one undo step (P6-4)
+params list-styles  [--brand <brand>]  ·  params show-style --style <n>  ·  params delete-style --style <n>   # built-ins: cap-structured, cap-unstructured, cap-beanie (composed from the cap presets)
 ```
 
 **Allowed `--stitch-type` values** (each maps to a default attribute set; see §3.2):
@@ -476,8 +480,19 @@ font import         --name <name>  --source-dir <abs>  --output-dir <abs>
                     [--description <str>]  [--keywords <str>]
                     [--dry-run]
 font set-baseline   --font-dir <abs>  --char <char>  --shift-mm <f>
+font align          --font-dir <abs>  [--no-baseline]  [--spacing/--no-spacing]  [--gap-mm <f>]  [--kern-closure <0-1>]  [--dry-run]   # baseline by letter shape, even gaps, kerning (P6-7); also `font import --align`
 font add-glyph      --font-dir <abs>  --char <char>  --file <abs>
 font remove-glyph   --font-dir <abs>  --char <char>
+font batch         --font <name|dir>  --names <txt|csv>  [--column <c>]  (--max-width-mm <f>|--max-height-mm <f>)  --out-dir <dir>  [--formats dst,...]  [--align ...]  [--trim ...]  [--suggest N]   # one fitted file per name (P6-1); fonts that fit for names that don't (P6-2)
+font suggest       --text <t>  (--max-width-mm <f>|--max-height-mm <f>)  [--like <font>]  [--count N]   # shipped fonts that fit inside their scale range (P6-2)
+brand create       --name <n>  [--thread NAME=#RRGGBB[@NUM]]...  [--catalog-thread PALETTE:NUM]...  [--font-primary f] [--font-secondary f]  [--max-width-mm f] [--max-height-mm f]  [--context K=V]...  [--force]   # brand profile (P6-3)
+brand list | brand show <name>
+brand apply        --project <p> --brand <n>  [--ids a,b]  [--dry-run]   # recolor in brand threads (engine palette), set brand context (P6-3)
+colorway add       --brand <n>  --name <c>  --thread REF...  [--force]   # REF: brand thread name|number, PALETTE:NUM, NAME=#RRGGBB[@NUM]; one per slot (P6-5)
+colorway list | colorway remove  --brand <n>  [--name <c>]
+colorway slots     --project <p>   # distinct stitched colors in engine sewing order
+colorway apply     --project <p>  --brand <n>  --colorway <c>  [--dry-run]   # recolor the design (one undo step)
+colorway export    --project <p>  --brand <n>  [--colorway <c>]...  --formats dst,pes  --out-dir <dir>  [--threadlist]   # <design>_<colorway>.<fmt>, project untouched
 font set-advance    --font-dir <abs>  --char <char>  --advance <f>
 font set-field      --font-dir <abs>  --field <name>  --value <str>
 font info           --font-dir <abs>  [--json]
@@ -496,6 +511,7 @@ font import-bx-pack --bx-dir <abs>  --exp-dir <abs>  --output-dir <abs>
 |---|---|
 | `init` | Create a blank Inkstitch font directory (→ SVG skeleton + `font.json`) |
 | `import` | Import per-letter embroidery files into a complete font package |
+| `align` | Baseline by letter shape (heights measured from the font's own letters) and spacing: even box gap, word space, kerning pairs from facing profiles; defaults are medians over the shipped fonts (P6-7, font_format/align.py) |
 | `set-baseline` | Per-glyph vertical shift correction; cumulative, stored in `font.json["baseline_overrides"]`. Positive `--shift-mm` moves the glyph up. |
 | `add-glyph` | Add or replace a single glyph from an embroidery file |
 | `remove-glyph` | Remove a glyph from an existing font |
