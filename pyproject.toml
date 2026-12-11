@@ -17,6 +17,8 @@ dependencies = [
     "rich>=13.0",
     "filelock>=3.12",
     "Pillow>=10.0",
+    # `export worksheet` (P7-6) draws its PDF with reportlab
+    "reportlab>=4.0",
 ]
 
 [project.optional-dependencies]

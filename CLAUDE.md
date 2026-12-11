@@ -175,6 +175,7 @@ src/cli_anything_inkstitch/
 ## Dependencies worth knowing
 
 - **Pillow** (`Pillow>=10.0`) — required by `preview stitch-sim`. Added to `pyproject.toml`; install automatically via `pip install -e '.[dev]'`.
+- **reportlab** (`reportlab>=4.0`) — required by `export worksheet` (the production worksheet PDF, P7-6).
 
 ## BX test fixtures
 
