@@ -1,7 +1,9 @@
-"""Why a seam the rows run along stays straight: the same fill with rows at
-20 degrees, its horizontal seam cut straight (default) and staggered
-(forced). Hooping 1's fill near that seam; travel (>1 mm, off the rows and
-their perpendicular) in red. python render_parallel.py DEFAULT.csv FORCED.csv OUT.png"""
+"""Why a seam the rows run along gets long bands: the same fill with rows
+at 20 degrees, its horizontal seam staggered in 10 mm bands stepped across
+(default) and in 2 mm bands stepped along the rows (short bands, forced).
+Hooping 1's fill near that seam; travel (>1 mm, off the rows and their
+perpendicular) in red: stitched, under the rows, but every tab needs some.
+python render_parallel.py DEFAULT.csv SHORT.csv OUT.png"""
 import itertools
 import math
 import sys
@@ -15,8 +17,8 @@ from multihoop_measure import read_csv_plan
 S, WIN, ROW = 14, (-30.0, 12.0, 10.0, 30.0), -20.0   # hooping-relative mm
 W, H = int((WIN[2] - WIN[0]) * S), int((WIN[3] - WIN[1]) * S)
 out = Image.new("RGB", (2 * W + 30, H + 40), "white")
-for k, (title, path) in enumerate((("straight (default)", sys.argv[1]),
-                                   ("staggered (forced)", sys.argv[2]))):
+for k, (title, path) in enumerate((("10 mm bands, steps across (default)", sys.argv[1]),
+                                   ("2 mm bands, steps along the rows", sys.argv[2]))):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     pl = read_csv_plan(path)

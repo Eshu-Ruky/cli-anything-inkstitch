@@ -66,6 +66,10 @@ def _field(session_hoop: dict, hoop: str | None, margin_mm: float) -> tuple[floa
                    "(default 3; 0 = straight).")
 @click.option("--stagger-band-mm", type=float, default=2.0,
               help="Length of each step of the staggered seam along it (default 2).")
+@click.option("--parallel-band-mm", type=float, default=10.0,
+              help="Step length of the stagger where a fill's rows run along the seam "
+                   "(default 10: each step cuts rows into a tab the engine must travel "
+                   "to; 0 = cut those seams straight).")
 @click.option("--mark-mm", type=float, default=6.0, help="Alignment cross size (default 6).")
 @click.option("--mark-color", default="#ff00ff",
               help="Thread colour of the alignment marks (default #ff00ff).")
@@ -74,7 +78,8 @@ def _field(session_hoop: dict, hoop: str | None, margin_mm: float) -> tuple[floa
 @click.option("--dry-run", is_flag=True, help="Plan only: report the hoopings, cut nothing.")
 @click.pass_context
 def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_overlap_mm,
-              fill_seam_overlap_mm, seam_stagger_mm, stagger_band_mm, mark_mm, mark_color,
+              fill_seam_overlap_mm, seam_stagger_mm, stagger_band_mm, parallel_band_mm,
+              mark_mm, mark_color,
               fmts, dry_run):
     """Plan the hoopings, cut the objects no hooping can hold, write one SVG
     (and machine file) per hooping with alignment marks.
@@ -85,9 +90,9 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
     hoopings first (stop: check they land on the stitched ones) and the
     marks it shares with later hoopings last. The project is not changed.
 
-    Tatami fills overlap --fill-seam-overlap-mm across a seam; where their
-    rows cross it they are cut on a staggered line (--seam-stagger-mm), so
-    the row ends do not line up into a visible seam. `fill_seams` in the
+    Tatami fills overlap --fill-seam-overlap-mm across a seam and are cut on
+    a staggered line (--seam-stagger-mm), so a rehooping shift does not
+    show as one straight gap or ridge. `fill_seams` in the
     result says which cut got what.
     """
     from cli_anything_inkstitch.embroidery import multihoop as mh
@@ -105,7 +110,8 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
                             seam_overlap_mm=seam_overlap_mm, mark_mm=mark_mm,
                             session=proj.session, cut=not dry_run,
                             fill_seam_overlap_mm=fill_seam_overlap_mm,
-                            seam_stagger_mm=seam_stagger_mm, stagger_band_mm=stagger_band_mm)
+                            seam_stagger_mm=seam_stagger_mm, stagger_band_mm=stagger_band_mm,
+                            parallel_band_mm=parallel_band_mm)
         except ValueError as e:
             raise UserError(str(e)) from e
         uu = plan["mm_per_uu"]

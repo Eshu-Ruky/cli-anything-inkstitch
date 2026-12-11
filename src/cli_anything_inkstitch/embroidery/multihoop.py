@@ -44,8 +44,11 @@ golden-ratio sequence, joined by steps that run along the rows so no row is
 cut into slivers) and its pieces overlap by ``fill_seam_overlap_mm``
 (default 2): tatami rows also pull in at their ends, so a 1 mm overlap is
 mostly used up before the fabric moves. A fill whose rows run along the
-seam keeps a straight cut: there the seam is the side of a row, and a
-stagger would cut every row near it into short sections.
+seam (crossing it at under 30 degrees) is staggered too, but in long bands
+(``parallel_band_mm``, 10) with steps straight across: every step cuts the
+rows near the seam, and each tab it makes is a section the engine reaches
+by travel, so short bands there (2 mm) buried 50% more travel in a hooping
+while 10 mm bands cost +0.6% stitches.
 """
 
 from __future__ import annotations
@@ -253,7 +256,7 @@ def crossing_angle(row_deg: float, axis: int) -> float:
 
 
 def staggered_seam(axis: int, at: float, lo: float, hi: float, row_deg: float,
-                   amplitude: float, band: float):
+                   amplitude: float, band: float, steps_across: bool = False):
     """The seam ``coord[axis] == at`` from ``lo`` to ``hi`` along it, as a
     polyline that moves across the seam by up to ``amplitude``/2 either way.
 
@@ -265,12 +268,20 @@ def staggered_seam(axis: int, at: float, lo: float, hi: float, row_deg: float,
     slivers. Returns None when the polyline would not be simple (a step so
     long along the rows that it runs back over an earlier band): the caller
     then cuts straight.
+
+    ``steps_across``: rows that run along the seam cannot be stepped along
+    (a step along them never leaves the band). Steps go straight across the
+    seam instead, which cuts the rows near the seam at each step; the bands
+    are then long (see split(): ``parallel_band_mm``) so there are few such
+    tabs to sew.
     """
     from shapely.geometry import LineString
     t = math.radians(row_deg)
     # row direction in (across, along) components
     rx, ry = math.cos(t), math.sin(t)
     r_across, r_along = (rx, ry) if axis == 0 else (ry, rx)
+    if steps_across:
+        r_across, r_along = 1.0, 0.0
     if abs(r_across) < 1e-6:
         return None
     n = max(1, math.ceil((hi - lo) / band))
@@ -368,7 +379,7 @@ def _cut_once(tree, elem, axis: int, at: float, session, bb, stagger=None):
     """Pieces of ``elem`` (detached nodes) cut on the line coord[axis]==at,
     each with its side. None when the element cannot be cut.
 
-    ``stagger`` = (amplitude, band, row_deg): a fill is cut on
+    ``stagger`` = (amplitude, band, row_deg, steps_across): a fill is cut on
     ``staggered_seam`` instead of the straight line."""
     from cli_anything_inkstitch.artifact.design_model import _invert, _knife_satins
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
@@ -380,7 +391,8 @@ def _cut_once(tree, elem, axis: int, at: float, session, bb, stagger=None):
     line = _seam_line(axis, at, bb, pad=pad)
     if kind == "fill" and stagger is not None:
         lo, hi = (bb[1] - pad, bb[3] + pad) if axis == 0 else (bb[0] - pad, bb[2] + pad)
-        line = staggered_seam(axis, at, lo, hi, stagger[2], stagger[0], stagger[1]) or line
+        line = staggered_seam(axis, at, lo, hi, stagger[2], stagger[0], stagger[1],
+                              steps_across=stagger[3]) or line
     far = 10 * (max(abs(v) for v in bb) + pad)
     if kind in ("fill", "run"):
         m = ctm_for(elem)
@@ -623,7 +635,8 @@ def hoop_tree(work, frame: Frame, marks: list[dict], *, mark_color: str, mm_per_
 def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float = 20.0,
           seam_overlap_mm: float = 1.0, mark_mm: float = 6.0, session: dict | None = None,
           cut: bool = True, fill_seam_overlap_mm: float | None = 2.0,
-          seam_stagger_mm: float = 3.0, stagger_band_mm: float = 2.0) -> dict:
+          seam_stagger_mm: float = 3.0, stagger_band_mm: float = 2.0,
+          parallel_band_mm: float = 10.0) -> dict:
     """Plan the hoopings and cut the work tree in place.
 
     Returns {"frames", "seams", "marks", "cut", "unplaced", "mm_per_uu",
@@ -631,9 +644,11 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
     needing a cut are listed under "needs_cut").
 
     Tatami fills are cut with ``fill_seam_overlap_mm`` of overlap (None:
-    ``seam_overlap_mm``), on a staggered line ``seam_stagger_mm`` wide when
-    their rows cross the seam (0: straight). "fill_seams" records, per cut,
-    which it got.
+    ``seam_overlap_mm``), on a staggered line ``seam_stagger_mm`` wide (0:
+    straight). Where the rows cross the seam it steps every
+    ``stagger_band_mm``, along the rows; where they run along it, every
+    ``parallel_band_mm``, straight across (0: cut those straight).
+    "fill_seams" records, per cut, which it got.
     """
     from cli_anything_inkstitch.svg.units import mm_per_user_unit
     root = tree.getroot()
@@ -649,6 +664,7 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
     ov, sov = min_overlap_mm / uu, seam_overlap_mm / uu
     fov = (seam_overlap_mm if fill_seam_overlap_mm is None else fill_seam_overlap_mm) / uu
     amp, band = max(seam_stagger_mm, 0.0) / uu, max(stagger_band_mm, 0.1) / uu
+    pband = max(parallel_band_mm, 0.0) / uu
     if seam_overlap_mm < 0 or fov < 0:
         raise ValueError("seam overlaps cannot be negative")
     # how far a cut piece reaches past its seam: half the overlap, plus half
@@ -701,12 +717,16 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
             (needs_cut if seam is not None else unplaced).append(eid)
             continue
         stagger = None
-        if row_deg is not None and amp > 0 and \
-                crossing_angle(row_deg, seam[0]) >= STAGGER_MIN_CROSS_DEG:
-            stagger = (amp, band, row_deg)
+        if row_deg is not None and amp > 0:
+            if crossing_angle(row_deg, seam[0]) >= STAGGER_MIN_CROSS_DEG:
+                stagger = (amp, band, row_deg, False)
+            elif pband > 0:
+                stagger = (amp, pband, row_deg, True)
+        if stagger is not None:
             pad = max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05 + 1.0   # as _cut_once
             lo, hi = (bb[1] - pad, bb[3] + pad) if seam[0] == 0 else (bb[0] - pad, bb[2] + pad)
-            if staggered_seam(seam[0], seam[1], lo, hi, row_deg, amp, band) is None:
+            if staggered_seam(seam[0], seam[1], lo, hi, row_deg, *stagger[:2],
+                              steps_across=stagger[3]) is None:
                 stagger = None      # not simple: cut straight, and say so
         pieces = cut_across_seam(tree, e, seam[0], seam[1], fov if is_fill else sov,
                                  session or {}, stagger=stagger)
@@ -716,6 +736,8 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
                                "rows_cross_deg": (round(crossing_angle(row_deg, seam[0]), 1)
                                                   if row_deg is not None else None),
                                "staggered": stagger is not None,
+                               "stagger_band_mm": (round(stagger[1] * uu, 2)
+                                                   if stagger is not None else None),
                                "overlap_mm": round(fov * uu, 2)})
         if not pieces:
             unplaced.append(eid)

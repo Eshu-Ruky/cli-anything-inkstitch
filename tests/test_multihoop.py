@@ -151,8 +151,9 @@ class TestSplit:
 
 
 class TestStaggeredFillSeam:
-    """P7-9c: a tatami fill whose rows cross the seam is cut on a staggered
-    line with a wider overlap; one whose rows run along it is cut straight."""
+    """P7-9c: tatami fills are cut on a staggered line with a wider
+    overlap; short bands stepped along the rows where they cross the seam,
+    long bands stepped straight across where they run along it."""
 
     def test_row_angle_is_the_engines(self):
         # rows along (cos a, -sin a) (lib/stitches/fill.py
@@ -217,12 +218,30 @@ class TestStaggeredFillSeam:
         assert a.union(b).area == pytest.approx(160 * 40, rel=1e-4)
         assert a.intersection(b).area == pytest.approx(2.0 * 40, rel=0.02)
 
-    def test_rows_along_the_seam_keep_a_straight_cut(self):
+    def test_rows_along_the_seam_stagger_in_long_bands(self):
         tall = f'<path id="col" d="{rect_d(40, 10, 80, 170)}" style="fill:#2050a0;stroke:none"/>'
         t = doc(tall, h_mm=200)
         r = mh.split(t, field_w_mm=100, field_h_mm=100)
         (fs,) = r["fill_seams"]
-        assert fs["axis"] == "y" and not fs["staggered"] and fs["rows_cross_deg"] == 0
+        assert fs["axis"] == "y" and fs["staggered"] and fs["rows_cross_deg"] == 0
+        assert fs["stagger_band_mm"] == pytest.approx(10)
+        seam = r["seams"]["y"][0] / PX
+        top, bottom = sorted(r["cut"]["col"], key=lambda i: root_bb(t, i)[1])
+        assert seam + 2.0 < root_bb(t, top)[3] <= seam + 2.5 + 1e-3
+        assert seam - 2.5 - 1e-3 <= root_bb(t, bottom)[1] < seam - 2.0
+
+    def test_rows_along_the_seam_step_straight_across(self):
+        line = mh.staggered_seam(1, 50.0, 0.0, 40.0, 0.0, 3.0, 10.0, steps_across=True)
+        for a, b in itertools.pairwise(line):
+            assert a[0] == pytest.approx(b[0]) or a[1] == pytest.approx(b[1])
+        assert len([1 for a, b in itertools.pairwise(line) if a[0] == pytest.approx(b[0])]) == 3
+
+    def test_rows_along_the_seam_straight_when_asked(self):
+        tall = f'<path id="col" d="{rect_d(40, 10, 80, 170)}" style="fill:#2050a0;stroke:none"/>'
+        t = doc(tall, h_mm=200)
+        r = mh.split(t, field_w_mm=100, field_h_mm=100, parallel_band_mm=0)
+        (fs,) = r["fill_seams"]
+        assert not fs["staggered"]
         seam = r["seams"]["y"][0] / PX
         top, bottom = sorted(r["cut"]["col"], key=lambda i: root_bb(t, i)[1])
         assert root_bb(t, top)[3] == pytest.approx(seam + 1.0, abs=1e-3)
@@ -252,7 +271,8 @@ class TestStaggeredFillSeam:
         r = mh.split(t, field_w_mm=100, field_h_mm=100)
         assert len(r["cut"]["big"]) == 4
         assert sorted(len(f.ids) for f in r["frames"]) == [1, 1, 1, 1]
-        assert [f["staggered"] for f in r["fill_seams"]] == [True, False, False]
+        assert [f["staggered"] for f in r["fill_seams"]] == [True, True, True]
+        assert [f["stagger_band_mm"] for f in r["fill_seams"]] == [2.0, 10.0, 10.0]
 
 
 class TestMeasure:
@@ -308,6 +328,16 @@ class TestMeasure:
             pb += [(0.0, y, "STITCH", 0), (10.0, y, "STITCH", 0)]
         ends = row_ends(pa, (5.0, 0.0), 0, pb, (4.0, 0.0), 0, (0.0, 3.0))
         assert ends and all(e[1] == pytest.approx(5) and e[2] == pytest.approx(4) for e in ends)
+
+
+    def test_edge_ends(self):
+        from multihoop_measure import edge_ends
+        # A's fill reaches y 5 (design), B's starts at y 4: 1 mm overlap
+        pa = [(float(x), y, "STITCH", 0) for x in range(-10, 10) for y in (-5.0, 0.0)]
+        pb = [(float(x), y, "STITCH", 0) for x in range(-10, 10) for y in (0.0, 5.0)]
+        ends = edge_ends(pa, (0.0, 5.0), 0, pb, (0.0, 4.0), 0, (-5.0, 5.0))
+        assert len(ends) == 10
+        assert all(e[1] == pytest.approx(5) and e[2] == pytest.approx(4) for e in ends)
 
 
 class TestHoopSvg:
@@ -517,6 +547,53 @@ class TestStaggeredSeamThroughTheEngine:
         assert statistics.median(s_gaps) == pytest.approx(-2.0, abs=0.3)
         assert statistics.median(g_gaps) == pytest.approx(-2.0, abs=0.3)
         assert max(g_gaps) < 0                          # overlap on every row
+
+
+@needs_engine
+class TestParallelSeamThroughTheEngine:
+    """Rows along the seam (P7-9c, Ruky's review of the first cut: the
+    horizontal seam was still a flat line). The same column split straight
+    and staggered: the straight cut's edge is one line, the staggered one
+    wanders across 3 mm; both overlap 2 mm everywhere; the stagger adds no
+    jump or trim and no travel on top."""
+
+    def test_edge_wanders_and_costs_no_jumps(self, tmp_path):
+        import statistics
+
+        from multihoop_measure import (
+            block_of,
+            edge_ends,
+            exposed_travel,
+            read_csv_plan,
+            segments,
+        )
+        col = f'<path id="col" d="{rect_d(40, 10, 100, 170)}" style="fill:#2050a0;stroke:none"/>'
+        got = {}
+        for name, flags in (("straight", ("--parallel-band-mm", "0")), ("staggered", ())):
+            (tmp_path / name).mkdir()
+            proj = _project(tmp_path / name, col, h_mm=200)
+            res = _cli("multihoop", "split", "--project", str(proj), "--hoop", "100x100",
+                       "--out-dir", str(tmp_path / name / "out"), *flags)
+            assert [f["staggered"] for f in res["fill_seams"]] == [name == "staggered"]
+            plans = []
+            for h in res["hoops"]:
+                c = _csv(Path(h["svg"]))
+                x0, y0, x1, y1 = h["frame_mm"]
+                pl = read_csv_plan(c)
+                blk = block_of(c, "#2050a0")
+                plans.append((pl, ((x0 + x1) / 2, (y0 + y1) / 2), blk))
+                _tot, exp, _ = exposed_travel(segments(pl), blk)
+                assert exp == 0
+            ends = edge_ends(*plans[0], *plans[1], (45.0, 95.0))
+            jumps = sum(1 for pl, _c, _b in plans for r in pl if r[2] in ("JUMP", "TRIM"))
+            got[name] = ([a for _x, a, _b in ends], [b - a for _x, a, b in ends], jumps)
+        s_edge, s_gaps, s_jumps = got["straight"]
+        g_edge, g_gaps, g_jumps = got["staggered"]
+        assert max(s_edge) - min(s_edge) < 0.5
+        assert max(g_edge) - min(g_edge) > 2.0
+        assert statistics.median(s_gaps) == pytest.approx(-2.0, abs=0.4)
+        assert max(g_gaps) < 0
+        assert g_jumps == s_jumps
 
 
 def _on_marks(block, centres, half=3.0):

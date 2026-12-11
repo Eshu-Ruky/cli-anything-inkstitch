@@ -34,7 +34,15 @@
       "1.5": 1.0,
       "2.0": 1.0,
       "2.5": 1.0
-    }
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 1.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 1.0,
+      "2.0": 1.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
   },
   "straight_2mm": {
     "stitches": {
@@ -71,9 +79,17 @@
       "1.5": 0.0,
       "2.0": 0.0,
       "2.5": 1.0
-    }
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
   },
-  "staggered": {
+  "vertical_only": {
     "stitches": {
       "1": 9595,
       "2": 9597,
@@ -108,20 +124,73 @@
       "1.5": 0.0,
       "2.0": 0.0,
       "2.5": 0.75
-    }
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
+  },
+  "staggered": {
+    "stitches": {
+      "1": 9620,
+      "2": 9595,
+      "3": 9736,
+      "4": 9592
+    },
+    "trims": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "fill_travel_mm": {
+      "1": 241.8,
+      "2": 155.5,
+      "3": 372.5,
+      "4": 155.4
+    },
+    "exposed_travel_mm": {
+      "1": 0.6,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "rows_measured": 120,
+    "row_end_spread_mm": 0.84,
+    "row_end_range_mm": 2.9,
+    "overlap_median_mm": 2.0,
+    "gap_rows_when_off_by": {
+      "0.5": 0.0,
+      "1.0": 0.0,
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 0.75
+    },
+    "h_edge_range_mm": 2.31,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.033,
+      "2.5": 0.9
+    },
+    "jumps_and_trims": 24
   },
   "a20_default": {
     "stitches": {
-      "1": 9691,
-      "2": 9703,
-      "3": 9768,
-      "4": 9506
+      "1": 9722,
+      "2": 9770,
+      "3": 9858,
+      "4": 9578
     },
     "fill_travel_mm": {
-      "1": 303.4,
-      "2": 207.4,
-      "3": 242.9,
-      "4": 198.1
+      "1": 334.9,
+      "2": 267.8,
+      "3": 309.5,
+      "4": 210.0
     },
     "exposed_travel_mm": {
       "1": 0.0,
@@ -138,16 +207,16 @@
       [
         "y",
         20.0,
-        false
+        true
       ],
       [
         "y",
         20.0,
-        false
+        true
       ]
     ]
   },
-  "a20_forced": {
+  "a20_short_bands": {
     "stitches": {
       "1": 10039,
       "2": 10057,

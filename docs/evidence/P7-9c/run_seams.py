@@ -15,11 +15,16 @@ stitch splitting) and measures, on the reassembled plan:
 * stitches, trims, and fill travel per variant.
 
 Variants: old (straight, 1 mm: the P7-8 behaviour), straight_2mm,
-staggered (the new default). Then the same patch with its rows at 20
-degrees (inkstitch:angle 20: they cross the vertical seam at 70 and the
-horizontal one at 20), split by default (only the vertical seam staggers)
-and with the stagger forced on both (a20_forced), to show why a seam the
-rows run along stays straight. render_parallel.py draws that pair.
+vertical_only (the first P7-9c cut: only the seam the rows cross is
+staggered), staggered (the default: both). The horizontal seam (rows run
+along it) is read with edge_ends between hoopings 1 and 3, x 20 to 80 mm.
+
+Then the same patch with its rows at 20 degrees (inkstitch:angle 20: they
+cross the vertical seam at 70 and the horizontal one at 20), split by
+default (the 20-degree seam in 10 mm bands stepped across) and with the
+short 2 mm along-the-rows bands forced on every seam (a20_short_bands), to
+show why seams the rows run along get long bands. render_parallel.py draws
+that pair.
 """
 from __future__ import annotations
 
@@ -33,6 +38,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tests"))
 from multihoop_measure import (
     block_of,
+    edge_ends,
     exposed_travel,
     read_csv_plan,
     row_ends,
@@ -42,6 +48,7 @@ from multihoop_measure import (
 VARIANTS = {
     "old": ["--fill-seam-overlap-mm", "1", "--seam-stagger-mm", "0"],
     "straight_2mm": ["--fill-seam-overlap-mm", "2", "--seam-stagger-mm", "0"],
+    "vertical_only": ["--parallel-band-mm", "0"],     # the first P7-9c cut
     "staggered": [],
 }
 FILL = "#2e7d32"
@@ -106,6 +113,16 @@ def main(out: Path):
         row["gap_rows_when_off_by"] = {
             str(d): round(sum(1 for g in gaps if g + d > 0) / len(gaps), 3)
             for d in (0.5, 1.0, 1.5, 2.0, 2.5)}
+        # horizontal seam: hooping 1 (above) and 3 (below), x 20..80 mm
+        hend = edge_ends(*plans[1], *plans[3], (20.0, 80.0))
+        hgaps = [b - a for _x, a, b in hend]
+        row["h_edge_range_mm"] = round(max(a for _x, a, _b in hend) - min(a for _x, a, _b in hend), 2)
+        row["h_overlap_median_mm"] = round(-statistics.median(hgaps), 2)
+        row["h_gap_columns_when_off_by"] = {
+            str(d): round(sum(1 for g in hgaps if g + d > 0) / len(hgaps), 3)
+            for d in (1.5, 2.0, 2.5)}
+        row["jumps_and_trims"] = sum(1 for pl, _c, _b in plans.values() for r in pl
+                                     if r[2] in ("JUMP", "TRIM"))
         row["fill_seams"] = res["fill_seams"]
         summary[name] = row
         print(name, json.dumps({k: v for k, v in row.items() if k != "fill_seams"}))
@@ -114,7 +131,7 @@ def main(out: Path):
     a20 = out / "rp150_a20.svg"
     a20.write_text(base.read_text().replace('id="patch_fill"', 'id="patch_fill" inkstitch:angle="20"', 1))
     cli("document", "open", "--svg", str(a20), "--project", str(out / "rp150_a20.json"))
-    for name, rule in (("a20_default", mh.STAGGER_MIN_CROSS_DEG), ("a20_forced", 0.0)):
+    for name, rule in (("a20_default", mh.STAGGER_MIN_CROSS_DEG), ("a20_short_bands", 0.0)):
         keep, mh.STAGGER_MIN_CROSS_DEG = mh.STAGGER_MIN_CROSS_DEG, rule
         try:
             res = cli("multihoop", "split", "--project", str(out / "rp150_a20.json"),

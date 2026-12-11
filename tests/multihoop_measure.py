@@ -116,3 +116,27 @@ def row_ends(plan_a, centre_a, block_a, plan_b, centre_b, block_b, y_range, bin_
     rb = rows(plan_b, centre_b, block_b)
     return [(y_range[0] + (k + 0.5) * bin_mm, ra[k][1], rb[k][0])
             for k in sorted(set(ra) & set(rb))]
+
+
+def edge_ends(plan_a, centre_a, block_a, plan_b, centre_b, block_b, x_range, bin_mm=1.0):
+    """Where two fills meet at a horizontal seam: [(x, a_bottom, b_top)].
+
+    Per ``bin_mm`` band of x (design mm, plans placed by their frame
+    centres): the lowest needle drop of plan A's block and the highest of
+    plan B's (A is above the seam). b_top - a_bottom < 0 is overlap. With
+    rows along the seam the outermost row is the edge, so this reads where
+    each piece stops across the seam."""
+    def drops(plan, centre, block, pick):
+        out = {}
+        for x, y, kind, blk in plan:
+            if kind != "STITCH" or blk != block:
+                continue
+            X, Y = x + centre[0], y + centre[1]
+            if not (x_range[0] <= X < x_range[1]):
+                continue
+            k = int((X - x_range[0]) // bin_mm)
+            out[k] = pick(out.get(k, Y), Y)
+        return out
+    a = drops(plan_a, centre_a, block_a, max)
+    b = drops(plan_b, centre_b, block_b, min)
+    return [(x_range[0] + (k + 0.5) * bin_mm, a[k], b[k]) for k in sorted(set(a) & set(b))]
