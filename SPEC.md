@@ -254,6 +254,9 @@ params copy        --project <abs>  --from <id> --to <id> [--to <id> …]  [--on
 params apply-preset --project <abs>  --id <svg-id>  --preset <name>      # presets are JSON files in ~/.config/cli-anything-inkstitch/presets/, then the built-ins in src/cli_anything_inkstitch/presets/ (user wins); --preset cap = cap-<style family>-<satin|fill> from context cap_style
 params save-preset  --project <abs>  --id <svg-id>  --preset <name>
 params list-presets [--json]
+params save-style   --project <abs>  --name <n>  [--ids a,b] [--skip p1,p2] [--description s] [--brand <brand>] [--force]   # per stitch type, the params all its elements share (P6-4); ~/.config/cli-anything-inkstitch/styles/<slug>.json
+params apply-style  --project <abs>  --style <name|path.json>  [--ids a,b] [--dry-run]   # each element gets its own type's params, never re-typed; one undo step (P6-4)
+params list-styles  [--brand <brand>]  ·  params show-style --style <n>  ·  params delete-style --style <n>   # built-ins: cap-structured, cap-unstructured, cap-beanie (composed from the cap presets)
 ```
 
 **Allowed `--stitch-type` values** (each maps to a default attribute set; see §3.2):
@@ -484,6 +487,11 @@ font suggest       --text <t>  (--max-width-mm <f>|--max-height-mm <f>)  [--like
 brand create       --name <n>  [--thread NAME=#RRGGBB[@NUM]]...  [--catalog-thread PALETTE:NUM]...  [--font-primary f] [--font-secondary f]  [--max-width-mm f] [--max-height-mm f]  [--context K=V]...  [--force]   # brand profile (P6-3)
 brand list | brand show <name>
 brand apply        --project <p> --brand <n>  [--ids a,b]  [--dry-run]   # recolor in brand threads (engine palette), set brand context (P6-3)
+colorway add       --brand <n>  --name <c>  --thread REF...  [--force]   # REF: brand thread name|number, PALETTE:NUM, NAME=#RRGGBB[@NUM]; one per slot (P6-5)
+colorway list | colorway remove  --brand <n>  [--name <c>]
+colorway slots     --project <p>   # distinct stitched colors in engine sewing order
+colorway apply     --project <p>  --brand <n>  --colorway <c>  [--dry-run]   # recolor the design (one undo step)
+colorway export    --project <p>  --brand <n>  [--colorway <c>]...  --formats dst,pes  --out-dir <dir>  [--threadlist]   # <design>_<colorway>.<fmt>, project untouched
 font set-advance    --font-dir <abs>  --char <char>  --advance <f>
 font set-field      --font-dir <abs>  --field <name>  --value <str>
 font info           --font-dir <abs>  [--json]
