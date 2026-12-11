@@ -1,0 +1,92 @@
+{
+ "font": "dejavufont",
+ "letters": 62,
+ "plain_baseline_error_mm": {
+  "median": 0.2,
+  "max": 4.8,
+  "over_0.5mm": {
+   "b": 0.8,
+   "d": 0.8,
+   "f": 0.7,
+   "g": 4.3,
+   "h": 0.8,
+   "k": 0.7,
+   "l": 0.8,
+   "p": 4.3,
+   "q": 4.4,
+   "y": 4.8
+  }
+ },
+ "aligned_baseline_error_mm": {
+  "median": 0.1,
+  "max": 0.5,
+  "over_0.5mm": {}
+ },
+ "shipped_clearance_mm": {
+  "median": 2.82,
+  "min": 0.22,
+  "max": 4.98,
+  "spread_sd": 1.23
+ },
+ "shipped_word_widths_mm": {
+  "AVATAR": 83.6,
+  "Typography": 123.6,
+  "Hamburg": 97.4,
+  "jog": 33.2,
+  "LT": 24.4,
+  "Wave": 54.8,
+  "2049": 49.0,
+  "Yo": 23.0,
+  "fly": 24.4,
+  "quip": 44.0
+ },
+ "plain_clearance_mm": {
+  "median": 1.6,
+  "min": 0.5,
+  "max": 6.53,
+  "spread_sd": 1.77
+ },
+ "plain_word_widths_mm": {
+  "AVATAR": 90.6,
+  "Typography": 116.2,
+  "Hamburg": 91.0,
+  "jog": 28.8,
+  "LT": 25.8,
+  "Wave": 54.2,
+  "2049": 42.8,
+  "Yo": 24.6,
+  "fly": 25.4,
+  "quip": 41.8
+ },
+ "aligned_clearance_mm": {
+  "median": 2.55,
+  "min": 1.6,
+  "max": 5.03,
+  "spread_sd": 1.09
+ },
+ "aligned_word_widths_mm": {
+  "AVATAR": 87.4,
+  "Typography": 123.4,
+  "Hamburg": 97.0,
+  "jog": 31.0,
+  "LT": 25.0,
+  "Wave": 54.8,
+  "2049": 45.6,
+  "Yo": 23.6,
+  "fly": 26.8,
+  "quip": 44.2
+ },
+ "align_report": {
+  "bands_mm": {
+   "cap": 16.4,
+   "x": 12.0,
+   "asc": 17.2,
+   "digit": 16.8
+  },
+  "gap_mm": 1.59,
+  "word_space_mm": 6.84,
+  "kerning_pairs": 1976,
+  "kept": [],
+  "warnings": []
+ }
+}

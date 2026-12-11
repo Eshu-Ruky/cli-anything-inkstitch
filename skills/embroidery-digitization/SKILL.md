@@ -692,6 +692,23 @@ reference pipeline.
    PEC colour only). The threadlist is the only file that names the
    threads, so ship it with every colorway.
 
+**Lettering from your own letter files** (P6-7, `font import --align`)
+23. Letter files carry no shared baseline: place each letter by its shape,
+   not its box. Flat feet on the baseline, flat tops on the cap / x line,
+   round letters centred on their band, descenders (g p q y) hung from the
+   x-height, j level with i's dot. Measure the band heights from the font's
+   own flat letters (H E ... for caps, x z n ... for x-height); never assume a
+   proportion. A box-bottom import put g/p/q/y 4-5 mm high and every
+   ascender 0.7-1.4 mm low on 16 mm letters.
+24. Space by an even gap between letter boxes, then kern back part of the
+   room facing diagonals leave (A|V, T|o). The shipped Ink/Stitch fonts put
+   a median 0.097 × cap height between two H's, a 0.42 × cap word space,
+   and kern back 46 % of the room (docs/evidence/P6-7/summary.json). Their
+   spread is wide (gap 0.05-0.14), so it is a house style, not a law.
+25. Numerals that hang below the line (Venezia's 3, 6, 9) can't be told
+   from lining figures in separate files: check them and fix with
+   `font set-baseline`.
+
 ### Resizing a digitized design (P6-6, `document resize`)
 
 What an auto-digitizer must redo when a design changes size, learned on the
