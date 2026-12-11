@@ -160,11 +160,45 @@ def frame_of(session: dict) -> dict:
             "cap_style": lim.get("cap_style") if lim else None}
 
 
+KNOCKDOWN_LABEL = "Knockdown (match fabric)"
+
+
+def laydown_thread(root) -> dict | None:
+    """The laydown's thread (P7-5): its colour, and whether it is a colour
+    block of its own (the first block, since it sews first) or shares the
+    first art element's thread. None when the design has no laydown."""
+    from cli_anything_inkstitch.embroidery.sequence import is_laydown, paints
+    from cli_anything_inkstitch.svg.elements import classify
+    lay = art = None
+    for e in root.iter():
+        if not isinstance(e.tag, str) or not e.get("d"):
+            continue
+        if any(isinstance(a.tag, str) and a.tag.split("}")[-1] in ("defs", "metadata")
+               for a in e.iterancestors()):
+            continue
+        if is_laydown(e):
+            if lay is None and paints(e):
+                lay = paints(e)[0]
+        elif lay is not None and classify(e) != "unassigned" and paints(e):
+            art = paints(e)[0]
+            break
+    if lay is None:
+        return None
+    return {"color": lay, "own_block": art is None or art.lower() != lay.lower()}
+
+
 def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: str,
-          spm: int) -> dict:
+          spm: int, laydown: dict | None = None) -> dict:
     """The worksheet data: everything the PDF prints, and the JSON payload."""
     ctx = session.get("context") or {}
     threads = [dict(t) for t in threadlist["threads"]]
+    if laydown and threads:
+        # P7-9 review: an operator reading "#ffffff" may sew white mesh on a dark
+        # towel; the laydown is sewn in whatever thread matches the garment
+        if laydown["own_block"] and threads[0]["hex"].lower() == laydown["color"].lower():
+            threads[0]["role"] = "knockdown"
+        else:
+            threads[0]["role"] = "knockdown+art"
     blocks = machine["blocks"]
     notes = []
     aligned = len(blocks) == len(threads)
@@ -176,6 +210,12 @@ def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: st
     else:
         notes.append(f"The {fmt} file has {len(blocks)} colour block(s), the engine's "
                      f"thread list {len(threads)}; per-thread counts left out")
+    if threads and threads[0].get("role") == "knockdown":
+        notes.append("Thread 1 is the knockdown (laydown) under the design: sew it in a "
+                     "thread that matches the garment, whatever colour is shown")
+    elif threads and threads[0].get("role") == "knockdown+art":
+        notes.append("The knockdown sews first in thread 1, the same thread as the first "
+                     "art: it shows past the design in that colour")
     if threads and not any(t["name"] for t in threads):
         notes.append("No thread matched a palette, so only colours are listed: "
                      "`document set-palette` prints thread names and numbers")
@@ -231,6 +271,10 @@ def _rgb(hex_: str):
 
 
 def _thread_label(t: dict) -> str:
+    if t.get("role") == "knockdown":
+        return KNOCKDOWN_LABEL + (f" - {t['name']}" if t["name"] else "")
+    if t.get("role") == "knockdown+art":
+        return (t["name"] or "(no palette)") + " + knockdown"
     return t["name"] or "(no palette)"
 
 

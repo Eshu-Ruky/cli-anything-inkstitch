@@ -856,6 +856,23 @@ the reference designs (`docs/evidence/P7-9/`):
 6. **Heavy pull comp on tiny lettering closes counters** (towel's 0.5 mm on
    1 mm columns). Look at the letters after a fabric change; P7-9a waits on a
    towel sew-out to say how much terry really pulls.
+7. **Join letters, don't trim between them, when the gap is short.** A trim
+   costs a tie-off, a tie-in and a tail on the back; neighbouring letters of
+   one colour within ~3 mm need none (Wilcom's lettering advice, and the
+   engine sews anything under collapse_len as one stitch). Start the next
+   letter at its point nearest the last stitch and walk under its column to
+   the drawn start. The connector is still thread on the fabric: on a
+   contrasting garment lower the limit to ~1 mm.
+8. **A laydown follows the design, with a clean edge.** Grow the art by
+   1-1.5 mm and run a line just inside the outline: open rows at 45° otherwise
+   end in a visible staircase. Don't bridge the negative space (a convex hull
+   round a wave or a flower): unless the thread matches the garment exactly,
+   that lattice shows. Label its thread "match fabric" for the operator.
+9. **Small text on pile: less comp, more air.** Pull compensation grows with
+   column width (~0.15 mm at 2 mm wide); below 2 mm a pile fabric's full comp
+   doubles the column and closes counters. Cap it (0.15 mm a side here), open
+   the satin to 0.5 mm, and add 0.4-0.6 mm between letters (more on the
+   smallest line) before the laydown is drawn.
 
 ---
 
