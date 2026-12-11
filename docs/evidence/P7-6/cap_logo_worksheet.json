@@ -1,0 +1,66 @@
+{
+  "out": "/home/user/cli-anything-inkstitch/docs/evidence/P7-6/cap_logo_worksheet.pdf",
+  "bytes": 42086,
+  "title": "cap_logo (structured cap, standard frame)",
+  "date": "2026-12-11",
+  "format": "dst",
+  "width_mm": 50.0,
+  "height_mm": 49.99,
+  "stitches": 4874,
+  "plan_stitches": 4885,
+  "trims": 3,
+  "color_changes": 2,
+  "stops": 0,
+  "jumps": 7,
+  "spm": 800,
+  "run_minutes": 6.1,
+  "thread_palette": "Madeira Polyneon",
+  "threads": [
+    {
+      "index": 1,
+      "name": "Royal",
+      "number": "1767",
+      "manufacturer": "Madeira Polyneon",
+      "hex": "#1f3a68",
+      "stitches": 3308
+    },
+    {
+      "index": 2,
+      "name": "Pollen Gold",
+      "number": "1724",
+      "manufacturer": "Madeira Polyneon",
+      "hex": "#d4a017",
+      "stitches": 943
+    },
+    {
+      "index": 3,
+      "name": "Blanc de Blanc",
+      "number": "1804",
+      "manufacturer": "Madeira Polyneon",
+      "hex": "#ffffff",
+      "stitches": 623
+    }
+  ],
+  "frame": {
+    "kind": "cap frame",
+    "name": "standard cap frame, sewing area",
+    "width_mm": 114.3,
+    "height_mm": 53.3,
+    "cap_style": "structured",
+    "fits": true
+  },
+  "fabric": [
+    {
+      "label": "Material",
+      "value": "cotton twill cap"
+    },
+    {
+      "label": "Cap",
+      "value": "structured"
+    }
+  ],
+  "backing": "cap backing, 2.5 oz tear-away",
+  "intent": null,
+  "missing": [],
+  "notes": []
+}

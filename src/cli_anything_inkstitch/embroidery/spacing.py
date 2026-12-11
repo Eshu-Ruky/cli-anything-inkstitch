@@ -58,15 +58,27 @@ def band(width_mm: float) -> str:
 
 
 def spacing_for(width_mm: float, *, base_mm: float = ENGINE_DEFAULT_MM,
-                thread_weight: int = 40, percent: float = 100.0) -> float:
+                thread_weight: int = 40, percent: float = 100.0,
+                seam: bool = False) -> float:
     """Zigzag spacing (mm, peak to peak) for a column of this width.
 
     ``percent`` scales the result like Wilcom's Auto Spacing percentage
     (above 100 opens, below closes).
+
+    ``seam`` (P7-1a): the column is split in equal parts on one line
+    (``has_seam``), so every zigzag puts a penetration from each piece on that
+    line. Such a column is never closed to the wide band: its pieces are at
+    most the split length, which already "preserves the satin effect"
+    (AUTO_SPLIT_MAX_MM), and closing it stacks the seam. Measured on
+    wide_shape's 14 mm column split at 7 (two 7.0 mm pieces): 0.36 mm gave a
+    36/mm² density error on the seam, 0.4 mm 28/mm².
     """
     if thread_weight not in THREAD_OFFSET_MM:
         raise ValueError(f"thread weight {thread_weight} not in {sorted(THREAD_OFFSET_MM)}")
-    share = {"narrow": NARROW_SHARE, "wide": WIDE_SHARE}.get(band(width_mm), 1.0)
+    b = band(width_mm)
+    if seam and b == "wide":
+        b = "standard"
+    share = {"narrow": NARROW_SHARE, "wide": WIDE_SHARE}.get(b, 1.0)
     s = (base_mm * share + THREAD_OFFSET_MM[thread_weight]) * percent / 100.0
     return round(min(MAX_MM, max(MIN_MM, s)), 2)
 
@@ -89,3 +101,14 @@ def sewn_length_mm(width_mm: float, split_mm: float | None, *, method: str | Non
     if (method or "default") == "default" and not random_phase:
         return width_mm / math.ceil(width_mm / split_mm)
     return split_mm
+
+
+def has_seam(width_mm: float, split_mm: float | None, *, method: str | None = None,
+             random_phase: bool = False) -> bool:
+    """True when the engine splits this column in equal parts at the same
+    fractions on every zigzag (the default split, no random phase:
+    ``split_segment_even_dist``), so the split points line up into a seam.
+    Staggered splits move the split points row by row (no seam)."""
+    if not split_mm or split_mm <= 0 or width_mm <= split_mm:
+        return False
+    return (method or "default") == "default" and not random_phase

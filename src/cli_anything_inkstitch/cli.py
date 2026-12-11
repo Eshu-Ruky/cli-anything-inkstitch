@@ -130,3 +130,5 @@ root.add_command(_artifact.artifact, "artifact")
 root.add_command(_brand.brand, "brand")
 root.add_command(_colorway.colorway, "colorway")
 root.add_command(_regress.regress, "regress")
+from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E402
+root.add_command(_multihoop.multihoop, "multihoop")

@@ -198,7 +198,8 @@ document list-palettes                                            # palette name
 document set-collapse-len   --project <abs>  --mm <f>            # default 3.0
 document set-min-stitch-len --project <abs>  --mm <f>            # default 0.1
 document json       --project <abs>                              # dump raw project JSON
-document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
+document set-fabric [FABRIC] --project <abs> [--from <fabric>] [--thread-weight 30|40|60|100] [--percent <f>] [--overwrite] [--dry-run] [--list]   # Auto Fabric: apply a fabric to every element (P7-1)
+document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|towel|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 ```
 
 **Reads**: project JSON, SVG.
@@ -314,9 +315,10 @@ tools flip-satin            --project <abs>  --id <svg-id>
 tools auto-run              --project <abs>  --ids <id,id,…>     # auto-route running stitches
 tools break-apart           --project <abs>  --id <svg-id>       # for compound paths
 tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-threshold-mm 1.35] [--satin-threshold-mm 1.35]
-tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
                             [--keep-fills] [--keep-strokes] [--keep-satins] [--keep-empty-groups] [--dry-run]
                             # engine Cleanup (lib/extensions/cleanup.py); payload `removed` / dry-run `would_remove` (ids)
+tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first (P7-5)
+tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 
 Each invokes the inkstitch binary with `--extension=<name>` and an `--id=…` for each target. The binary rewrites the SVG; the harness diffs the affected subtree and records a `subtree_replace` history entry.
@@ -369,7 +371,15 @@ preview generate   --project <abs>  --out <abs.svg>  [--ids <id,id,…>]
                                     [--insensitive]
 preview stats      --project <abs>  [--ids <id,id,…>]            # JSON: stitch count, jump count, color stops, est. time
 preview density    --project <abs>  [--cell-mm 1.0] [--warn 20] [--error 35] [--out <png>]  # low/ok/high heat map
+preview realistic  --project <abs>  --out <abs.png>  [--dpi 300] [--fabric-color #RRGGBB] [--id <id> …]
+preview cap-mockup --project <abs>  --out <abs.png>  [--cap-style structured|unstructured|trucker|beanie]
+                                    [--cap-color #RRGGBB] [--bill-gap-mm 12.7] [--show-limits/--no-show-limits]
+                                    [--elevation 12] [--px-per-mm 4] [--dpi 254] [--id <id> …]
 ```
+
+`preview realistic` (P7-7) runs `inkstitch --extension=png_realistic --dpi=N` on a temporary copy of the SVG. The fabric colour goes in as `sodipodi:namedview/@pagecolor`, which the engine passes to Inkscape as `export-background` (`lib/extensions/png_simple.py generate_png`, reader `lib/utils/svg_data.py get_pagecolor`); without one the document's own page colour (default white) is used. Output that is not a PNG (nothing stitchable; Inkscape missing) is a `UserError` and no file is written.
+
+`preview cap-mockup` (P7-7) renders the same way twice, with page colour black and white, and recovers alpha per pixel as a = 1 − (white − black)/255. It wraps the result onto a surface of revolution (crown radius 92 mm, an upright front then a superellipse shoulder to the button; proportions per style in `embroidery/mockup.py CAP_MODELS`) by arc length: design x is arc length across the crown from the centre seam, design y is arc length up the front from `bill_gap_mm`. View is orthographic from `elevation` degrees above. The sewable box is `cap.py limits()` (frame width × style height), drawn when cap context is set. Payload: `design_mm`, `bottom_above_seam_mm`, `cap_model`, `size_px`, `limit_box_mm`, `findings` (`cap.py findings` on the rendered size).
 
 #### `tools sequence --branch` (P7-4)
 
@@ -413,6 +423,14 @@ export zip         --project <abs>  --formats <f1,f2,…>  --out <abs.zip>  [--n
 `export zip --png-realistic` sends the engine's `--format-png-realistic=true` (`lib/extensions/zip.py`), and the archive must hold `<name>_realistic.png`: the realistic thread render. (Before P1-16 it sent `--format-png`, which is pyembroidery's flat line PNG.) Ink/Stitch shells out to Inkscape to rasterize it (`lib/extensions/png_simple.py generate_png`). Without `inkscape` on PATH, the command fails with a `UserError` that says so. `--png-simple` adds the engine's simple line render (`--format-png-simple`, archive must hold `<name>_simple.png`), also through Inkscape; `--png-simple-line-width-mm` sets its line width (engine `--png-simple-line-width`, default 0.3). `--dpi-realistic` / `--dpi-simple` set each render's resolution (engine default 300). `--x-repeats` / `--y-repeats` lay out a grid of copies, `--x-spacing-mm` / `--y-spacing-mm` apart (engine `--x-spacing`/`--y-spacing`, mm, default 100). `--y-spacing-mm` only has an effect with `--y-repeats` > 1. All names and defaults are `lib/extensions/zip.py Zip.__init__`'s.
 
 `--format` accepts whatever `pyembroidery.EmbPattern.supported_formats()` returns as a writer: dst, pes, jef, vp3, exp, u01, pec, xxx, tbf, gcode, csv, json, svg, png, txt.
+
+#### `export worksheet` (P7-6)
+
+```
+export worksheet   --project <abs>  --out <abs.pdf>  [--format <fmt>] [--title <name>] [--spm <n>]
+```
+
+A one-page production worksheet PDF (reportlab). Two engine runs, nothing computed from the SVG: `inkstitch --extension=thread_list` (stdout is `lib/extensions/thread_list.py get_threadlist`: sewn size, plan stitch count, one numbered line per colour block `"<i> <name> #<number> - <manufacturer> (#<hex>)"` after `ThreadCatalog.match_and_apply_palette` against the `thread-palette` metadata; parsed by line shape because the labels are translated, and the literal `None` an unmatched thread prints is read as empty), and `inkstitch --extension=output --format=<fmt>` (checked as `export file` does, decoded with pyembroidery: stitches, trims, jumps, stops, and stitches per colour block). `<fmt>` defaults to `session.machine_target`. Per-thread stitches are attached only when the file's colour-block count equals the thread list's; otherwise a `notes` entry says so. Frame: `cap.limits(context)` when `cap_frame` is `standard`/`wide-angle`, else `session.hoop`; `frame.fits` compares the engine's size (either orientation for a hoop). Fabric rows: `context.fabric` (preset), `material`, `stretch`, `thread`, `hoop_tension`, `cap_style`; backing: `context.stabilizer`; absent ones land in `missing` and print as blank lines. An empty design (thread_list writes nothing) is a `UserError`. Payload as in SKILL.md.
 
 ---
 
@@ -569,6 +587,10 @@ artifact stop
 **Server endpoints (loopback only):** `POST /api/sessions`, `GET /api/poll?project=…&timeout_s=…`, `GET /session/<key>` (editor page), `GET /api/<key>/design`, `POST /api/<key>/edit`, `POST /api/<key>/feedback`, `POST /api/<key>/agent-reply`, `GET /api/<key>/preview` (Tier-2 stitch plan via the binary), `GET /api/<key>/gate`, `POST /api/<key>/end`, `GET /events/<key>` (SSE: chat-sync, agent-reply, agent-presence, reload, ended), `POST /shutdown`.
 
 ---
+
+### 2.16 `multihoop` group
+
+`multihoop split` writes one SVG (and with `--format`, one machine file) per hooping of a design larger than the sewing field, plus `hoops.json`; the project is not changed. Engine contract: one global `origin` command per hooping at the frame centre (`lib/output.py get_origin`, `lib/commands.py global_command`), satin pieces from the engine's `cut_satin` (`lib/extensions/cut_satin.py`), alignment marks as running-stitch strokes (`lib/elements/stroke.py running_stitch_length`). Logic in `embroidery/multihoop.py`; flags and behaviour in `skills/cli-anything-inkstitch/SKILL.md` "Multihoop".
 
 ## 3. INX / Param Schema Strategy
 
