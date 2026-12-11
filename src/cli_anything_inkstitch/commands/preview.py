@@ -359,3 +359,157 @@ def stats(ctx, project_path, ids, spm):
         # report that as a 0-stitch design
         root = check_plan_svg(stdout, stderr)
         emit(ctx, _parse_stitch_stats(root, spm))
+
+
+# ---------------------------------------------------------------- P7-7
+# Realistic preview and cap-front mockup. Rendering is the engine's own
+# realistic render (lib/extensions/png_realistic.py PngRealistic); the pure
+# logic (page colour, matting, cap model) is embroidery/mockup.py.
+
+def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None) -> bytes:
+    """Run png_realistic on a temporary copy of the project SVG whose
+    sodipodi:namedview/@pagecolor is `pagecolor` (None: the document's own).
+
+    Engine reads: PngRealistic.__init__ takes --dpi (default 300);
+    png_simple.py generate_png exports with export-background =
+    lib/utils/svg_data.py get_pagecolor(svg.namedview)."""
+    import tempfile
+    from cli_anything_inkstitch.embroidery.mockup import MockupError, check_png, set_pagecolor
+    binary = require(ctx.obj.get("binary_override"), proj.session)
+    src = Path(proj.svg_path).read_bytes()
+    if pagecolor is not None:
+        src = set_pagecolor(src, pagecolor)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / Path(proj.svg_path).name
+        tmp.write_bytes(src)
+        stdout, stderr = run_extension_full(binary, "png_realistic", str(tmp),
+                                            args={"dpi": str(dpi)}, ids=list(ids),
+                                            capture_stdout=True)
+    try:
+        return check_png(stdout, stderr)
+    except MockupError as e:
+        raise UserError(str(e)) from e
+
+
+def _context_color(proj, *keys) -> str | None:
+    c = proj.session.get("context") or {}
+    for k in keys:
+        if c.get(k):
+            return str(c[k])
+    return None
+
+
+def _norm(value: str, what: str) -> str:
+    from cli_anything_inkstitch.embroidery.mockup import MockupError, norm_color
+    try:
+        return norm_color(value)
+    except MockupError as e:
+        raise UserError(f"{what}: {e}") from e
+
+
+@preview.command("realistic")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--out", required=True, type=click.Path(), help="Output PNG path.")
+@click.option("--id", "ids", multiple=True, help="Render only these elements.")
+@click.option("--dpi", type=int, default=300, show_default=True,
+              help="Render resolution (the engine's png_realistic default is 300).")
+@click.option("--fabric-color", default=None,
+              help="Background fabric colour #RRGGBB. Default: context garment_color, "
+                   "else the document's page colour (white).")
+@click.pass_context
+def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color):
+    """The engine's realistic thread render as a PNG, on the fabric colour.
+
+    Same picture as `export zip --png-realistic`: thread palette applied,
+    cropped to the design."""
+    out = require_absolute(out, "out")
+    if dpi < 10 or dpi > 1200:
+        raise UserError("--dpi must be between 10 and 1200")
+    with open_project(ctx, project_path) as (proj, tree):
+        require_ids(tree, ids)
+        color = fabric_color or _context_color(proj, "garment_color", "fabric_color")
+        color = _norm(color, "fabric colour") if color else None
+        png = _engine_realistic_png(ctx, proj, ids, dpi, color)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_bytes(png)
+    from PIL import Image
+    import io
+    w, h = Image.open(io.BytesIO(png)).size
+    emit(ctx, {"preview": out, "bytes": len(png), "dpi": dpi, "size_px": [w, h],
+               "design_mm": [round(w * 25.4 / dpi, 1), round(h * 25.4 / dpi, 1)],
+               "fabric_color": color, "engine": "png_realistic"})
+
+
+@preview.command("cap-mockup")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--out", required=True, type=click.Path(), help="Output PNG path.")
+@click.option("--id", "ids", multiple=True, help="Render only these elements.")
+@click.option("--cap-style", type=click.Choice(["structured", "unstructured", "trucker", "beanie"]),
+              default=None, help="Default: context cap_style, else structured.")
+@click.option("--cap-color", default=None,
+              help="Cap colour #RRGGBB. Default: context cap_color / garment_color, else khaki.")
+@click.option("--bill-gap-mm", type=float, default=None,
+              help="Design bottom above the bill seam. Default: context cap_bill_gap_mm, "
+                   "else 12.7 (1/2 in).")
+@click.option("--show-limits/--no-show-limits", default=None,
+              help="Draw the sewable box from the cap limits (default: on when the "
+                   "project has cap context).")
+@click.option("--dpi", type=int, default=254, show_default=True,
+              help="Resolution of the engine render that is wrapped onto the cap.")
+@click.option("--px-per-mm", type=float, default=4.0, show_default=True,
+              help="Mockup image scale.")
+@click.option("--elevation", type=float, default=12.0, show_default=True,
+              help="View angle above the cap, degrees (0 = straight on).")
+@click.pass_context
+def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_mm,
+                   show_limits, dpi, px_per_mm, elevation):
+    """The design on a cap front: the engine's realistic render wrapped onto
+    the crown by arc length, as a cap frame sews it.
+
+    Two engine renders (on black and on white) give the thread's alpha. The
+    cap is a drawing, not a measurement; sizes and limits come from the
+    cap context (`document set-context --cap-style ...`)."""
+    from cli_anything_inkstitch import cap as cap_mod
+    from cli_anything_inkstitch.artifact.gate import _finding
+    from cli_anything_inkstitch.embroidery.mockup import matte, render_cap_mockup
+    out = require_absolute(out, "out")
+    if not 0 <= elevation <= 30:
+        raise UserError("--elevation must be between 0 and 30 degrees")
+    if not 1 <= px_per_mm <= 12:
+        raise UserError("--px-per-mm must be between 1 and 12")
+    if dpi < 50 or dpi > 600:
+        raise UserError("--dpi must be between 50 and 600")
+    try:
+        import numpy  # noqa: F401
+    except ImportError as e:
+        raise UserError("cap-mockup needs numpy (pip install numpy)") from e
+    with open_project(ctx, project_path) as (proj, tree):
+        require_ids(tree, ids)
+        context = dict(proj.session.get("context") or {})
+        style = cap_style or context.get("cap_style") or "structured"
+        color = _norm(cap_color or _context_color(proj, "cap_color", "garment_color")
+                      or "#D8D2C4", "cap colour")
+        if bill_gap_mm is None and context.get("cap_bill_gap_mm") not in (None, ""):
+            bill_gap_mm = float(context["cap_bill_gap_mm"])
+        on_black = _engine_realistic_png(ctx, proj, ids, dpi, "#000000")
+        on_white = _engine_realistic_png(ctx, proj, ids, dpi, "#FFFFFF")
+    design = matte(on_black, on_white)
+    lim_ctx = {**context, "cap_style": style}
+    lim = cap_mod.limits(lim_ctx)
+    if show_limits is None:
+        show_limits = bool(context.get("cap_style") or context.get("cap_frame"))
+    box = None
+    if show_limits and lim and lim["max_height_mm"]:
+        box = (lim["max_width_mm"] or cap_mod.MAX_WIDTH_MM["standard"], lim["max_height_mm"])
+    img, info = render_cap_mockup(design, dpi, style=style, cap_color=color,
+                                  bill_gap_mm=bill_gap_mm, px_per_mm=px_per_mm,
+                                  elevation_deg=elevation, limit_box_mm=box)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    img.save(out)
+    w_mm, h_mm = info["design_mm"]
+    gap_ctx = dict(lim_ctx)
+    if style != "beanie":
+        gap_ctx["cap_bill_gap_mm"] = info["bottom_above_seam_mm"]
+    emit(ctx, {"mockup": out, "cap_style": style, "cap_color": color, **info,
+               "findings": cap_mod.findings(w_mm, h_mm, gap_ctx, _finding),
+               "engine": "png_realistic (x2: black and white page colour, matted)"})
