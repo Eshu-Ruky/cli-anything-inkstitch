@@ -746,6 +746,33 @@ font render-test \
 ```
 
 
+### Overlaps and knockouts where colours meet
+
+```bash
+cli-anything-inkstitch tools auto-overlap  --project p.json --dry-run   # then without --dry-run
+cli-anything-inkstitch tools auto-knockout --project p.json --dry-run
+```
+
+Run them once stitch types, params and the sew order are final: they read
+`pull_compensation_mm`, `row_spacing_mm` and document order (later = on top).
+
+* **auto-overlap**: flat vector art has colours drawn edge to edge, and fabric
+  pull opens a line of bare fabric at each seam. Each fill grows into every
+  later element of another colour it touches, by the margin, never outside it.
+  Margin = max(fabric joint overlap, 2 × pull compensation): 0.4 mm standard,
+  0.6 knit/fleece, 0.8 cap. `--margin-mm` overrides. Satins don't grow (give
+  them pull compensation); they are listed under `skipped`.
+* **auto-knockout**: fill under a later dense fill or satin is cut back to what
+  shows plus the margin band. A fill with nothing in view is removed. Each cut
+  is checked with the engine and kept only if that element's stitch count goes
+  down: a hole inside a fill makes the engine travel round it (an 8 × 8 mm hole
+  in a 40 × 30 mm square still added stitches; 20 × 20 mm saved 233).
+  `not_worth_it` lists the cuts it dropped. Cuts
+  from a shape's edge (a sun behind a mountain, a fill under its satin border)
+  pay. `--no-verify` skips the engine check.
+* Both are one undo step each. Fills that are clipped or already several
+  pieces in one path are reported, not changed.
+
 ## More Information
 
 - Full technical specification: See `SPEC.md` in the package
