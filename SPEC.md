@@ -342,6 +342,14 @@ Pure geometry in `embroidery/overlap.py` (no engine extension); one `document_re
 * `auto-overlap` grows each fill under every later element of another colour within `--touch-mm` of it: `A ∪ (A ⊕ m ∩ B)`, never outside B. Payload `changes[]` (`id`, `action: grow`, `margin_mm`, `neighbours`, `area_before_mm2`, `area_after_mm2`); satins and clipped or multi-piece fills that touch are listed in `skipped` with a reason.
 * `auto-knockout` cuts each fill back to what shows under later covering elements plus the margin band beside it (`A ∩ (visible ⊕ m)`); with nothing in view it is removed (`action: remove`). Covering = row fills at `row_spacing_mm ≤ 0.6` and satins at `zigzag_spacing_mm ≤ 0.6`; meander, tartan, cross-stitch and e-stitch hide nothing. With `--verify` (default) each cut is kept only if the engine then plans fewer stitches for that element (`stitches_before`/`stitches_after`); the rest are under `not_worth_it`. A result in several pieces is written as several paths (`<id>`, `<id>_part1`, …): the engine reads a fill's largest subpath as its shell and the rest as holes (`lib/elements/fill_stitch.py original_shape`).
 
+#### Wide satins without a seam (P7-9d)
+
+```
+tools wide-satins --project <abs> [--ids <id,…>] [--max-mm 7] [--to auto|split|fill] [--dry-run]
+```
+
+A satin column that sews stitches longer than `--max-mm`, or whose split lines its cuts up into a seam (`split_method` default without random phase, or `simple`, or under 20 % jitter: `embroidery/spacing.py has_seam`), becomes a jittered split (`split_method=default`, `random_split_jitter_percent=40`, `max_stitch_length_mm` = widest / (n − 0.5) for the fewest n parts whose longest jittered piece stays within `--max-mm`; the zigzag underlay split too; `split_staggers` and `random_split_phase` cleared). A staggered split is not used: its cuts can land right at a rail (pieces down to 0.11 mm measured) or, when `element describe` would call it a fill (`--to auto`, width at least doubles), a guided fill: the area between its rails with the column's own centre line as guide, marked by the engine's `selection_to_guide_line` as `tools guide-fill` does. Columns that already sew short stitches without a seam are left alone. Payload `elements[]` (`id`, `widest_mm`, `narrowest_mm`, `action: split|fill|null`, `reason`, `set`, `clear`, `guide`), `split`, `filled`, `next` (run `params auto-spacing` after a split). One history entry. `params auto-split --method staggered` now writes `split_staggers=1.618` unless `--staggers` is given (no line-up, but short edge pieces).
+
 ---
 
 ### 2.9 `validate` group

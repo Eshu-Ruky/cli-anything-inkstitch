@@ -652,9 +652,15 @@ def auto_spacing(ctx, project_path, ids_csv, thread_weight, percent, overwrite, 
         split = split_length_mm(obj)
         p = obj.get("params") or {}
         rphase = str(p.get("random_split_phase", "")).lower() in ("true", "1", "yes")
-        sewn = sp.sewn_length_mm(w, split, method=p.get("split_method"), random_phase=rphase)
+        try:
+            jit = float(p.get("random_split_jitter_percent") or 0)
+        except ValueError:
+            jit = 0.0
+        sewn = sp.sewn_length_mm(w, split, method=p.get("split_method"), random_phase=rphase,
+                                 jitter_percent=jit)
         # a seamed split never closes to the wide band (P7-1a, spacing.spacing_for)
-        seam = sp.has_seam(w, split, method=p.get("split_method"), random_phase=rphase)
+        seam = sp.has_seam(w, split, method=p.get("split_method"), random_phase=rphase,
+                           jitter_percent=jit)
         new = sp.spacing_for(sewn, thread_weight=int(thread_weight), percent=percent, seam=seam)
         entry = {"id": sid, "width_mm": round(w, 2),
                  "width_range_mm": [round(inner[0], 2), round(inner[-1], 2)],
@@ -702,10 +708,13 @@ from cli_anything_inkstitch.embroidery.spacing import AUTO_SPLIT_MAX_MM  # noqa:
 @click.option("--method", type=click.Choice(["staggered", "random", "simple"]),
               default="staggered", show_default=True,
               help="staggered: splits shift row to row so they never line up into a "
-                   "valley; random: random phase per row; simple: centred splits.")
+                   "valley; random: random phase per row; simple: every row cut at the split "
+                   "length from the first rail (the cuts line up into a seam).")
 @click.option("--staggers", type=float, default=None,
-              help="staggered: rows before the pattern repeats (engine default 4; "
-                   "fractions show fewer diagonals).")
+              help="staggered: rows before the pattern repeats (default 1.618, the golden "
+                   "ratio: the most even spread of cuts measured; the engine's own default 4 "
+                   "leaves dotted lines). Staggered cuts can land next to a rail (short "
+                   "edge stitches); tools wide-satins uses a jittered split instead.")
 @click.option("--jitter", type=click.FloatRange(0, 100), default=None,
               help="random: split length jitter, ± percent (engine default 0).")
 @click.option("--overwrite", is_flag=True,
@@ -731,8 +740,9 @@ def auto_split(ctx, project_path, ids_csv, max_mm, method, staggers, jitter, ove
     values = {"max_stitch_length_mm": f"{max_mm:g}"}
     if method == "staggered":
         values["split_method"] = "staggered"
-        if staggers is not None:
-            values["split_staggers"] = f"{staggers:g}"
+        # P7-9d: the golden ratio unless asked (embroidery/wide_shapes.py SPLIT_STAGGERS)
+        from cli_anything_inkstitch.embroidery.wide_shapes import SPLIT_STAGGERS
+        values["split_staggers"] = f"{staggers if staggers is not None else SPLIT_STAGGERS:g}"
     elif method == "random":
         # random phase is a setting of the "default" split method
         # (select_items=[('split_method', 'default')])

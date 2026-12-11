@@ -639,6 +639,70 @@ def auto_run(ctx, project_path, ids_csv, trim, preserve_order, break_up,
     }, pre_process=None if keep_underpaths else _pre)
 
 
+def _attach_flow_guide(elem, by_id: dict, uu: float, method: str, strat: str,
+                       overwrite: bool, pts: list | None = None) -> dict:
+    """Give one filled path a guide line and guided_fill (guide-fill, P4-6).
+
+    ``pts`` is the guide in the fill's user units; None takes the fill's longest
+    medial-axis branch (trace/rungs.py flow_guide). The engine finds a fill's
+    guide as a marked SIBLING in the same group (lib/marker.py
+    get_marker_elements, "./parent::svg:g/*"), and every fill in that group
+    would take it, so a fill that shares its group (or sits at the top level)
+    is first wrapped in a group of its own. The caller runs the engine's
+    selection_to_guide_line on the returned guide id to mark it. Returns the
+    report entry: {"id", "guide", "group", "points"} or {"id", "skipped"}.
+    """
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.trace.rungs import SUGGEST_RESOLUTION_PER_MM, flow_guide
+    marker = "marker-start:url(#inkstitch-guide-line-marker"     # lib/marker.py has_marker
+    fid = elem.get("id")
+    if etree.QName(elem).localname != "path" or (elem.get("fill") or "") == "none" \
+            or "fill:none" in (elem.get("style") or "").replace(" ", ""):
+        return {"id": fid, "skipped": "not a filled path"}
+    parent = elem.getparent()
+    siblings = [c for c in parent if c is not elem and isinstance(c.tag, str)
+                and etree.QName(c).localname in ("path", "rect", "circle", "ellipse",
+                                                 "polygon", "polyline", "use")]
+    old = [c for c in siblings if marker in (c.get("style") or "")]
+    if old and not overwrite:
+        return {"id": fid, "skipped": "has a guide line (pass --overwrite)"}
+    if pts is None:
+        pts = flow_guide(elem.get("d") or "", resolution=SUGGEST_RESOLUTION_PER_MM / uu,
+                         simplify=0.2 * uu)
+    if len(pts) < 2:
+        return {"id": fid, "skipped": "no centre line found"}
+    for c in old:
+        parent.remove(c)
+    others = [c for c in siblings if c not in old]
+    if others or etree.QName(parent).localname != "g":
+        g = etree.Element(f"{{{SVG_NS}}}g")
+        gid, n = f"{fid}_flow", 1
+        while gid in by_id:
+            n += 1
+            gid = f"{fid}_flow{n}"
+        g.set("id", gid)
+        by_id[gid] = g
+        parent.insert(parent.index(elem), g)
+        g.append(elem)
+        parent = g
+    gid, n = f"{fid}_guide", 1
+    while gid in by_id:
+        n += 1
+        gid = f"{fid}_guide{n}"
+    guide = etree.Element(f"{{{SVG_NS}}}path")
+    guide.set("id", gid)
+    by_id[gid] = guide
+    guide.set("d", "M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in pts))
+    # same user space as the fill: the guide is read through its own transform
+    if elem.get("transform"):
+        guide.set("transform", elem.get("transform"))
+    guide.set("style", f"fill:none;stroke:#00a0e3;stroke-width:{0.13 * uu:.3f}")
+    parent.insert(parent.index(elem) + 1, guide)
+    elem.set(qname("fill_method"), method)
+    elem.set(qname("guided_fill_strategy"), strat)
+    return {"id": fid, "guide": gid, "group": parent.get("id"), "points": len(pts)}
+
+
 @tools.command("guide-fill")
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.option("--ids", "ids_csv", required=True, help="Fill element ids.")
@@ -665,14 +729,11 @@ def guide_fill_cmd(ctx, project_path, ids_csv, strategy, overwrite):
     from cli_anything_inkstitch.artifact.design_model import _uu_per_mm
     from cli_anything_inkstitch.schema.cache import load_schema
     from cli_anything_inkstitch.schema.validate import validate_param
-    from cli_anything_inkstitch.svg.attrs import qname
-    from cli_anything_inkstitch.trace.rungs import SUGGEST_RESOLUTION_PER_MM, flow_guide
 
     ids = [s.strip() for s in ids_csv.split(",") if s.strip()]
     st = load_schema()["stitch_types"]["guided_fill"]
     method = validate_param(st, "fill_method", "guided_fill")
     strat = validate_param(st, "guided_fill_strategy", strategy)
-    marker = "marker-start:url(#inkstitch-guide-line-marker"     # lib/marker.py has_marker
     report = []
 
     def pre(tree, _ids):
@@ -681,55 +742,10 @@ def guide_fill_cmd(ctx, project_path, ids_csv, strategy, overwrite):
         by_id = {e.get("id"): e for e in root.iter() if e.get("id")}
         guides = []
         for fid in ids:
-            elem = by_id[fid]
-            if etree.QName(elem).localname != "path" or (elem.get("fill") or "") == "none" \
-                    or "fill:none" in (elem.get("style") or "").replace(" ", ""):
-                report.append({"id": fid, "skipped": "not a filled path"})
-                continue
-            parent = elem.getparent()
-            siblings = [c for c in parent if c is not elem and isinstance(c.tag, str)
-                        and etree.QName(c).localname in ("path", "rect", "circle", "ellipse",
-                                                         "polygon", "polyline", "use")]
-            old = [c for c in siblings if marker in (c.get("style") or "")]
-            if old and not overwrite:
-                report.append({"id": fid, "skipped": "has a guide line (pass --overwrite)"})
-                continue
-            pts = flow_guide(elem.get("d") or "", resolution=SUGGEST_RESOLUTION_PER_MM / uu,
-                             simplify=0.2 * uu)
-            if len(pts) < 2:
-                report.append({"id": fid, "skipped": "no centre line found"})
-                continue
-            for c in old:
-                parent.remove(c)
-            others = [c for c in siblings if c not in old]
-            if others or etree.QName(parent).localname != "g":
-                g = etree.Element(f"{{{SVG_NS}}}g")
-                gid, n = f"{fid}_flow", 1
-                while gid in by_id:
-                    n += 1
-                    gid = f"{fid}_flow{n}"
-                g.set("id", gid)
-                by_id[gid] = g
-                parent.insert(parent.index(elem), g)
-                g.append(elem)
-                parent = g
-            gid, n = f"{fid}_guide", 1
-            while gid in by_id:
-                n += 1
-                gid = f"{fid}_guide{n}"
-            guide = etree.Element(f"{{{SVG_NS}}}path")
-            guide.set("id", gid)
-            by_id[gid] = guide
-            guide.set("d", "M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in pts))
-            # same user space as the fill: the guide is read through its own transform
-            if elem.get("transform"):
-                guide.set("transform", elem.get("transform"))
-            guide.set("style", f"fill:none;stroke:#00a0e3;stroke-width:{0.13 * uu:.3f}")
-            parent.insert(parent.index(elem) + 1, guide)
-            elem.set(qname("fill_method"), method)
-            elem.set(qname("guided_fill_strategy"), strat)
-            guides.append(gid)
-            report.append({"id": fid, "guide": gid, "group": parent.get("id"), "points": len(pts)})
+            entry = _attach_flow_guide(by_id[fid], by_id, uu, method, strat, overwrite)
+            report.append(entry)
+            if "guide" in entry:
+                guides.append(entry["guide"])
         return guides, ({"prepared": len(guides)} if guides else {})
 
     payload = run_tool_core(ctx, project_path, "selection_to_guide_line", ids, {}, pre_process=pre)
@@ -3086,3 +3102,169 @@ def letter_spacing(ctx, project_path, add_mm, ids, dry_run):
                 patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
         payload["next"] = "re-run tools laydown and tools optimize-trims --lettering: both follow the letters"
         emit(ctx, payload)
+
+
+@tools.command("wide-satins")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--ids", "ids_csv", default=None,
+              help="Comma-separated satin ids (default: every satin column).")
+@click.option("--max-mm", type=click.FloatRange(1.0, 12.0), default=None,
+              help="Longest stitch a column may sew (default 7, Wilcom's split length).")
+@click.option("--to", "to", type=click.Choice(["auto", "split", "fill"]), default="auto",
+              show_default=True,
+              help="auto: element describe's satin-or-fill rule (a fill when the width at "
+                   "least doubles along the column, else a staggered split); split or fill "
+                   "forces one.")
+@click.option("--dry-run", is_flag=True, help="Report the plan; change nothing.")
+@click.pass_context
+def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
+    """Sew too-wide satins without a straight seam (P7-9d).
+
+    A satin column that sews stitches longer than --max-mm, or whose split
+    lines its cuts up into a seam (the engine's default equal split, or the
+    simple split), becomes either:
+
+    * a split into equal parts whose cuts move at random by up to 40 % of a
+      part every row (embroidery/wide_shapes.py split_settings): no seam, and
+      no piece under 2 mm at the column's edge, where a staggered split can
+      put two needle holes 0.1 mm apart; the zigzag underlay split too; or
+    * a guided fill: the area between its rails, with the column's own centre
+      line as guide, so the rows turn with the column (marked by the engine's
+      selection_to_guide_line, as tools guide-fill does).
+
+    Columns that already sew short stitches without a seam are left alone.
+    Run params auto-spacing after a split. One history entry.
+    """
+    from cli_anything_inkstitch.artifact.design_model import _uu_per_mm, read_design
+    from cli_anything_inkstitch.artifact.gate import (flatten_path, mm_per_unit,
+                                                      point_to_poly_dist, sample_poly)
+    from cli_anything_inkstitch.commands._helpers import get_project_path
+    from cli_anything_inkstitch.embroidery import wide_shapes as ws
+    from cli_anything_inkstitch.schema.cache import load_schema
+    from cli_anything_inkstitch.schema.validate import validate_param
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.elements import classify, set_params_on
+
+    max_mm = max_mm or ws.AUTO_SPLIT_MAX_MM
+    design = read_design(get_project_path(ctx, project_path))
+    scale = mm_per_unit(design.get("width"), design.get("viewBox"))
+    satins = {o["id"]: o for o in design["objects"] if o["kind"] == "satin"}
+    wanted = ([s.strip() for s in ids_csv.split(",") if s.strip()] if ids_csv
+              else list(satins))
+    plan, skipped = [], []
+    for sid in wanted:
+        obj = satins.get(sid)
+        if obj is None:
+            skipped.append({"id": sid, "reason": "not a satin column"})
+            continue
+        rails = [flatten_path(r) for r in obj.get("rails") or []]
+        if len(rails) != 2 or any(len(r) < 2 for r in rails):
+            skipped.append({"id": sid, "reason": "needs two rails"})
+            continue
+        widths = sorted(point_to_poly_dist(p, rails[1]) * scale for p in sample_poly(rails[0], 24))
+        inner = sorted(widths[1:-1]) if len(widths) > 4 else widths
+        params = obj.get("params") or {}
+        step = ws.plan_wide_satin(params, widths[len(widths) // 2], inner[0], inner[-1],
+                                  max_mm=max_mm, to=to)
+        entry = {"id": sid, "widest_mm": round(inner[-1], 2),
+                 "narrowest_mm": round(inner[0], 2), **step}
+        if step["action"] == "split":
+            zz = str(params.get("zigzag_underlay", "")).lower() == "true"
+            values = ws.split_settings(inner[-1], max_mm, zz)
+            entry["set"] = {k: v for k, v in values.items() if v != ""}
+            entry["clear"] = [k for k, v in values.items() if v == "" and k in params]
+        elif step["action"] == "fill":
+            entry["_rails"] = rails
+        plan.append(entry)
+
+    splits = {e["id"]: {**e["set"], **{k: "" for k in e["clear"]}}
+              for e in plan if e["action"] == "split"}
+    fills = [e for e in plan if e["action"] == "fill"]
+    payload = {"dry_run": dry_run, "max_mm": max_mm, "to": to, "split": len(splits),
+               "filled": len(fills)}
+    if not dry_run and (splits or fills):
+        schema = load_schema()
+        st_sat = schema["stitch_types"]["satin_column"]
+        for values in splits.values():
+            for k, v in values.items():
+                if v != "":
+                    validate_param(st_sat, k, v)
+        st_fill = schema["stitch_types"]["guided_fill"]
+        method = validate_param(st_fill, "fill_method", "guided_fill")
+        strat = validate_param(st_fill, "guided_fill_strategy", "copy")
+        command = f"tools wide-satins --max-mm {max_mm:g} --to {to}"
+
+        def apply(tree):
+            root = tree.getroot()
+            by_id = {e.get("id"): e for e in root.iter() if e.get("id")}
+            for sid, values in splits.items():
+                elem = by_id[sid]
+                for k, v in values.items():
+                    if v == "":
+                        elem.attrib.pop(qname(k), None)
+                    else:
+                        elem.set(qname(k), v)
+            uu = _uu_per_mm(root)
+            guides = []
+            for e in fills:
+                elem = by_id[e["id"]]
+                a, b = e["_rails"]
+                ring = ws.satin_outline(a, b)
+                colour = _satin_colour(elem)
+                # a fill now: no satin params (lib/elements/utils/nodes.py
+                # node_to_elements makes a FillStitch of any filled path
+                # without satin_column); stroke off so no outline is sewn
+                for k in [k for k in elem.attrib if k.startswith("{http://inkstitch.org/namespace}")]:
+                    del elem.attrib[k]
+                elem.set("d", "M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in ring) + " Z")
+                elem.attrib.pop("fill", None)
+                elem.attrib.pop("stroke", None)
+                elem.set("style", f"fill:{colour};stroke:none")
+                g = _attach_flow_guide(elem, by_id, uu, method, strat, True,
+                                       pts=ws.centre_line(a, b))
+                e["guide"] = g.get("guide")
+                if g.get("guide"):
+                    guides.append(g["guide"])
+            return guides
+
+        if fills:
+            def pre(tree, _ids):
+                guides = apply(tree)
+                return guides, {"prepared": len(guides)}
+            core = run_tool_core(ctx, project_path, "selection_to_guide_line",
+                                 [e["id"] for e in fills], {}, pre_process=pre)
+            payload["engine"] = {k: v for k, v in core.items()
+                                 if k in ("tool", "changed", "note", "engine_message")}
+            with open_project(ctx, project_path, mutate=True) as (proj, tree):
+                # the engine rewrote the document: keep the project's element
+                # table in step with the new stitch types
+                by_id = {e.get("id"): e for e in tree.getroot().iter() if e.get("id")}
+                for sid in [e["id"] for e in fills] + list(splits):
+                    if sid in by_id:
+                        proj.elements.setdefault(sid, {})
+                        proj.elements[sid]["stitch_type"] = classify(by_id[sid])
+                        proj.elements[sid]["set_params"] = set_params_on(by_id[sid])
+        else:
+            with open_project(ctx, project_path, mutate=True) as (proj, tree):
+                before = etree.tostring(tree.getroot()).decode("utf-8")
+                apply(tree)
+                push(proj.history, make_entry(command=command, patch=document_replace(
+                    before, etree.tostring(tree.getroot()).decode("utf-8"))))
+                by_id = {e.get("id"): e for e in tree.getroot().iter() if e.get("id")}
+                for sid in splits:
+                    proj.elements.setdefault(sid, {})["set_params"] = set_params_on(by_id[sid])
+    for e in plan:
+        e.pop("_rails", None)
+    payload["elements"] = plan
+    payload["skipped"] = skipped
+    if splits:
+        payload["next"] = "params auto-spacing (a split satin's spacing follows the stitch it sews)"
+    emit(ctx, payload)
+
+
+def _satin_colour(elem) -> str:
+    """The thread colour of a satin (its stroke), for the fill it becomes."""
+    import re as _re
+    m = _re.search(r"(?:^|;)\s*stroke\s*:\s*([^;]+)", elem.get("style") or "")
+    colour = (m.group(1).strip() if m else elem.get("stroke")) or "#000000"
+    return "#000000" if colour == "none" else colour
