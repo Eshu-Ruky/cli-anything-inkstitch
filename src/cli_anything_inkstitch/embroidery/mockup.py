@@ -324,8 +324,9 @@ def render_cap_mockup(design, design_dpi: float, *, style: str = "structured",
                 dash = (np.sin(2 * np.pi * t / 2.6) > -0.2)
                 seam_dark = np.maximum(seam_dark, np.exp(-(dd / 0.22) ** 2) * 0.22 * dash)
         if model.mesh_back:
-            back = np.abs(a) > np.pi / model.panels * 1.0 + 1e-9
-            # trucker: mesh on the side/back panels
+            # trucker: foam front panels (|a| < one panel either side of the
+            # centre seam), mesh on the side and back panels
+            back = np.abs(a) > 2 * np.pi / model.panels + 1e-9
             mesh = (np.sin(2 * np.pi * s / 2.0) * np.sin(2 * np.pi * t / 2.0)) > 0.55
             crown = np.where((back & mesh)[..., None], crown * 0.55, crown)
     if style == "beanie":

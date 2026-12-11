@@ -213,6 +213,15 @@ Generate a stitch-plan preview SVG and extract stitch-plan statistics.
 | `stats` | Return JSON with stitch count, color stops, and estimated runtime. A design with nothing stitchable is an `EngineOutputError` (exit 3), not a 0-stitch result. |
 | `rasterize` | Standalone SVG → PNG conversion via Inkscape (`--svg`, `--out`, `--dpi`). Useful for converting validation-layer SVGs or old previews into a visual. |
 
+#### Realistic preview and cap mockup (P7-7)
+
+Both need the Ink/Stitch binary and Inkscape on PATH (the engine exports the PNG through Inkscape).
+
+| Command | Description |
+|---------|-------------|
+| `realistic` | The engine's own realistic thread render (`png_realistic`, the same picture as `export zip --png-realistic`, thread palette applied), cropped to the design, on the fabric colour. `--out <abs.png>`, `--dpi` (default 300), `--fabric-color #RRGGBB` (default: context `garment_color`, else the document's page colour, white), `--id` (repeatable). Payload: `size_px`, `design_mm` (render size, within ~0.2 mm of the stitch extent). An empty design is an error, not a blank PNG. |
+| `cap-mockup` | The design on a cap front, for showing a customer. Renders twice (on black and on white) to recover the thread's alpha, then wraps the render onto a drawn cap by arc length, as a cap frame sews it: a 60 mm wide design shows 58.9 mm across, and the part above the upright front rounds back over the crown. `--cap-style structured\|unstructured\|trucker\|beanie` (default: context `cap_style`), `--cap-color` (context `cap_color` / `garment_color`), `--bill-gap-mm` (context `cap_bill_gap_mm`, else 12.7), `--show-limits/--no-show-limits` (dashed red sewable box from the cap limits; on by default when the project has cap context), `--elevation` (view angle, default 12°), `--px-per-mm` (4), `--dpi` (254), `--id`. Payload `findings` are the cap size checks (`cap_height`, `cap_width`, `cap_bill_gap`) for the rendered size. The cap is a picture, not a measurement: use it to show placement and scale, and `preview stitch-sim` / `validate` to judge the stitching. ~15 s. |
+
 
 ### Export
 

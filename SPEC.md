@@ -368,7 +368,15 @@ preview generate   --project <abs>  --out <abs.svg>  [--ids <id,id,…>]
                                     [--insensitive]
 preview stats      --project <abs>  [--ids <id,id,…>]            # JSON: stitch count, jump count, color stops, est. time
 preview density    --project <abs>  [--cell-mm 1.0] [--warn 20] [--error 35] [--out <png>]  # low/ok/high heat map
+preview realistic  --project <abs>  --out <abs.png>  [--dpi 300] [--fabric-color #RRGGBB] [--id <id> …]
+preview cap-mockup --project <abs>  --out <abs.png>  [--cap-style structured|unstructured|trucker|beanie]
+                                    [--cap-color #RRGGBB] [--bill-gap-mm 12.7] [--show-limits/--no-show-limits]
+                                    [--elevation 12] [--px-per-mm 4] [--dpi 254] [--id <id> …]
 ```
+
+`preview realistic` (P7-7) runs `inkstitch --extension=png_realistic --dpi=N` on a temporary copy of the SVG. The fabric colour goes in as `sodipodi:namedview/@pagecolor`, which the engine passes to Inkscape as `export-background` (`lib/extensions/png_simple.py generate_png`, reader `lib/utils/svg_data.py get_pagecolor`); without one the document's own page colour (default white) is used. Output that is not a PNG (nothing stitchable; Inkscape missing) is a `UserError` and no file is written.
+
+`preview cap-mockup` (P7-7) renders the same way twice, with page colour black and white, and recovers alpha per pixel as a = 1 − (white − black)/255. It wraps the result onto a surface of revolution (crown radius 92 mm, an upright front then a superellipse shoulder to the button; proportions per style in `embroidery/mockup.py CAP_MODELS`) by arc length: design x is arc length across the crown from the centre seam, design y is arc length up the front from `bill_gap_mm`. View is orthographic from `elevation` degrees above. The sewable box is `cap.py limits()` (frame width × style height), drawn when cap context is set. Payload: `design_mm`, `bottom_above_seam_mm`, `cap_model`, `size_px`, `limit_box_mm`, `findings` (`cap.py findings` on the rendered size).
 
 `preview density` judges the engine's plan two ways. **Low** marks art (filled shapes, satin columns) that the thread covers less than 0.37 mm / 0.6 mm = 0.617 of. It draws each stitch 0.37 mm wide, the engine's render thread (`lib/svg/rendering.py stitch_height`), and 0.6 mm is where rows of that thread start to show fabric (the reviewed row-spacing range). Only cells at least 75% inside the art are judged. **High** marks needle-penetration hotspots, as in `tools density-map`. The payload has `coverage {judged_cells, low_cells, low_share, median_coverage}`, `low` regions (`area_mm2`, `coverage`, `bbox_mm`), `high` regions and `heatmap` (a PNG: blue low, green ok, red high, grey edge cells). Running stitches have no area and are not judged.
 
