@@ -189,3 +189,56 @@ class TestEngine:
         re_st = pe.read(str(tmp_path / "re.dst")).stitches
         assert len(re_st) == len(st)
         assert max(max(abs(p[0] - q[0]), abs(p[1] - q[1])) for p, q in zip(st, re_st)) <= 1
+
+
+class CapEngine:
+    """Capitals 20 mm at 100 %; "Jo" hangs a 5 mm descender below them."""
+
+    def run(self, binary, texts, font_name, pct, formats, align, trim, template=None):
+        return {i: {f: json.dumps([t, pct]).encode() for f in formats} for i, t in enumerate(texts)}
+
+    def extents(self, data, ext):
+        t, pct = json.loads(data)
+        h = 25.0 if t.startswith("J") else 20.0
+        return {"width_mm": 10.0 * len(t) * pct / 100, "height_mm": h * pct / 100, "stitches": 1}
+
+
+def test_height_by_cap_gives_a_set_one_letter_height(monkeypatch):
+    """P6-8b: with the full height in the box, the J's descender shrinks "Jo"
+    (control); held to the capital height, it gets its set-mate's scale."""
+    eng = CapEngine()
+    monkeypatch.setattr(bl, "run_engine", eng.run)
+    monkeypatch.setattr(bl, "extents_mm", eng.extents)
+    full = bl.batch("bin", ["Bo", "Jo"], META, max_w=None, max_h=15, formats=["dst"])
+    assert full[0]["scale_pct"] == 75 and full[1]["scale_pct"] == 60          # control
+    cap = bl.batch("bin", ["Bo", "Jo"], META, max_w=None, max_h=15, formats=["dst"],
+                   height_by="cap")
+    assert [r["scale_pct"] for r in cap] == [75, 75]
+    assert all(r["fits"] and r["cap_height_mm"] == 15.0 for r in cap)
+    assert cap[1]["height_mm"] == 18.75          # the descender still sews, below the box
+    with pytest.raises(ValueError):
+        bl.batch("bin", ["Bo"], META, max_w=None, max_h=12, formats=["dst"], height_by="x")
+
+
+@pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+def test_engine_height_by_cap_on_the_gate_names(tmp_path):
+    """The gate's case with the engine: TT Directors in a 12 mm box. By full
+    height "Jo Ann" sews at a smaller scale than "Bo" (control); by capital
+    height both share one scale and their capitals measure the same."""
+    names = tmp_path / "n.txt"
+    names.write_text("Bo\nJo Ann\n", encoding="utf-8")
+
+    def run(mode):
+        r = CliRunner().invoke(root, ["--json", "font", "batch", "--font", "TT Directors",
+                                      "--names", str(names), "--max-height-mm", "12",
+                                      "--height-by", mode, "--suggest", "0",
+                                      "--out-dir", str(tmp_path / mode)])
+        assert r.exit_code == 0, r.output
+        return json.loads(r.output)["names"]
+
+    full = run("extent")
+    assert full[1]["scale_pct"] < full[0]["scale_pct"]                        # control
+    cap = run("cap")
+    assert cap[0]["scale_pct"] == cap[1]["scale_pct"]
+    assert cap[0]["cap_height_mm"] == cap[1]["cap_height_mm"] <= 12.05
+    assert cap[1]["height_mm"] > cap[0]["height_mm"]                          # the J hangs

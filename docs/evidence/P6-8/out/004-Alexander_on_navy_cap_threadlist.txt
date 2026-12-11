@@ -2,8 +2,8 @@ Design Details
 ==============================
 
 Title: embroidery
-Size (mm): 59.65 x 52.01
-Stitches: 5516
+Size (mm): 56.43 x 50.04
+Stitches: 5174
 Colors: 3
 
 Thread Order
@@ -18,5 +18,5 @@ Thread Used
 ===========================
 
 Summit Orange #1955 - Summit Outfitters / On navy cap (#f38b1c)
-Sky #1832 - Summit Outfitters / On navy cap (#8fb8de)
 Barely Blue #1801 - Summit Outfitters / On navy cap (#e4e8ff)
+Sky #1832 - Summit Outfitters / On navy cap (#8fb8de)

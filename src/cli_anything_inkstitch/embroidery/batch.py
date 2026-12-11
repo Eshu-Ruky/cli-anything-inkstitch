@@ -50,6 +50,7 @@ BLANK_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" '
 ALIGNS = ("left", "center", "right", "block", "letterspacing")
 TRIMS = ("off", "line", "word", "glyph")
 FIT_SLACK_MM = 0.05          # decoded extents are 0.1 mm units: don't step down for rounding
+CAP_REF = "H"                # a flat-topped, flat-footed capital: the cap height (P6-8b)
 MAX_STEPS = 5                # 1 % steps down after a render that came out over the box
 
 
@@ -277,7 +278,7 @@ def fits(ext: dict, max_w: float | None, max_h: float | None) -> bool:
 def batch(binary: str, names: list[str], meta: dict, *, max_w: float | None,
           max_h: float | None, formats: list[str], align: str = "center",
           trim: str = "off", template: str | None = None,
-          line_mm: float | None = None) -> list[dict]:
+          line_mm: float | None = None, height_by: str = "extent") -> list[dict]:
     """Fit and render every name. Returns one row per name:
     {name, scale_pct, fits, width_mm, height_mm, stitches, files: {ext: bytes}, warning?}.
 
@@ -286,19 +287,33 @@ def batch(binary: str, names: list[str], meta: dict, *, max_w: float | None,
     scale: those files hold the design plus the name, and the row gains
     design_width_mm / design_height_mm / design_stitches from that render.
     `line_mm` is the positioning path's length: a name wider than it would
-    wrap (see place_on_template), so that is an error, not a warning."""
+    wrap (see place_on_template), so that is an error, not a warning.
+
+    `height_by="cap"` holds the font's capital height (CAP_REF sewn alone,
+    in the same engine call) to `max_h` instead of each name's full height,
+    so descenders and accents don't shrink one name of a set: every name the
+    width doesn't limit gets the same scale. Rows then carry
+    `cap_height_mm`, and the fit check uses it for height (P6-8b: "Jo Ann"
+    sewed at 51 % beside 64 % set-mates because its J hangs below the line).
+    """
     if max_w is None and max_h is None:
         raise ValueError("give a maximum width or height")
+    if height_by not in ("extent", "cap"):
+        raise ValueError(f"height_by must be extent or cap, not {height_by!r}")
+    by_cap = height_by == "cap" and max_h is not None
     probe_fmt = "dst"
     want = list(dict.fromkeys([*formats, probe_fmt]))
     s0 = clamp_pct(100, meta)
-    measured = run_engine(binary, names, meta["name"], s0, [probe_fmt], align, trim)
+    extra = [CAP_REF] if by_cap else []
+    measured = run_engine(binary, [*names, *extra], meta["name"], s0, [probe_fmt], align, trim)
+    cap0 = extents_mm(measured[len(names)][probe_fmt], probe_fmt)["height_mm"] if by_cap else None
     target: dict[int, int] = {}
     over_min: dict[int, float] = {}
     for i in range(len(names)):
         e = extents_mm(measured[i][probe_fmt], probe_fmt)
+        h = cap0 if by_cap else e["height_mm"]
         k = min((max_w / e["width_mm"]) if max_w and e["width_mm"] else math.inf,
-                (max_h / e["height_mm"]) if max_h and e["height_mm"] else math.inf)
+                (max_h / h) if max_h and h else math.inf)
         pct = math.floor(s0 * k + 1e-9)
         target[i] = clamp_pct(pct, meta)
         if target[i] > pct:
@@ -313,12 +328,17 @@ def batch(binary: str, names: list[str], meta: dict, *, max_w: float | None,
             by_scale.setdefault(pct, []).append(i)
         nxt = {}
         for pct, idx in sorted(by_scale.items()):
-            files = run_engine(binary, [names[i] for i in idx], meta["name"], pct, want, align, trim)
+            files = run_engine(binary, [names[i] for i in idx] + extra, meta["name"], pct, want,
+                               align, trim)
+            cap = (extents_mm(files[len(idx)][probe_fmt], probe_fmt)["height_mm"]
+                   if by_cap else None)
             for j, i in enumerate(idx):
                 e = extents_mm(files[j][probe_fmt], probe_fmt)
-                ok = fits(e, max_w, max_h)
+                ok = fits({**e, "height_mm": cap} if by_cap else e, max_w, max_h)
                 rows[i] = {"name": names[i], "scale_pct": pct, "fits": ok, **e,
                            "files": {k: v for k, v in files[j].items() if k in formats}}
+                if by_cap:
+                    rows[i]["cap_height_mm"] = cap
                 lo = clamp_pct(0, meta)
                 if not ok and i not in over_min and pct - 1 >= lo:
                     nxt[i] = pct - 1            # pull comp made it a hair big: one step down

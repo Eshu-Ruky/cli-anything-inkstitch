@@ -3,12 +3,14 @@
 Every Phase 6 feature, end to end, on the P5-4 SUMMIT logo:
 
 1. P6-4  `params apply-style cap-structured` on the logo.
-2. P6-6  `document resize --height-mm 37 --fabric cap`: the logo leaves room
-         for a 12 mm name under it inside the 53.3 mm structured-cap front,
+2. P6-6  `document resize --height-mm 35 --fabric cap`: the logo leaves room
+         for 12 mm capitals (and a descender) under it inside the 53.3 mm
+         structured-cap front,
          and its own SUMMIT letters stay over the 6.35 mm cap minimum.
 3. P6-3  `brand create` (threads, primary + secondary font, 80 x 12 mm name
          box, cap context) and `brand apply` to the logo.
-4. P6-1  `font batch --brand --template logo.svg`: the engine's Batch
+4. P6-1  `font batch --brand --template logo.svg --height-by cap`: one
+         letter height for the set; the engine's Batch
          Lettering renders each name INTO the logo, centred under it.
 5. P6-2  the name that won't fit the primary font at its minimum scale gets
          the measured suggestion; it is re-run in that font.
@@ -42,7 +44,7 @@ COLORWAYS = [("Original", ["Summit Navy=#0f4678@1843", "Summit Orange=#f38b1c@19
              ("On navy cap", ["Madeira Polyneon:1801", "Summit Orange=#f38b1c@1955",
                               "Sky=#8fb8de@1832"], "#1b2a4a")]
 OUT = HERE / "out"
-LOGO_H_MM, BOX_W_MM, BOX_H_MM, GAP_MM = 37.0, 80.0, 12.0, 3.0
+LOGO_H_MM, BOX_W_MM, BOX_H_MM, GAP_MM = 35.0, 80.0, 12.0, 3.0
 
 _spec = importlib.util.spec_from_file_location("p65", HERE.parent / "P6-5" / "run_colorways.py")
 p65 = importlib.util.module_from_spec(_spec)
@@ -91,7 +93,8 @@ def main():
     names = HERE / "names.txt"
     names.write_text("\n".join(NAMES) + "\n", encoding="utf-8")
     first = cli("font", "batch", "--brand", BRAND, "--names", names, "--template", logo,
-                "--gap-mm", GAP_MM, "--out-dir", work / "batch", "--formats", "svg,dst")
+                "--gap-mm", GAP_MM, "--height-by", "cap", "--out-dir", work / "batch",
+                "--formats", "svg,dst")
     rows = {r["name"]: {"svg": next(f for f in r["files"] if f.endswith(".svg")),
                         "font": first["font"], **{k: r[k] for k in (
                             "scale_pct", "fits", "width_mm", "height_mm")}}
@@ -108,7 +111,7 @@ def main():
         lst.write_text("\n".join(ns) + "\n", encoding="utf-8")
         again = cli("font", "batch", "--font", font, "--names", lst, "--template", logo,
                     "--max-width-mm", BOX_W_MM, "--max-height-mm", BOX_H_MM, "--gap-mm", GAP_MM,
-                    "--out-dir", work / f"batch_{font}", "--formats", "svg,dst")
+                    "--height-by", "cap", "--out-dir", work / f"batch_{font}", "--formats", "svg,dst")
         for r in again["names"]:
             alt[r["name"]] = {"svg": next(f for f in r["files"] if f.endswith(".svg")),
                               "font": again["font"], **{k: r[k] for k in (

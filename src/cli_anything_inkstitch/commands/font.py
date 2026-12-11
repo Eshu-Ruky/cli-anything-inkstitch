@@ -130,9 +130,13 @@ def font_fonts(ctx):
                    "the art, or along the design's own path labeled 'batch lettering'.")
 @click.option("--gap-mm", type=float, default=4.0, show_default=True,
               help="With --template: art bottom to name top.")
+@click.option("--height-by", type=click.Choice(["extent", "cap"]), default="extent",
+              show_default=True,
+              help="What --max-height-mm limits: each name's full sewn height (extent), or the "
+                   "font's capital height (cap), so descenders don't shrink one name of a set.")
 @click.pass_context
 def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_height_mm,
-               out_dir, formats, align, trim, suggest, template_path, gap_mm):
+               out_dir, formats, align, trim, suggest, template_path, gap_mm, height_by):
     """One file per name from a list, each fitted to a size box (P6-1).
 
     Ink/Stitch's own Batch Lettering renders the names
@@ -198,7 +202,8 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
     try:
         rows = bl.batch(binary, names, meta, max_w=max_width_mm, max_h=max_height_mm,
                         formats=fmts, align=align, trim=trim, template=template,
-                        line_mm=placement["line_mm"] if placement else None)
+                        line_mm=placement["line_mm"] if placement else None,
+                        height_by=height_by)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     for row in rows:
@@ -222,7 +227,8 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
         for fid, idx in verify.items():
             smeta = bl.font_meta(resolve_font(fid, binary))
             got = bl.batch(binary, [rows[i]["name"] for i in idx], smeta, max_w=max_width_mm,
-                           max_h=max_height_mm, formats=["dst"], align=align, trim=trim)
+                           max_h=max_height_mm, formats=["dst"], align=align, trim=trim,
+                           height_by=height_by)
             for i, g in zip(idx, got):
                 rows[i]["suggestions"][0]["verified"] = {
                     k: g[k] for k in ("scale_pct", "width_mm", "height_mm", "stitches", "fits")}
@@ -243,7 +249,7 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
                "scale_range_pct": [bl.clamp_pct(0, meta), bl.clamp_pct(10 ** 6, meta)],
                "max_width_mm": max_width_mm, "max_height_mm": max_height_mm,
                "names": files_out, "all_fit": all(r["fits"] for r in files_out),
-               "warnings": warnings}
+               "warnings": warnings, "height_by": height_by}
     if template_path:
         payload["template"] = {"path": template_path, **placement}
 
@@ -251,6 +257,7 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
     for r in files_out:
         lines.append(f"{r['name']}: {r['scale_pct']} %, {r['width_mm']:.1f} x {r['height_mm']:.1f}"
                      f" mm, {r['stitches']} st{'' if r['fits'] else '  (DOES NOT FIT)'}"
+                     + (f" (capitals {r['cap_height_mm']:.1f} mm)" if "cap_height_mm" in r else "")
                      + (f"; with the design {r['design_width_mm']:.1f} x "
                         f"{r['design_height_mm']:.1f} mm, {r['design_stitches']} st"
                         if "design_stitches" in r else ""))

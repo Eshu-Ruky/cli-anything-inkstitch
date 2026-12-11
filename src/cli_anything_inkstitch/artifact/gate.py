@@ -204,6 +204,87 @@ def sample_poly(pts: list[tuple[float, float]], n: int) -> list[tuple[float, flo
     return out
 
 
+def _arc_position(pt, pts) -> tuple[float, float]:
+    """(distance from pt to the polyline, arc length of the nearest point)."""
+    x, y = pt
+    best, at, acc = math.inf, 0.0, 0.0
+    for i in range(1, len(pts)):
+        (ax, ay), (bx, by) = pts[i - 1], pts[i]
+        vx, vy = bx - ax, by - ay
+        l2 = vx * vx + vy * vy
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / l2))
+        d = math.dist((x, y), (ax + vx * t, ay + vy * t))
+        if d < best:
+            best, at = d, acc + math.sqrt(l2) * t
+        acc += math.sqrt(l2)
+    return best, at
+
+
+def _sub_poly(pts, a: float, b: float) -> list[tuple[float, float]]:
+    """The part of the polyline between arc lengths a < b."""
+    out, acc = [], 0.0
+    for i in range(1, len(pts)):
+        p, q = pts[i - 1], pts[i]
+        seg = math.dist(p, q)
+        lo, hi = acc, acc + seg
+        if hi >= a and lo <= b and seg > 0:
+            t0, t1 = max(0.0, (a - lo) / seg), min(1.0, (b - lo) / seg)
+            p0 = (p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0)
+            p1 = (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)
+            if not out or out[-1] != p0:
+                out.append(p0)
+            out.append(p1)
+        acc = hi
+    return out
+
+
+def sectioned_widths(flat, rungs, samples: int = 24) -> list[float] | None:
+    """Stitch widths as the engine pairs the rails: cut both rails where the
+    rungs cross them and walk each pair of sections at equal fractions of
+    their length (lib/elements/satin_column.py plot_points_on_rails over
+    flattened_sections; "an equal number of points on both rails"). None
+    when it can't be done the engine's way here (no rungs, a rung that
+    misses a rail, or rungs that cut the two rails in a different order),
+    and the caller keeps the nearest-point width.
+
+    Nearest-point width is fooled where a rail wraps a counter: TT Directors'
+    R runs one rail up the stem and round the bowl, and where the bowl meets
+    the leg the nearest point of the other rail belongs to another part of
+    the letter (0.28 mm "width" on a column the engine sews ~2 mm wide, P6-8a).
+    """
+    if not rungs:
+        return None
+    pos = [[], []]
+    for rung in rungs:
+        rf = flatten_path(rung)
+        if len(rf) < 2:
+            return None
+        for side in (0, 1):
+            d, at = min((_arc_position(p, flat[side]) for p in sample_poly(rf, 8)),
+                        key=lambda t: t[0])
+            pos[side].append(at)
+    order0 = sorted(range(len(rungs)), key=lambda i: pos[0][i])
+    order1 = sorted(range(len(rungs)), key=lambda i: pos[1][i])
+    if order0 != order1:
+        return None
+    cuts = [[0.0, *sorted(pos[s]), poly_length(flat[s])] for s in (0, 1)]
+    widths = []
+    total = max(cuts[0][-1], cuts[1][-1]) or 1.0
+    for k in range(len(cuts[0]) - 1):
+        sec = [_sub_poly(flat[s], cuts[s][k], cuts[s][k + 1]) for s in (0, 1)]
+        if any(len(x) < 2 for x in sec):
+            continue
+        # samples in proportion to the section's length (the engine bases a
+        # section's stitch count on the longer rail), so the caller's
+        # end-trimming and taper walk see the same share of the column as
+        # with arc-length sampling
+        length = max(cuts[0][k + 1] - cuts[0][k], cuts[1][k + 1] - cuts[1][k])
+        n = max(2, round(samples * length / total))
+        a, b = sample_poly(sec[0], n), sample_poly(sec[1], n)
+        widths += [math.dist(p, q) for p, q in zip(a, b)]
+    return widths or None
+
+
 def point_to_poly_dist(pt: tuple[float, float], pts: list[tuple[float, float]]) -> float:
     x, y = pt
     best = math.inf
@@ -393,13 +474,24 @@ def check_satin(obj: dict[str, Any], scale: float) -> list[dict]:
     # "width". Nearest-point matches how the zigzag actually spans the column.
     a = sample_poly(flat[0], _WIDTH_SAMPLES)
     widths = [point_to_poly_dist(p, flat[1]) * scale for p in a]
+    # the narrowest point: as the engine pairs the rails when the satin has
+    # rungs to pair them by (open rails only: closed rings keep the
+    # nearest-point reading their check was built on). Paired distance is
+    # never below the nearest-point one, so this only clears false narrows;
+    # the widest point keeps the nearest-point reading.
+    narrow = widths
+    rails_open = not all(math.dist(f[0], f[-1]) * scale < 0.05 for f in flat)
+    if rails_open:
+        sec = sectioned_widths(flat, rungs)
+        if sec:
+            narrow = [w * scale for w in sec]
     if widths:
         # open columns legitimately taper to ~0 where the rails meet at the
         # ends — evaluate the minimum on the interior only; closed rings have
         # no ends and keep the full-sample minimum
         rails_closed = all(math.dist(f[0], f[-1]) * scale < 0.05 for f in flat)
-        interior = widths if rails_closed or len(widths) < 10 \
-            else widths[len(widths) // 10: -len(widths) // 10]
+        interior = narrow if rails_closed or len(narrow) < 10 \
+            else narrow[len(narrow) // 10: -len(narrow) // 10]
         # a professional column ENDS in a taper — rails converge to the
         # artwork's true point (engine fill_to_satin output does this) and
         # the tip is legitimately below stitchable width. Walk in from each
@@ -418,7 +510,7 @@ def check_satin(obj: dict[str, Any], scale: float) -> list[dict]:
                 hi -= 1
                 taper_ends = True
             interior = interior[lo:hi] or interior
-        wmin, wmax = min(interior or widths), max(widths)
+        wmin, wmax = min(interior or narrow), max(widths)
         if wmin < SATIN_MIN_WIDTH_MM:
             out.append(_finding("error", obj["id"], "width_min",
                                 f"satin narrows to {wmin:.2f}mm (min stitchable "

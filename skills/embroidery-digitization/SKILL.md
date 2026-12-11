@@ -743,22 +743,23 @@ reference designs at 0.5x and 2x (`docs/evidence/P6-6/`):
 Learned making five named SUMMIT caps (`docs/evidence/P6-8/`):
 
 1. **Budget the height before choosing sizes.** A structured front takes
-   53.3 mm: the logo got 37, the gap 3 and the name 12. Shrink the logo
-   only while its own lettering stays over 6.35 mm. SUMMIT's letters
-   measured 7.2 mm at 37 mm tall.
+   53.3 mm: the logo got 35, the gap 3, the name's capitals 12 and a J's
+   descender 3 more. Shrink the logo only while its own lettering stays
+   over 6.35 mm (SUMMIT's letters: about 6.8 mm at 35 mm tall).
 2. **Sew the name first.** On a cap the bottom of the design sews first,
    and a name in the logo's text colour then joins that colour's first
    block. Sewn last, it cost one more colour change.
 3. **Narrow name columns get center walk only.** The shipped fonts carry
-   underlay for flat goods. At 12 mm, 3 to 42 columns per name were under
-   2 mm, and `cap-small-text-satin` fixes them (the lint warning lists the ids).
+   underlay for flat goods. At 12 mm capitals, up to 42 columns per name
+   were under 2 mm (more at the font's minimum scale), and
+   `cap-small-text-satin` fixes them (the lint warning lists the ids).
 4. **Keep one font across a set.** When a name misses the box by a few mm
    and the cap has room, sew it at the font's minimum scale. A suggested
    font that fits the box can still fail the cap checks. Lint both before
    picking: the script font's hairlines sewed 0.01-0.32 mm at 36 %.
-5. **Descenders shrink a name.** A height box that counts the J made "Jo
-   Ann" 51 % while its set-mates were 64 % (P6-8b). Size names by cap
-   height when they appear side by side.
+5. **Size a set by capital height.** A height box that counts the J made
+   "Jo Ann" 51 % while its set-mates were 64 %. `--height-by cap` gives
+   every name the same capitals, and you budget the descender (step 1).
 6. **Recolor after lettering.** Fonts are black. `brand apply` snaps the
    name to the nearest brand thread (navy here, delta E 19.7). Check the
    snap, because black onto a light brand palette would land somewhere odd.

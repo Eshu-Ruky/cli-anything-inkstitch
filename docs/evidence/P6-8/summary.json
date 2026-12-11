@@ -7,8 +7,8 @@
         49.65
       ],
       "after": [
-        59.76,
-        37.0
+        56.53,
+        35.0
       ]
     },
     "recalculated": {
@@ -20,6 +20,9 @@
       },
       "elem_5_c0": {
         "zigzag_underlay": "false"
+      },
+      "elem_4_c0": {
+        "zigzag_spacing_mm": "0.45"
       },
       "elem_7_c0": {
         "zigzag_spacing_mm": "0.45"
@@ -71,7 +74,7 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm"
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
         ]
       },
       "files": [
@@ -102,12 +105,12 @@
       ],
       "decoded": {
         "Original": {
-          "stitches": 4417,
+          "stitches": 4075,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
-          "width_mm": 59.6,
-          "height_mm": 51.6,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
           "blocks": [
             "#0f4678",
             "#f38b1c",
@@ -116,12 +119,12 @@
           ]
         },
         "On navy cap": {
-          "stitches": 4417,
+          "stitches": 4075,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
-          "width_mm": 59.6,
-          "height_mm": 51.6,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
           "blocks": [
             "#e4e8ff",
             "#f38b1c",
@@ -133,11 +136,11 @@
     },
     "Jo Ann": {
       "font": "TT Directors",
-      "scale_pct": 51,
+      "scale_pct": 64,
       "fits": true,
-      "width_mm": 22.6,
-      "height_mm": 11.8,
-      "center_walk_applied": 11,
+      "width_mm": 28.4,
+      "height_mm": 14.8,
+      "center_walk_applied": 0,
       "snapped": [
         {
           "from": "#000000",
@@ -151,8 +154,7 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
-          "only 0.90 mm long \u2014 too small to sew as drawn (delete it or enlarge it)"
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
         ]
       },
       "files": [
@@ -183,12 +185,12 @@
       ],
       "decoded": {
         "Original": {
-          "stitches": 4716,
+          "stitches": 4510,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
-          "width_mm": 59.6,
-          "height_mm": 51.8,
+          "width_mm": 56.4,
+          "height_mm": 52.6,
           "blocks": [
             "#0f4678",
             "#f38b1c",
@@ -197,12 +199,12 @@
           ]
         },
         "On navy cap": {
-          "stitches": 4716,
+          "stitches": 4510,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
-          "width_mm": 59.6,
-          "height_mm": 51.8,
+          "width_mm": 56.4,
+          "height_mm": 52.6,
           "blocks": [
             "#e4e8ff",
             "#f38b1c",
@@ -232,7 +234,7 @@
         "ok": true,
         "errors": [],
         "warnings": [
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm"
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm"
         ]
       },
       "files": [
@@ -263,12 +265,12 @@
       ],
       "decoded": {
         "Original": {
-          "stitches": 5289,
+          "stitches": 4947,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.4,
-          "width_mm": 59.6,
-          "height_mm": 51.6,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
           "blocks": [
             "#0f4678",
             "#f38b1c",
@@ -277,12 +279,12 @@
           ]
         },
         "On navy cap": {
-          "stitches": 5289,
+          "stitches": 4947,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.4,
-          "width_mm": 59.6,
-          "height_mm": 51.6,
+          "width_mm": 56.4,
+          "height_mm": 49.6,
           "blocks": [
             "#e4e8ff",
             "#f38b1c",
@@ -309,12 +311,10 @@
         }
       ],
       "lint": {
-        "ok": false,
-        "errors": [
-          "satin narrows to 0.28mm (min stitchable 0.5mm)"
-        ],
+        "ok": true,
+        "errors": [],
         "warnings": [
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
           "only 0.77 mm long \u2014 too small to sew as drawn (delete it or enlarge it)"
         ]
       },
@@ -346,12 +346,12 @@
       ],
       "decoded": {
         "Original": {
-          "stitches": 5474,
+          "stitches": 5132,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.3,
-          "width_mm": 59.6,
-          "height_mm": 52.0,
+          "width_mm": 56.4,
+          "height_mm": 50.0,
           "blocks": [
             "#0f4678",
             "#f38b1c",
@@ -360,12 +360,12 @@
           ]
         },
         "On navy cap": {
-          "stitches": 5474,
+          "stitches": 5132,
           "trims": 16,
           "color_changes": 3,
           "longest_stitch_mm": 3.3,
-          "width_mm": 59.6,
-          "height_mm": 52.0,
+          "width_mm": 56.4,
+          "height_mm": 50.0,
           "blocks": [
             "#e4e8ff",
             "#f38b1c",
@@ -424,17 +424,16 @@
               "satin narrows to 0.05mm (min stitchable 0.5mm)",
               "satin narrows to 0.32mm (min stitchable 0.5mm)",
               "satin narrows to 0.32mm (min stitchable 0.5mm)",
-              "satin narrows to 0.32mm (min stitchable 0.5mm)",
-              "satin narrows to 0.01mm (min stitchable 0.5mm)"
+              "satin narrows to 0.32mm (min stitchable 0.5mm)"
             ],
             "warnings": [
               "satin narrows to 0.81mm \u2014 consider \u22651.0mm",
               "satin narrows to 0.64mm \u2014 consider \u22651.0mm",
-              "satin narrows to 0.93mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.90mm \u2014 consider \u22651.0mm",
               "satin narrows to 0.81mm \u2014 consider \u22651.0mm",
               "satin narrows to 0.83mm \u2014 consider \u22651.0mm",
               "satin stitches reach 8.18mm \u2014 long stitches may snag; consider splitting",
-              "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
+              "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
               "only 0.90 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
               "only 0.77 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
               "only 0.75 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
@@ -457,17 +456,14 @@
         }
       ],
       "lint": {
-        "ok": false,
-        "errors": [
-          "satin narrows to 0.21mm (min stitchable 0.5mm)",
-          "satin narrows to 0.21mm (min stitchable 0.5mm)"
-        ],
+        "ok": true,
+        "errors": [],
         "warnings": [
           "satin narrows to 0.94mm \u2014 consider \u22651.0mm",
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.86mm \u2014 consider \u22651.0mm",
           "satin narrows to 0.94mm \u2014 consider \u22651.0mm",
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
-          "satin narrows to 0.85mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.86mm \u2014 consider \u22651.0mm",
+          "satin narrows to 0.98mm \u2014 consider \u22651.0mm",
           "only 0.88 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
           "only 0.88 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
           "only 0.60 mm long \u2014 too small to sew as drawn (delete it or enlarge it)",
@@ -503,12 +499,12 @@
       ],
       "decoded": {
         "Original": {
-          "stitches": 6655,
+          "stitches": 6313,
           "trims": 17,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
           "width_mm": 83.4,
-          "height_mm": 49.6,
+          "height_mm": 47.6,
           "blocks": [
             "#0f4678",
             "#f38b1c",
@@ -517,12 +513,12 @@
           ]
         },
         "On navy cap": {
-          "stitches": 6655,
+          "stitches": 6313,
           "trims": 17,
           "color_changes": 3,
           "longest_stitch_mm": 3.11,
           "width_mm": 83.4,
-          "height_mm": 49.6,
+          "height_mm": 47.6,
           "blocks": [
             "#e4e8ff",
             "#f38b1c",
