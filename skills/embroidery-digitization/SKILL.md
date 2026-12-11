@@ -832,6 +832,31 @@ Learned applying every fabric to the reference designs (`docs/evidence/P7-1/`,
    its overlaps leaves none: prefer fewer, longer hoopings or a wider
    overlap before accepting marks on stitching.
 
+### Chaining the Phase 7 tools (P7-9 gate)
+
+Each tool passed its own evidence; these broke only when run in sequence on
+the reference designs (`docs/evidence/P7-9/`):
+
+1. **The laydown is not art.** It sews first, before the cap order and any
+   branching; nothing may move it, cut it or knock it out. Mark it so every
+   later tool can skip it.
+2. **One laydown path per separate part, each trimmed.** Two lines of text
+   give two footprints; as one path the engine sews them in one go and drags
+   a 25 mm thread across the gap.
+3. **Sew the laydown in the garment colour.** In the first thread its margin
+   shows as a ring round every letter of another colour (black on a white
+   towel). One extra colour change is the price; with no garment colour known,
+   warn.
+4. **No cross-hatch under small fills.** A stretch or cap preset's second
+   underlay direction on a fill under 5 mm in either direction stacked cells
+   to 40-44/mm²; keep one layer there (§12).
+5. **Measure shapes, not path bounding boxes.** An arc's bbox is taken at its
+   endpoint, so every disc drawn with arcs read as "small". Measure the
+   transformed, filled shape.
+6. **Heavy pull comp on tiny lettering closes counters** (towel's 0.5 mm on
+   1 mm columns). Look at the letters after a fabric change; P7-9a waits on a
+   towel sew-out to say how much terry really pulls.
+
 ---
 
 ## 17. When this skill doesn't have the answer

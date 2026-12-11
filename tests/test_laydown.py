@@ -41,6 +41,8 @@ class TestCommand:
         d = _lay(proj)
         assert _ids(svg)[:3] == ["laydown", "a", "b"]
         assert d["laydown"]["color"] == "#c00" and d["laydown"]["style"] == "open"
+        assert d["laydown"]["color_source"] == "first thread"
+        assert "#00c" in d["warnings"][0]          # the margin frames b in red
         (poly,) = _geom(svg)                         # one shape: the 4 mm gap is bridged
         x0, y0, x1, y1 = poly.bounds
         assert (x0, y0, x1, y1) == pytest.approx((8.5, 8.5, 35.5, 41.5), abs=0.05)
@@ -51,8 +53,8 @@ class TestCommand:
 
     def test_no_bridge_follows_each_shape(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
-        _lay(proj, "--bridge-mm", "0")
-        assert len(_geom(svg)) == 2
+        d = _lay(proj, "--bridge-mm", "0")
+        assert d["laydown"]["pieces"] == ["laydown", "laydown_part1"]   # one path per piece
 
     def test_rerun_replaces_and_remove_and_dry_run(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
@@ -135,3 +137,68 @@ class TestEngine:
         # 10 stitches at 135, 1 at 45; grid 10 and 11)
         assert o[135] > 5 and o[45] < 3
         assert g[135] > 5 and g[45] > 5
+
+
+# ---- P7-9 gate findings ----
+
+FAR = ('<path id="a" d="M5,10 H15 V20 H5 Z" fill="#c00" inkstitch:angle="0"/>'
+       '<path id="b" d="M40,10 H50 V20 H40 Z" fill="#c00" inkstitch:angle="0"/>')
+
+
+class TestGateFindings:
+    def test_garment_colour_from_the_context(self, tmp_path):
+        proj, svg = _project(tmp_path, TWO)
+        r = _cli("document", "set-context", "--project", proj, "--set", "garment_color=#f0f0f0")
+        assert r.exit_code == 0, r.output
+        d = _lay(proj)
+        assert d["laydown"]["color"] == "#f0f0f0" and "warnings" not in d
+        assert d["laydown"]["color_source"] == "context garment_color"
+
+    def test_separate_pieces_are_separate_paths_each_trimmed(self, tmp_path):
+        proj, svg = _project(tmp_path, FAR)
+        d = _lay(proj)
+        assert d["laydown"]["pieces"] == ["laydown", "laydown_part1"]
+        assert _ids(svg)[:4] == ["laydown", "laydown_part1", "a", "b"]
+        for i in ("laydown", "laydown_part1"):
+            assert _attrs(svg, i)["trim_after"].lower() == "true"
+        d = _lay(proj, "--remove")                      # both pieces go
+        assert d["removed"] == 2 and not any(i.startswith("laydown") for i in _ids(svg))
+
+    def test_sequence_never_moves_the_laydown(self, tmp_path):
+        # same colour as the art: --branch used to treat it as a cover and sew it last
+        body = ''.join(f'<path id="p{i}" d="M{5 + 12 * i},10 h8 v8 h-8 Z" fill="#c00"/>'
+                       for i in range(3))
+        proj, svg = _project(tmp_path, body)
+        _lay(proj)
+        r = _cli("tools", "sequence", "--project", proj, "--branch")
+        assert r.exit_code == 0, r.output
+        assert _ids(svg)[0] == "laydown"
+
+    def test_knockout_and_overlap_leave_it_alone(self, tmp_path):
+        from cli_anything_inkstitch.embroidery import overlap as ov
+        proj, svg = _project(tmp_path, TWO)
+        _lay(proj)
+        items = {i.id: i for i in ov.collect(etree.parse(str(svg)).getroot())}
+        assert not items["laydown"].editable and "laydown" in items["laydown"].why_not
+
+
+@pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+class TestGateFindingsEngine:
+    def test_no_thread_across_bare_fabric_between_pieces(self, tmp_path):
+        from cli_anything_inkstitch.engine_output import decode_machine_file
+
+        def longest(proj, name):
+            out = tmp_path / f"{name}.dst"
+            r = _cli("export", "file", "--project", proj, "--format", "dst", "--out", str(out),
+                     "--no-engine-check")
+            assert r.exit_code == 0, r.output
+            return decode_machine_file(str(out))["longest_thread_mm"]
+        # control: the two pieces in ONE path, no trim (the first version)
+        both = ('<path id="laydown" d="M3.5,8.5 H16.5 V21.5 H3.5 Z M38.5,8.5 H51.5 V21.5 H38.5 Z" '
+                'fill="#c00" inkstitch:row_spacing_mm="1.5" inkstitch:angle="45" '
+                'inkstitch:fill_underlay="false"/>')
+        ctl, _ = _project(tmp_path, both + FAR, name="ctl")
+        proj, _ = _project(tmp_path, FAR, name="fix")
+        _lay(proj)
+        assert longest(ctl, "ctl") > 20          # the jump between the pieces, untrimmed
+        assert longest(proj, "fix") < 10

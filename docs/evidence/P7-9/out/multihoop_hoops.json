@@ -1,0 +1,406 @@
+{
+  "hoop": "100x100",
+  "field_mm": [
+    100.0,
+    100.0
+  ],
+  "design_mm": [
+    152.4,
+    152.4
+  ],
+  "hoopings": 4,
+  "seams_mm": {
+    "x": [
+      85.0
+    ],
+    "y": [
+      85.0
+    ]
+  },
+  "hoops": [
+    {
+      "hoop": 1,
+      "row": 1,
+      "col": 1,
+      "frame_mm": [
+        8.8,
+        8.8,
+        108.8,
+        108.8
+      ],
+      "move_mm": [
+        0.0,
+        0.0
+      ],
+      "elements": [
+        "patch_fill_s1_s1",
+        "patch_border_s1_s1"
+      ],
+      "marks_first": [],
+      "marks_last": [
+        "hoop_align_1_2_1",
+        "hoop_align_1_2_2",
+        "hoop_align_1_3_1",
+        "hoop_align_1_3_2"
+      ],
+      "svg": "/tmp/p79/multihoop/hoop_1.svg",
+      "files": [
+        {
+          "format": "dst",
+          "path": "/tmp/p79/multihoop/hoop_1.dst",
+          "stitches": 9412,
+          "color_changes": 2,
+          "trims": 3,
+          "bounding_box_mm": {
+            "min_x_mm": -49.1,
+            "min_y_mm": -49.1,
+            "max_x_mm": 49.0,
+            "max_y_mm": 49.0,
+            "width_mm": 98.1,
+            "height_mm": 98.1
+          },
+          "fits_field": true,
+          "decoded": true
+        }
+      ]
+    },
+    {
+      "hoop": 2,
+      "row": 1,
+      "col": 2,
+      "frame_mm": [
+        61.2,
+        8.8,
+        161.2,
+        108.8
+      ],
+      "move_mm": [
+        52.4,
+        0.0
+      ],
+      "elements": [
+        "patch_fill_s2_s1",
+        "patch_border_s3"
+      ],
+      "marks_first": [
+        "hoop_align_1_2_1",
+        "hoop_align_1_2_2"
+      ],
+      "marks_last": [
+        "hoop_align_2_4_1",
+        "hoop_align_2_4_2"
+      ],
+      "svg": "/tmp/p79/multihoop/hoop_2.svg",
+      "files": [
+        {
+          "format": "dst",
+          "path": "/tmp/p79/multihoop/hoop_2.dst",
+          "stitches": 9388,
+          "color_changes": 3,
+          "trims": 2,
+          "bounding_box_mm": {
+            "min_x_mm": -49.0,
+            "min_y_mm": -49.1,
+            "max_x_mm": 49.1,
+            "max_y_mm": 49.0,
+            "width_mm": 98.1,
+            "height_mm": 98.1
+          },
+          "fits_field": true,
+          "decoded": true
+        }
+      ]
+    },
+    {
+      "hoop": 3,
+      "row": 2,
+      "col": 1,
+      "frame_mm": [
+        8.8,
+        61.2,
+        108.8,
+        161.2
+      ],
+      "move_mm": [
+        0.0,
+        52.4
+      ],
+      "elements": [
+        "patch_fill_s1_s2",
+        "patch_border_s1_s2"
+      ],
+      "marks_first": [
+        "hoop_align_1_3_1",
+        "hoop_align_1_3_2"
+      ],
+      "marks_last": [
+        "hoop_align_3_4_1",
+        "hoop_align_3_4_2"
+      ],
+      "svg": "/tmp/p79/multihoop/hoop_3.svg",
+      "files": [
+        {
+          "format": "dst",
+          "path": "/tmp/p79/multihoop/hoop_3.dst",
+          "stitches": 9430,
+          "color_changes": 3,
+          "trims": 2,
+          "bounding_box_mm": {
+            "min_x_mm": -49.1,
+            "min_y_mm": -49.0,
+            "max_x_mm": 49.0,
+            "max_y_mm": 49.1,
+            "width_mm": 98.1,
+            "height_mm": 98.1
+          },
+          "fits_field": true,
+          "decoded": true
+        }
+      ]
+    },
+    {
+      "hoop": 4,
+      "row": 2,
+      "col": 2,
+      "frame_mm": [
+        61.2,
+        61.2,
+        161.2,
+        161.2
+      ],
+      "move_mm": [
+        52.4,
+        52.4
+      ],
+      "elements": [
+        "patch_fill_s2_s2",
+        "patch_border_s2"
+      ],
+      "marks_first": [
+        "hoop_align_2_4_1",
+        "hoop_align_2_4_2",
+        "hoop_align_3_4_1",
+        "hoop_align_3_4_2"
+      ],
+      "marks_last": [],
+      "svg": "/tmp/p79/multihoop/hoop_4.svg",
+      "files": [
+        {
+          "format": "dst",
+          "path": "/tmp/p79/multihoop/hoop_4.dst",
+          "stitches": 9318,
+          "color_changes": 2,
+          "trims": 3,
+          "bounding_box_mm": {
+            "min_x_mm": -49.0,
+            "min_y_mm": -49.0,
+            "max_x_mm": 49.1,
+            "max_y_mm": 49.1,
+            "width_mm": 98.1,
+            "height_mm": 98.1
+          },
+          "fits_field": true,
+          "decoded": true
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "id": "hoop_align_1_2_1",
+      "hoops": [
+        1,
+        2
+      ],
+      "design_mm": [
+        85.0,
+        12.8
+      ],
+      "in_hoop_mm": {
+        "1": [
+          26.2,
+          -46.0
+        ],
+        "2": [
+          -26.2,
+          -46.0
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_1_2_2",
+      "hoops": [
+        1,
+        2
+      ],
+      "design_mm": [
+        85.0,
+        104.8
+      ],
+      "in_hoop_mm": {
+        "1": [
+          26.2,
+          46.0
+        ],
+        "2": [
+          -26.2,
+          46.0
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_1_3_1",
+      "hoops": [
+        1,
+        3
+      ],
+      "design_mm": [
+        12.8,
+        85.0
+      ],
+      "in_hoop_mm": {
+        "1": [
+          -46.0,
+          26.2
+        ],
+        "3": [
+          -46.0,
+          -26.2
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_1_3_2",
+      "hoops": [
+        1,
+        3
+      ],
+      "design_mm": [
+        104.8,
+        85.0
+      ],
+      "in_hoop_mm": {
+        "1": [
+          46.0,
+          26.2
+        ],
+        "3": [
+          46.0,
+          -26.2
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_2_4_1",
+      "hoops": [
+        2,
+        4
+      ],
+      "design_mm": [
+        65.2,
+        85.0
+      ],
+      "in_hoop_mm": {
+        "2": [
+          -46.0,
+          26.2
+        ],
+        "4": [
+          -46.0,
+          -26.2
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_2_4_2",
+      "hoops": [
+        2,
+        4
+      ],
+      "design_mm": [
+        157.2,
+        85.0
+      ],
+      "in_hoop_mm": {
+        "2": [
+          46.0,
+          26.2
+        ],
+        "4": [
+          46.0,
+          -26.2
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_3_4_1",
+      "hoops": [
+        3,
+        4
+      ],
+      "design_mm": [
+        85.0,
+        65.2
+      ],
+      "in_hoop_mm": {
+        "3": [
+          26.2,
+          -46.0
+        ],
+        "4": [
+          -26.2,
+          -46.0
+        ]
+      },
+      "clear_of_stitching": false
+    },
+    {
+      "id": "hoop_align_3_4_2",
+      "hoops": [
+        3,
+        4
+      ],
+      "design_mm": [
+        85.0,
+        157.2
+      ],
+      "in_hoop_mm": {
+        "3": [
+          26.2,
+          46.0
+        ],
+        "4": [
+          -26.2,
+          46.0
+        ]
+      },
+      "clear_of_stitching": false
+    }
+  ],
+  "cut": {
+    "patch_fill": [
+      "patch_fill_s1_s1",
+      "patch_fill_s1_s2",
+      "patch_fill_s2_s1",
+      "patch_fill_s2_s2"
+    ],
+    "patch_border": [
+      "patch_border_s2",
+      "patch_border_s3",
+      "patch_border_s1_s1",
+      "patch_border_s1_s2"
+    ]
+  },
+  "needs_cut": [],
+  "unplaced": [],
+  "warnings": [
+    "some alignment marks land on stitching (no bare fabric in the overlap); widen --overlap-mm or remove them by hand"
+  ],
+  "dry_run": false
+}

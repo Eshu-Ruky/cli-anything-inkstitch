@@ -19,6 +19,10 @@ What this writes, and the engine readers that make it a laydown:
   grid. FillStitch.fill_underlay_angle reads absolute degrees and
   fill_underlay_row_spacing ("fill_underlay_row_spacing_mm") its row spacing,
   so the underlay at angle + 90 with the same spacing crosses the top rows.
+* one path per separate piece of the footprint (``pieces``), each with
+  ``trim_after`` (lib/elements/element.py trim_after), so no thread crosses
+  bare fabric between pieces or from the laydown to the design's start.
+  `tools sequence` never moves a laydown (sequence.runs skips it).
 * thread: the fill colour (node_to_elements makes a FillStitch from fill
   paint). Default: the design's first thread, so no colour change is added;
   ``color`` can name a fabric-matching thread instead (that adds one).
@@ -40,6 +44,10 @@ pile down" (denser stiffens the area). Per fabric below.
 from __future__ import annotations
 
 LAYDOWN_ID = "laydown"
+
+
+def is_laydown_id(i: str | None) -> bool:
+    return bool(i) and (i == LAYDOWN_ID or i.startswith(LAYDOWN_ID + "_part"))
 LAYDOWN_LABEL = "Laydown"
 RUN_HALF_WIDTH_MM = 0.5
 
@@ -106,6 +114,17 @@ def footprint(root, mm_per_uu: float, *, margin_mm: float, bridge_mm: float = BR
     return g.simplify(0.05 / mm_per_uu)
 
 
+def pieces(geom) -> list:
+    """The footprint's separate polygons, largest first. Each is written as
+    its own path with a trim after it: one FillStitch holding several
+    polygons sews them one after another and jumps between them without a
+    trim, which left a 25 mm thread across bare fabric on tight_curves (P7-9
+    gate). The engine reads one shell per fill (fill_stitch.py
+    original_shape: the largest subpath is the shell, the rest holes)."""
+    polys = [g for g in getattr(geom, "geoms", [geom]) if not g.is_empty]
+    return sorted(polys, key=lambda g: -g.area)
+
+
 def to_d(geom) -> str:
     """Path data for a (multi)polygon, every ring closed; holes as subpaths
     (the engine fills even-odd/nonzero alike for non-overlapping rings)."""
@@ -121,6 +140,9 @@ def to_d(geom) -> str:
 def params(style: str, spacing_mm: float, angle: float = ANGLE) -> dict:
     p = {"row_spacing_mm": f"{spacing_mm:g}",
          "angle": f"{angle:g}", "fill_underlay": "false"}
+    # a trim after each piece: the next piece or the design starts elsewhere
+    # (lib/elements/element.py trim_after)
+    p["trim_after"] = "true"
     if style == "grid":
         p.update({"fill_underlay": "true", "fill_underlay_angle": f"{angle + 90:g}",
                   "fill_underlay_row_spacing_mm": f"{spacing_mm:g}"})
