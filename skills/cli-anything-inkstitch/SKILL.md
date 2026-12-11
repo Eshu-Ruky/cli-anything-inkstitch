@@ -425,6 +425,17 @@ What it does:
 
 The engine reads its own settings (collapse length, min stitch length) from each SVG's `<metadata>`, which is copied into every hooping. A 2 × 2 split of a design that fills its overlaps may leave no bare fabric for the marks: `warnings` names this, and the marks then sit on the stitching.
 
+### Applique
+
+Appliqué (P8-2): a filled shape becomes a piece of fabric. Logic and engine readers: `embroidery/applique.py`.
+
+| Command | Description |
+|---|---|
+| `convert` | `--ids` (filled paths). Writes a group before the first shape: a **placement line** (running stitch on the outline, then STOP: lay the fabric), a **tack-down** (`--tackdown zigzag`, default, 1.5 mm wide at 1.0 mm spacing, or `run`; then STOP: trim the fabric) and a **cover** satin centred on the outline (`--cover-width-mm`, default 3.4; `--cover-spacing-mm` 0.3; `--pull-comp-mm` 0.3; zigzag underlay). Defaults are the engine's own appliqué font (emilio_20_applique). Every outline of a shape gets the three steps, holes included. `--sequence together` (default: all placements, stop, all tack-downs, stop, all covers: two stops in all) or `each` (two stops per shape, in document order: for overlapping pieces). Placement and tack-down sew in one thread (`--tack-color`, default the first cover's), covers in each shape's fill (`--color` overrides), so no extra colour change. The shapes stay in the document hidden (`display:none`: not sewn); converting them again replaces the earlier conversion. `--cut-file PATH` writes the fabric pieces' outlines as an mm SVG for a cutting machine (`--mirror-cut` for fabric cut face down). A shape too narrow anywhere for the cover is refused; give a smaller `--cover-width-mm`. `tools sequence` never reorders inside the group. Payload: `group`, `fabric`, `outlines`, `stops`, `tack_color`, `elements [{id, step, stitch_type}]`, `fabric_area_mm2`, `cut_file`. One undo step. |
+| `remove` | `--ids` (default all): removes the appliqué stitching and shows the shapes again. |
+
+Machine files: DST has no stop code, so its stops are colour changes; PES and others keep a STOP. On a sharp point (a star's tips) a cover as wide as the point fans from one rung; use a narrower `--cover-width-mm` for small stars.
+
 ### Gradient
 
 Colour blends in a fill (P8-3), sewn by the engine from an SVG `<linearGradient>` on the element's `fill`. Logic and engine citations in `embroidery/gradient.py`.
