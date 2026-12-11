@@ -124,9 +124,15 @@ def font_fonts(ctx):
 @click.option("--suggest", type=click.IntRange(0, 10), default=3, show_default=True,
               help="For each name that doesn't fit: this many shipped fonts that would, in "
                    "their own scale range (the first one measured by the engine); 0 = off.")
+@click.option("--template", "template_path", default=None,
+              type=click.Path(exists=True, dir_okay=False),
+              help="A px-unit design SVG (a cap logo) each name is sewn into: centred under "
+                   "the art, or along the design's own path labeled 'batch lettering'.")
+@click.option("--gap-mm", type=float, default=4.0, show_default=True,
+              help="With --template: art bottom to name top.")
 @click.pass_context
 def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_height_mm,
-               out_dir, formats, align, trim, suggest):
+               out_dir, formats, align, trim, suggest, template_path, gap_mm):
     """One file per name from a list, each fitted to a size box (P6-1).
 
     Ink/Stitch's own Batch Lettering renders the names
@@ -135,6 +141,11 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
     whole-percent scale whose sewn size fits the box, inside the font's
     min/max scale. A name that fits only below the font's minimum is sewn at
     the minimum and reported (`fits: false`).
+
+    With --template every file is the whole design plus the name (P6-8): the
+    engine renders each name into the template along its 'batch lettering'
+    path (added under the art when the design has none). Names are fitted
+    alone first, so the box is the name's, not the design's.
     """
     from cli_anything_inkstitch.binary import require
     from cli_anything_inkstitch.embroidery import batch as bl
@@ -171,12 +182,23 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
     fmts = [f.strip().lower().lstrip(".") for f in formats.split(",") if f.strip()]
     if not fmts:
         raise UserError("--formats is empty")
+    template = placement = None
+    if template_path:
+        if gap_mm < 0:
+            raise UserError("--gap-mm must be >= 0")
+        try:
+            template, placement = bl.place_on_template(
+                Path(template_path).read_text(encoding="utf-8"),
+                max_w=max_width_mm, max_h=max_height_mm, gap_mm=gap_mm)
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
     from cli_anything_inkstitch.embroidery import font_fit as ff
     fonts = ff.catalog(binary)
     like = ff.load_meta(fdir)
     try:
         rows = bl.batch(binary, names, meta, max_w=max_width_mm, max_h=max_height_mm,
-                        formats=fmts, align=align, trim=trim)
+                        formats=fmts, align=align, trim=trim, template=template,
+                        line_mm=placement["line_mm"] if placement else None)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     for row in rows:
@@ -222,11 +244,16 @@ def font_batch(ctx, font_ref, brand_name, names_path, column, max_width_mm, max_
                "max_width_mm": max_width_mm, "max_height_mm": max_height_mm,
                "names": files_out, "all_fit": all(r["fits"] for r in files_out),
                "warnings": warnings}
+    if template_path:
+        payload["template"] = {"path": template_path, **placement}
 
     lines = []
     for r in files_out:
         lines.append(f"{r['name']}: {r['scale_pct']} %, {r['width_mm']:.1f} x {r['height_mm']:.1f}"
-                     f" mm, {r['stitches']} st{'' if r['fits'] else '  (DOES NOT FIT)'}")
+                     f" mm, {r['stitches']} st{'' if r['fits'] else '  (DOES NOT FIT)'}"
+                     + (f"; with the design {r['design_width_mm']:.1f} x "
+                        f"{r['design_height_mm']:.1f} mm, {r['design_stitches']} st"
+                        if "design_stitches" in r else ""))
         if r.get("suggestions"):
             s = r["suggestions"][0]
             v = s.get("verified") or {}

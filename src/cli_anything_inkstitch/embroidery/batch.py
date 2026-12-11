@@ -101,18 +101,28 @@ def clamp_pct(pct: float, meta: dict) -> int:
 
 
 def run_engine(binary: str, texts: list[str], font_name: str, scale_pct: int,
-               formats: list[str], align: str, trim: str) -> dict[int, dict[str, bytes]]:
-    """One Batch Lettering call. Returns {index in texts: {ext: file bytes}}."""
+               formats: list[str], align: str, trim: str,
+               template: str | None = None) -> dict[int, dict[str, bytes]]:
+    """One Batch Lettering call. Returns {index in texts: {ext: file bytes}}.
+
+    `template`: an SVG (from place_on_template) the engine renders each name
+    into, instead of the blank document."""
     from cli_anything_inkstitch.binary import run_extension_full
     from cli_anything_inkstitch.engine_output import check_zip
     if any("\n" in t for t in texts):
         raise ValueError("a name can't contain a line break")
     with tempfile.TemporaryDirectory() as tmp:
         svg = Path(tmp) / "blank.svg"
-        svg.write_text(BLANK_SVG, encoding="utf-8")
+        svg.write_text(template or BLANK_SVG, encoding="utf-8")
         args = {"text": "\\n".join(texts), "separator": "", "font": font_name,
                 "scale": int(scale_pct), "text-align": align, "trim": trim,
                 "file-formats": ",".join(formats)}
+        if template is not None:
+            # TextAlongPath (lib/extensions/lettering_along_path.py): the name is
+            # centred on the template's "batch lettering" path, its top on the line
+            # (_get_baseline 'bottom' = the text hangs below the path).
+            args["text-position"] = "center"
+            args["vertical-text-position"] = "bottom"
         out, err = run_extension_full(binary, "batch_lettering", str(svg), args=args,
                                       capture_stdout=True, timeout=600)
     names = check_zip(out, formats, err, extension="batch_lettering")
@@ -122,13 +132,126 @@ def run_engine(binary: str, texts: list[str], font_name: str, scale_pct: int,
         m = re.match(r"(\d{3})-.*\.([A-Za-z0-9]+)$", n) or re.match(r"(\d{3})\.([A-Za-z0-9]+)$", n)
         if not m:
             continue
-        files.setdefault(int(m.group(1)), {})[m.group(2).lower()] = zf.read(n)
+        data = zf.read(n)
+        if m.group(2).lower() == "svg":
+            data = bake_svg(data)
+        files.setdefault(int(m.group(1)), {})[m.group(2).lower()] = data
     missing = [i for i in range(len(texts)) if i not in files]
     if missing:
         from cli_anything_inkstitch.engine_output import EngineOutputError
         raise EngineOutputError("batch_lettering",
                                 f"no file for {', '.join(repr(texts[i]) for i in missing)}", err)
     return files
+
+
+INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
+SVG_NS = "http://www.w3.org/2000/svg"
+# The engine positions the lettering on the element labeled this
+# (lib/extensions/batch_lettering.py generate_output_files:
+# findone(".//*[@inkscape:label='batch lettering']")), then deletes it before
+# stitching (generate_stitch_plan), so the line itself never sews.
+POSITION_LABEL = "batch lettering"
+LINE_SLACK_MM = 20.0         # auto line is the box width plus this: see place_on_template
+
+
+def place_on_template(svg_text: str, *, max_w: float | None, max_h: float | None,
+                      gap_mm: float) -> tuple[str, dict]:
+    """Prepare a design (a cap logo) for the engine to render each name into.
+
+    The engine's Batch Lettering stitches whatever document it is given and
+    lays the name along a path labeled "batch lettering" with TextAlongPath
+    (lib/extensions/lettering_along_path.py). If the design has no such path,
+    a straight one is added, centred under the art, `gap_mm` below its bottom
+    (the name's top sits on it: vertical position 'bottom'), before the art in
+    document order so the name sews first (cap order: bottom up).
+
+    Silent failure guarded here: get_start_position puts the name at
+    (path length - name width) / 2, and a NEGATIVE distance makes shapely's
+    interpolate count from the far end, so a name longer than the line sews
+    its first letter at the right end, on top of the rest (seen on the cap
+    gate: "McKenzie" became "cK..." with the M over the logo). The auto line
+    is the box width + LINE_SLACK_MM, and the box is what every name is
+    fitted to. A design's own path is checked the same way in batch().
+
+    Needs a px-unit document (viewBox in px, svg/units.py document_scale 1):
+    TextAlongPath measures glyphs in px and converts to the document unit, the
+    path in user units. Returns (svg text, info) with info holding the line's
+    length in mm ("line_mm") and whether it was added ("added").
+    """
+    from lxml import etree
+    from cli_anything_inkstitch.svg.units import art_bbox, document_scale
+    from cli_anything_inkstitch.svg.geometry import element_bbox_in_root
+
+    root = etree.fromstring(svg_text.encode("utf-8"))
+    scale = document_scale(root)
+    if scale is not None and (abs(scale[0] - 1) > 0.01 or abs(scale[1] - 1) > 0.01):
+        raise ValueError(f"the template is not a px-unit document (user unit = {scale[0]:.3f} px):"
+                         " the engine's text-along-path mixes px and user units there")
+    mm = 96 / 25.4                                    # px per mm
+    existing = root.xpath(f".//*[@inkscape:label='{POSITION_LABEL}']",
+                          namespaces={"inkscape": INKSCAPE_NS})
+    if existing:
+        bb, _ = element_bbox_in_root(existing[0])
+        line_mm = (max(bb[2] - bb[0], bb[3] - bb[1]) / mm) if bb else 0.0
+        return svg_text, {"added": False, "line_mm": round(line_mm, 2), "length_is": "at least"}
+    if max_w is None:
+        raise ValueError("a template without a 'batch lettering' path needs --max-width-mm")
+    art = art_bbox(etree.ElementTree(root))
+    if art is None:
+        raise ValueError("the template has no art to place the name under")
+    cx = (art[0] + art[2]) / 2
+    y = art[3] + gap_mm * mm
+    half = (max_w + LINE_SLACK_MM) / 2 * mm
+    # Sew the name FIRST: the engine puts the lettering where the path is
+    # (generate_stitch_plan inserts it at the path's index), and on a cap the
+    # bottom of the design sews first so the fabric is pushed up, away from
+    # the bill (embroidery/sequence.py cap order, skill cap-digitizing). It
+    # also joins the name to the design's first colour block when they share
+    # a thread (the gate's navy name after the snow block cost a colour change).
+    path = etree.Element(f"{{{SVG_NS}}}path")
+    skip = {"metadata", "defs", "namedview", "style", "title", "desc", "script"}
+    first_art = next((i for i, c in enumerate(root) if isinstance(c.tag, str)
+                      and etree.QName(c.tag).localname not in skip), len(root))
+    root.insert(first_art, path)
+    path.set("id", "batch_lettering_line")
+    path.set(f"{{{INKSCAPE_NS}}}label", POSITION_LABEL)
+    path.set("style", "fill:none;stroke:#000000;stroke-width:0.26")
+    path.set("d", f"M {cx - half:.3f},{y:.3f} L {cx + half:.3f},{y:.3f}")
+    # grow the canvas so the name lands on it (the machine file doesn't care;
+    # the SVG output is for people)
+    need = y + (max_h if max_h else 30.0) * mm + 5 * mm
+    vb = [float(v) for v in (root.get("viewBox") or "").replace(",", " ").split()] or None
+    if vb and len(vb) == 4 and vb[1] + vb[3] < need:
+        grow = need - (vb[1] + vb[3])
+        root.set("viewBox", f"{vb[0]:g} {vb[1]:g} {vb[2]:g} {vb[3] + grow:.3f}")
+        h = root.get("height")
+        m = re.match(r"\s*([0-9.]+)\s*([a-z%]*)\s*$", h or "")
+        if m and m.group(2) in ("", "px"):
+            root.set("height", f"{float(m.group(1)) + grow:.3f}")
+        elif m and m.group(2) == "mm":
+            root.set("height", f"{float(m.group(1)) + grow / mm:.3f}mm")
+    out = etree.tostring(root, encoding="unicode")
+    return out, {"added": True, "line_mm": round(2 * half / mm, 2), "length_is": "exact",
+                 "gap_mm": gap_mm}
+
+
+def bake_svg(data: bytes) -> bytes:
+    """Fold the engine's transforms into the SVG it wrote (CLAUDE.md rule 5).
+
+    Batch Lettering leaves each glyph as a group under scale(font scale) and
+    the TextAlongPath placement matrix (lib/extensions/lettering_along_path.py
+    transform_glyphs), so every satin's raw `d` is in unscaled font units.
+    Our raw-d readers (lint's satin widths, the editor) then misread them:
+    on the gate's 36 % script name lint reported 20 mm satin stitches where
+    the decoded file's longest stitch was 3.1 mm. svg/units.py scale_design at
+    1.0 bakes the transforms while keeping what the engine reads from them
+    (stroke width x stroke_scale, command marker targets); the stitch plan is
+    unchanged (tests/test_batch_lettering.py TestTemplate)."""
+    from lxml import etree
+    from cli_anything_inkstitch.svg.units import scale_design
+    tree = etree.ElementTree(etree.fromstring(data))
+    scale_design(tree, 1.0)
+    return etree.tostring(tree.getroot(), xml_declaration=True, encoding="UTF-8")
 
 
 def extents_mm(data: bytes, ext: str) -> dict:
@@ -153,9 +276,17 @@ def fits(ext: dict, max_w: float | None, max_h: float | None) -> bool:
 
 def batch(binary: str, names: list[str], meta: dict, *, max_w: float | None,
           max_h: float | None, formats: list[str], align: str = "center",
-          trim: str = "off") -> list[dict]:
+          trim: str = "off", template: str | None = None,
+          line_mm: float | None = None) -> list[dict]:
     """Fit and render every name. Returns one row per name:
-    {name, scale_pct, fits, width_mm, height_mm, stitches, files: {ext: bytes}, warning?}."""
+    {name, scale_pct, fits, width_mm, height_mm, stitches, files: {ext: bytes}, warning?}.
+
+    With `template` (place_on_template's SVG) each name is still measured and
+    fitted alone, then rendered once more into the template at its final
+    scale: those files hold the design plus the name, and the row gains
+    design_width_mm / design_height_mm / design_stitches from that render.
+    `line_mm` is the positioning path's length: a name wider than it would
+    wrap (see place_on_template), so that is an error, not a warning."""
     if max_w is None and max_h is None:
         raise ValueError("give a maximum width or height")
     probe_fmt = "dst"
@@ -198,6 +329,24 @@ def batch(binary: str, names: list[str], meta: dict, *, max_w: float | None,
             f"fits only at {max(pct, 0)} %, below the font's minimum "
             f"{clamp_pct(0, meta)} %: sewn at the minimum, "
             f"{rows[i]['width_mm']:.1f} × {rows[i]['height_mm']:.1f} mm")
+    if template is not None:
+        for i, r in rows.items():
+            if line_mm is not None and r["width_mm"] > line_mm:
+                raise ValueError(f"{r['name']!r} sews {r['width_mm']:.1f} mm wide, longer than the "
+                                 f"template's {line_mm:.1f} mm 'batch lettering' path: the engine "
+                                 "would wrap it from the path's far end")
+        by_scale = {}
+        for i, r in rows.items():
+            by_scale.setdefault(r["scale_pct"], []).append(i)
+        for pct, idx in sorted(by_scale.items()):
+            files = run_engine(binary, [names[i] for i in idx], meta["name"], pct, want, align,
+                               trim, template=template)
+            for j, i in enumerate(idx):
+                e = extents_mm(files[j][probe_fmt], probe_fmt)
+                rows[i]["design_width_mm"] = e["width_mm"]
+                rows[i]["design_height_mm"] = e["height_mm"]
+                rows[i]["design_stitches"] = e["stitches"]
+                rows[i]["files"] = {k: v for k, v in files[j].items() if k in formats}
     for i, r in rows.items():
         if not r["fits"] and "warning" not in r:
             r["warning"] = (f"{r['width_mm']:.1f} × {r['height_mm']:.1f} mm is over the box "

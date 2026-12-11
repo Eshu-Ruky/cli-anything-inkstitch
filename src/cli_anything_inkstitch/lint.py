@@ -143,8 +143,13 @@ def _tiny_findings(design: dict, scale: float) -> list[dict]:
 
 
 def lettering_heights(root, uu_per_mm: float) -> list[tuple]:
-    """[(group, cap height mm)] for every `tools text-to-satin` lettering group
-    (g id textN) that has capitals or digits."""
+    """[(group, cap height mm)] for every lettering group that has capitals or
+    digits: `tools text-to-satin` groups (g id textN) and the engine's own
+    Lettering / Batch Lettering groups (g carrying inkstitch:lettering, written
+    by lib/extensions/batch_lettering.py generate_stitch_plan and the Lettering
+    GUI; letters are its inkstitch:letter-group="glyph" groups labeled with
+    their character, lib/lettering/font.py). Without the second kind the cap
+    small-text check never saw a name made by `font batch --template`."""
     from lxml import etree
 
     from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
@@ -152,7 +157,8 @@ def lettering_heights(root, uu_per_mm: float) -> list[tuple]:
     for g in root.iter():
         if not isinstance(g.tag, str) or etree.QName(g.tag).localname != "g":
             continue
-        if not re.fullmatch(r"text\d+", g.get("id") or ""):
+        if not (re.fullmatch(r"text\d+", g.get("id") or "")
+                or g.get("{http://inkstitch.org/namespace}lettering") is not None):
             continue
         heights = []
         for letter in g.iter():
