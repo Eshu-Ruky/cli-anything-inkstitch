@@ -2961,9 +2961,10 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
     lines its cuts up into a seam (the engine's default equal split, or the
     simple split), becomes either:
 
-    * a staggered split whose cuts move by the golden ratio each row
-      (embroidery/wide_shapes.py SPLIT_STAGGERS: the most even spread
-      measured), the zigzag underlay split too; or
+    * a split into equal parts whose cuts move at random by up to 40 % of a
+      part every row (embroidery/wide_shapes.py split_settings): no seam, and
+      no piece under 2 mm at the column's edge, where a staggered split can
+      put two needle holes 0.1 mm apart; the zigzag underlay split too; or
     * a guided fill: the area between its rails, with the column's own centre
       line as guide, so the rows turn with the column (marked by the engine's
       selection_to_guide_line, as tools guide-fill does).
@@ -3006,7 +3007,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
                  "narrowest_mm": round(inner[0], 2), **step}
         if step["action"] == "split":
             zz = str(params.get("zigzag_underlay", "")).lower() == "true"
-            values = ws.split_settings(max_mm, zz)
+            values = ws.split_settings(inner[-1], max_mm, zz)
             entry["set"] = {k: v for k, v in values.items() if v != ""}
             entry["clear"] = [k for k, v in values.items() if v == "" and k in params]
         elif step["action"] == "fill":

@@ -84,13 +84,16 @@ def spacing_for(width_mm: float, *, base_mm: float = ENGINE_DEFAULT_MM,
 
 
 def sewn_length_mm(width_mm: float, split_mm: float | None, *, method: str | None = None,
-                   random_phase: bool = False) -> float:
+                   random_phase: bool = False, jitter_percent: float = 0.0) -> float:
     """Longest stitch a satin of this width sews once split at ``split_mm`` (P6-6).
 
     The engine's default split divides each stitch into equal parts:
     ``lib/elements/satin_column.py _get_split_points_default`` ->
     ``lib/stitches/running_stitch.py split_segment_even_dist`` (ceil(width /
-    split) parts), so a 10 mm column split at 7 sews two 5 mm stitches.
+    split) parts), so a 10 mm column split at 7 sews two 5 mm stitches. With
+    ``random_split_jitter_percent`` (no random phase) each cut moves by up to
+    jitter / parts of the width (``split_segment_even_n``), so the longest
+    part grows to width / parts * (1 + 2 * jitter) (P7-9d).
     Staggered and simple splits (``_get_split_points_staggered``), and the
     default with ``random_split_phase``, cut at the split length itself, so
     their longest piece is the split length.
@@ -99,12 +102,20 @@ def sewn_length_mm(width_mm: float, split_mm: float | None, *, method: str | Non
     if not split_mm or split_mm <= 0 or width_mm <= split_mm:
         return width_mm
     if (method or "default") == "default" and not random_phase:
-        return width_mm / math.ceil(width_mm / split_mm)
+        n = math.ceil(width_mm / split_mm)
+        j = min(max(jitter_percent or 0.0, 0.0), 100.0) / 100.0
+        return min(width_mm, width_mm / n * (1 + (2 * j if n > 1 else 0)))
     return split_mm
 
 
+# P7-9d: from this much jitter the default split's cuts no longer line up.
+# Measured on wide_shape's 14 mm band in 3 parts: nearest cut 0.15 mm at 0
+# (the seam), 0.33 mm at 20 %, 0.37 at 25 %, 0.39 at 33 %.
+SEAM_FREE_JITTER_PERCENT = 20.0
+
+
 def has_seam(width_mm: float, split_mm: float | None, *, method: str | None = None,
-             random_phase: bool = False) -> bool:
+             random_phase: bool = False, jitter_percent: float = 0.0) -> bool:
     """True when the engine puts this column's split points in the same place
     on every zigzag, so they line up into a seam: the default split with no
     random phase (equal parts, ``split_segment_even_dist``) and the simple
@@ -112,8 +123,10 @@ def has_seam(width_mm: float, split_mm: float | None, *, method: str | None = No
     ``_get_split_points_simple`` is the staggered split with one stagger,
     ``split_segment_stagger_phase`` phase 0 on every row; P7-9d measured both
     on wide_shape, nearest cut 0.17 and 0.15 mm). Staggered splits move the
-    split points row by row (no seam)."""
+    split points row by row (no seam), and so does the default split with
+    at least SEAM_FREE_JITTER_PERCENT of random_split_jitter_percent."""
     if not split_mm or split_mm <= 0 or width_mm <= split_mm:
         return False
     m = method or "default"
-    return m == "simple" or (m == "default" and not random_phase)
+    return m == "simple" or (m == "default" and not random_phase
+                             and (jitter_percent or 0.0) < SEAM_FREE_JITTER_PERCENT)

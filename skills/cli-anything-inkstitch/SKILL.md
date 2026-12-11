@@ -783,9 +783,9 @@ cli-anything-inkstitch params auto-spacing --project p.json
 ```
 
 A satin wider than 7 mm (or split so its cuts line up) shows a straight seam
-or sews stitches long enough to snag. `wide-satins` gives each such column a
-staggered split whose cuts move by the golden ratio every row (no seam, no
-dotted lines), or turns a column whose width at least doubles into a guided
+or sews stitches long enough to snag. `wide-satins` splits each such column into
+equal parts whose cuts move at random every row (no seam, and no stitch under
+2 mm at the column's edge), or turns a column whose width at least doubles into a guided
 fill along its centre line. `--to split|fill` forces one. Satins that already
 sew short stitches without a seam are left alone. One undo step.
 

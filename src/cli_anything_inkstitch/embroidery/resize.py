@@ -172,12 +172,15 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
     cur = _float(params.get("zigzag_spacing_mm"), ENGINE_SPACING_DEFAULT_MM)
     method = params.get("split_method")
     rphase = _bool(params.get("random_split_phase"))
+    jit = _float(params.get("random_split_jitter_percent"), 0.0) or 0.0
     split_after = (_float(out["set"][SPLIT_KEYS[0]]) if SPLIT_KEYS[0] in out["set"]
                    else cur_split)
 
     def rule(median, split, b=base, seam_rule=True):
-        sewn = sp.sewn_length_mm(median, split, method=method, random_phase=rphase)
-        seam = seam_rule and sp.has_seam(median, split, method=method, random_phase=rphase)
+        sewn = sp.sewn_length_mm(median, split, method=method, random_phase=rphase,
+                                 jitter_percent=jit)
+        seam = seam_rule and sp.has_seam(median, split, method=method, random_phase=rphase,
+                                         jitter_percent=jit)
         return sp.spacing_for(sewn, base_mm=b, thread_weight=thread_weight, percent=percent,
                               seam=seam)
     rule_old = rule(old["median"], cur_split, base_old)

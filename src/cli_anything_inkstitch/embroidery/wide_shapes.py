@@ -110,35 +110,61 @@ def satin_advice(elem, mm_per_uu: float) -> dict | None:
 #   10 % of cuts have a neighbour within 0.27 mm.
 #
 # A split_staggers of the golden ratio is the most irrational step, so the
-# phase sequence r * 0.618 mod 1 never lines up (the same reason sunflower
-# seeds and low-discrepancy sequences use it). Measured on wide_shape's 14 mm
-# band split at 7, underlay off, engine CSV (docs/evidence/P7-9d/NOTES.md):
-# nearest cut to each cut, median, 0.17 mm (equal), 0.15 (simple), 0.70
-# (staggered 4), 0.88 (2.5), 0.59 (random phase), 1.08 mm (1.618): the
-# widest and most even spread of any setting tried.
+# phase sequence r * 0.618 mod 1 never lines up. It spreads the cuts best
+# (nearest cut 1.08 mm), but a staggered cut can fall anywhere, right up to a
+# rail: on wide_shape 91 of 752 pieces were under 1.5 mm, the shortest 0.11 mm,
+# two needle holes side by side on the column's edge every few rows. The
+# engine drops no short piece there (_get_split_points_staggered only skips
+# cuts inside a short-stitch inset). `params auto-split` still offers it.
 SPLIT_STAGGERS = 1.618
 
-# split settings that belong to the default method only
-# (select_items=[('split_method', 'default')]); a stale random_split_phase
-# also switches short-stitch insets off the split length
-# (SatinColumn.inset_short_stitches_sawtooth), so a re-split clears them
-_DEFAULT_ONLY = ("random_split_phase", "random_split_jitter_percent",
-                 "min_random_split_length_mm")
+# So `tools wide-satins` uses the default split with jitter instead: each row
+# is cut into n equal parts and every cut moves by up to jitter / n of the
+# row (split_segment_even_n, a new random draw per row). Measured on the same
+# band (docs/evidence/P7-9d/NOTES.md), n = 4 parts:
+#   jitter 33 %: shortest piece 1.24 mm, at the edge 2.36, longest 5.75
+#   jitter 40 %: shortest 0.81 (one piece under 1 mm of 908), edge 2.10, longest 6.24
+#   jitter 50 %: 25 pieces under 1 mm
+# with nearest cut 0.37-0.41 mm (the seam 0.15). 40 % leaves the cut zones
+# round 1/4, 1/2 and 3/4 of the row only 0.7 mm apart, so the cuts cover the
+# face almost evenly with no stripe, and keeps every edge piece over 2 mm.
+SPLIT_JITTER_PERCENT = 40.0
+
+# split settings this split replaces: the staggered method's, and the random
+# phase (a stale random_split_phase also switches short-stitch insets off the
+# split length, SatinColumn.inset_short_stitches_sawtooth)
+_REPLACED = ("split_staggers", "random_split_phase", "min_random_split_length_mm")
 
 
-def split_settings(max_mm: float, zigzag_underlay: bool) -> dict:
-    """Engine params for a staggered split without a seam (all strings).
+def split_parts(widest_mm: float, max_mm: float = AUTO_SPLIT_MAX_MM,
+                jitter_percent: float = SPLIT_JITTER_PERCENT) -> int:
+    """Fewest equal parts whose longest jittered piece, width / n * (1 + 2j),
+    stays within ``max_mm`` (at least 2)."""
+    import math
+    j = jitter_percent / 100.0
+    return max(2, math.ceil(widest_mm * (1 + 2 * j) / max_mm))
+
+
+def split_settings(widest_mm: float, max_mm: float, zigzag_underlay: bool) -> dict:
+    """Engine params for a jittered split without a seam or edge micro-stitches.
 
     Read in lib/elements/satin_column.py: max_stitch_length_mm
-    (max_stitch_length_px), split_method (split_method -> get_split_points),
-    split_staggers (split_staggers), zigzag_underlay_max_stitch_length_mm
-    (zigzag_underlay_max_stitch_length). A value of "" removes the attribute.
+    (max_stitch_length_px), split_method (split_method -> get_split_points ->
+    _get_split_points_default -> running_stitch.split_segment_even_dist, which
+    cuts a row of length d into ceil(d / length) parts), random_split_jitter_percent
+    (random_split_jitter: "stitch position if [random phase is] disabled"),
+    zigzag_underlay_max_stitch_length_mm (zigzag_underlay_max_stitch_length).
+    The split length is the widest row over (n - 0.5), so rows from about
+    15 % narrower to 15 % wider than the widest are all cut into the same n
+    parts. A value of "" removes the attribute. All strings.
     """
-    out = {"max_stitch_length_mm": f"{max_mm:g}", "split_method": "staggered",
-           "split_staggers": f"{SPLIT_STAGGERS:g}"}
+    n = split_parts(widest_mm, max_mm)
+    length = widest_mm / (n - 0.5)
+    out = {"max_stitch_length_mm": f"{length:.2f}", "split_method": "default",
+           "random_split_jitter_percent": f"{SPLIT_JITTER_PERCENT:g}"}
     if zigzag_underlay:
-        out["zigzag_underlay_max_stitch_length_mm"] = f"{max_mm:g}"
-    out.update({k: "" for k in _DEFAULT_ONLY})
+        out["zigzag_underlay_max_stitch_length_mm"] = f"{min(length, max_mm):.2f}"
+    out.update({k: "" for k in _REPLACED})
     return out
 
 
@@ -146,9 +172,10 @@ def plan_wide_satin(params: dict, median_mm: float, narrowest_mm: float, widest_
                     *, max_mm: float = AUTO_SPLIT_MAX_MM, to: str = "auto") -> dict:
     """What `tools wide-satins` does to one satin: {action, reason}.
 
-    action is None (leave it), "split" (staggered split, split_settings) or
+    action is None (leave it), "split" (jittered split, split_settings) or
     "fill" (redraw as a guided fill). Only a column that sews stitches longer
-    than ``max_mm`` or whose split lines up into a seam is touched; which way
+    than ``max_mm``, whose split lines up into a seam, or whose split can cut
+    beside a rail (staggered, simple, random phase) is touched; which way
     it goes is advise()'s satin-or-fill rule unless ``to`` forces it.
     """
     from cli_anything_inkstitch.embroidery.spacing import has_seam, sewn_length_mm
@@ -158,15 +185,31 @@ def plan_wide_satin(params: dict, median_mm: float, narrowest_mm: float, widest_
         split = None
     method = params.get("split_method") or "default"
     rphase = str(params.get("random_split_phase", "")).lower() == "true"
-    sewn = sewn_length_mm(widest_mm, split, method=method, random_phase=rphase)
-    seam = has_seam(widest_mm, split, method=method, random_phase=rphase)
-    if sewn <= max_mm and not seam:
+    try:
+        jit = float(params.get("random_split_jitter_percent") or 0)
+    except ValueError:
+        jit = 0.0
+    sewn = sewn_length_mm(widest_mm, split, method=method, random_phase=rphase,
+                          jitter_percent=jit)
+    seam = has_seam(widest_mm, split, method=method, random_phase=rphase, jitter_percent=jit)
+    # staggered, simple and random-phase cuts are placed at a distance from
+    # the rail, so one can land right beside it (an edge micro-stitch; the
+    # random phase only drops cuts within min_stitch_len, 0.1 mm). Only the
+    # default method's parts keep a floor at the edge.
+    cut = split is not None and widest_mm > split
+    edge = cut and not seam and (method != "default" or rphase)
+    if sewn <= max_mm and not seam and not edge:
         why = (f"{widest_mm:.1f} mm wide, sews at most {sewn:.1f} mm without a seam"
                if split else f"{widest_mm:.1f} mm wide: no split needed")
         return {"action": None, "reason": why}
-    problem = (f"split at {split:g} mm in line ({method}{', random phase' if rphase else ''}): "
-               "the cuts line up into a seam" if seam else
-               f"{widest_mm:.1f} mm wide and sews {sewn:.1f} mm stitches")
+    if seam:
+        problem = (f"split at {split:g} mm in line ({method}): "
+                   "the cuts line up into a seam")
+    elif sewn > max_mm:
+        problem = f"{widest_mm:.1f} mm wide and sews {sewn:.1f} mm stitches"
+    else:
+        problem = (f"split at {split:g} mm ({method}{', random phase' if rphase else ''}): "
+                   "cuts can land beside the rail, a short stitch on the edge")
     if to == "auto":
         to = "fill" if advise(median_mm, narrowest_mm, widest_mm)["choice"] == "fill" else "split"
     if to == "fill":
@@ -174,8 +217,10 @@ def plan_wide_satin(params: dict, median_mm: float, narrowest_mm: float, widest_
             f"; width runs {narrowest_mm:.1f}-{widest_mm:.1f} mm, so a guided fill along "
             "its centre line" if widest_mm >= VARIES_RATIO * narrowest_mm else
             "; redrawn as a guided fill along its centre line")}
+    n = split_parts(widest_mm, max_mm)
     return {"action": "split", "reason": problem + (
-        f"; staggered split at {max_mm:g} mm, cuts moved by the golden ratio each row")}
+        f"; split in {n} parts, each cut moved at random by up to "
+        f"{SPLIT_JITTER_PERCENT:g} % of a part every row")}
 
 
 def _orient(rail_a: list, rail_b: list) -> list:

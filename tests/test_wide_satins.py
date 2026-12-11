@@ -2,9 +2,11 @@
 
 The review of wide_shape saw a seam down the split satin: the engine's default
 split cuts every zigzag into equal parts, so the cuts line up. The fix is a
-staggered split whose cuts move by the golden ratio each row
-(embroidery/wide_shapes.py SPLIT_STAGGERS), or, for a column whose width at
-least doubles, a guided fill along the column's centre line.
+split into equal parts whose cuts move at random each row
+(embroidery/wide_shapes.py split_settings). A golden-ratio staggered split
+spread the cuts best but put some right beside the rail (pieces down to
+0.11 mm, Ruky's review), so it is not used. A column whose width at least
+doubles becomes a guided fill along its centre line.
 
 The seam measure (nearest cut to each cut, along/across the column) is run
 against controls whose answer is known first (CLAUDE.md rule 4a): an unsplit
@@ -89,14 +91,27 @@ class TestPlan:
         p = ws.plan_wide_satin({"max_stitch_length_mm": "7", "split_method": "simple"}, 14, 14, 14)
         assert p["action"] == "split"
 
-    def test_staggered_and_narrow_columns_are_left_alone(self):
+    def test_jittered_and_narrow_columns_are_left_alone(self):
+        jit = ws.split_settings(14, 7, zigzag_underlay=False)
+        assert ws.plan_wide_satin({k: v for k, v in jit.items() if v}, 14, 14, 14)["action"] is None
+        assert ws.plan_wide_satin({}, 5, 5, 5)["action"] is None
+
+    def test_cuts_placed_from_the_rail_are_redone(self):
+        # staggered / random-phase cuts can land beside the rail
         stag = {"max_stitch_length_mm": "7", "split_method": "staggered",
                 "split_staggers": "1.618"}
-        assert ws.plan_wide_satin(stag, 14, 14, 14)["action"] is None
-        assert ws.plan_wide_satin({}, 5, 5, 5)["action"] is None
-        # random phase scatters the cuts: no seam, and the stitch is short
         rnd = {"max_stitch_length_mm": "7", "random_split_phase": "True"}
-        assert ws.plan_wide_satin(rnd, 14, 14, 14)["action"] is None
+        for p in (stag, rnd):
+            got = ws.plan_wide_satin(p, 14, 14, 14)
+            assert got["action"] == "split" and "edge" in got["reason"]
+        # a staggered split on a column narrower than the split cuts nothing
+        assert ws.plan_wide_satin(stag, 6, 6, 6)["action"] is None
+
+    def test_jitter_spreads_the_default_split(self):
+        assert sp.has_seam(14, 4) and not sp.has_seam(14, 4, jitter_percent=40)
+        # 14 mm in 4 parts, each cut moved by up to 40 % of a part
+        assert sp.sewn_length_mm(14, 4, jitter_percent=40) == pytest.approx(3.5 * 1.8)
+        assert ws.split_parts(14, 7) == 4 and ws.split_parts(7.5, 7) == 2
 
     def test_width_that_doubles_becomes_a_fill(self):
         assert ws.plan_wide_satin({}, 10, 4, 16)["action"] == "fill"
@@ -104,11 +119,13 @@ class TestPlan:
         assert ws.plan_wide_satin({}, 10, 4, 16, to="split")["action"] == "split"
 
     def test_split_settings_clear_the_default_method_extras(self):
-        s = ws.split_settings(7, zigzag_underlay=True)
-        assert (s["split_method"], s["split_staggers"], s["max_stitch_length_mm"],
-                s["zigzag_underlay_max_stitch_length_mm"]) == ("staggered", "1.618", "7", "7")
-        assert s["random_split_phase"] == "" and "zigzag_underlay_max_stitch_length_mm" \
-            not in ws.split_settings(7, zigzag_underlay=False)
+        s = ws.split_settings(14, 7, zigzag_underlay=True)
+        # 4 parts: split length = widest / (n - 0.5), so every row near the
+        # widest is cut in 4
+        assert (s["split_method"], s["random_split_jitter_percent"], s["max_stitch_length_mm"],
+                s["zigzag_underlay_max_stitch_length_mm"]) == ("default", "40", "4.00", "4.00")
+        assert s["random_split_phase"] == "" and s["split_staggers"] == ""
+        assert "zigzag_underlay_max_stitch_length_mm" not in ws.split_settings(14, 7, False)
 
 
 class TestOutline:
@@ -141,7 +158,7 @@ class TestCommand:
         assert svg.read_text() == before
         acts = {e["id"]: e["action"] for e in d["elements"]}
         assert acts == {"wide_satin": "split", "wide_split": "split"}   # wide_fill is a fill
-        assert all(e["set"]["split_staggers"] == "1.618" for e in d["elements"])
+        assert all(e["set"]["random_split_jitter_percent"] == "40" for e in d["elements"])
 
     def test_split_writes_the_engine_settings_and_undoes(self, tmp_path):
         proj, svg = _project(tmp_path, _col("eq", 14, 'inkstitch:max_stitch_length_mm="7" '
@@ -150,15 +167,15 @@ class TestCommand:
         d = json.loads(_cli("tools", "wide-satins", "--project", proj).output)
         assert d["split"] == 1 and d["elements"][1]["action"] is None
         a = _attrs(svg, "eq")
-        assert (a["split_method"], a["split_staggers"], a["max_stitch_length_mm"]) == \
-            ("staggered", "1.618", "7")
-        assert "random_split_jitter_percent" not in a
+        assert (a["split_method"], a["random_split_jitter_percent"], a["max_stitch_length_mm"]) == \
+            ("default", "40", "4.00")
         assert "split_method" not in _attrs(svg, "ok")
         # a second run finds nothing to do
         assert json.loads(_cli("tools", "wide-satins", "--project", proj).output)["split"] == 0
         assert _cli("session", "undo", "--project", proj).exit_code == 0
         a = _attrs(svg, "eq")
         assert "split_method" not in a and a["random_split_jitter_percent"] == "5"
+        assert a["max_stitch_length_mm"] == "7"
 
     def test_auto_split_defaults_to_the_golden_staggers(self, tmp_path):
         proj, svg = _project(tmp_path, _col("w", 14))
@@ -229,9 +246,23 @@ class TestEngine:
         assert _cli("tools", "wide-satins", "--project", proj).exit_code == 0
         pts = _plan_points(proj)
         after = _nearest_cut_mm(pts)
-        # measured 0.17 -> 1.08 mm on wide_shape's band (docs/evidence/P7-9d)
-        assert before < 0.3 and after > 0.9
+        # measured 0.17 -> 0.39 mm on wide_shape's band (docs/evidence/P7-9d)
+        assert before < 0.3 and after > 0.3
         assert max(math.dist(a, b) for a, b in zip(pts, pts[1:])) <= 7.05
+        # no short stitch at either edge (a golden-ratio staggered split had
+        # pieces down to 0.11 mm there)
+        edge = [min(math.dist(r[0], r[1]), math.dist(r[-2], r[-1]))
+                for r in _rows(pts, 10.0) if len(r) > 2]
+        assert edge and min(edge) > 1.5
+
+    def test_staggered_split_puts_short_stitches_on_the_edge(self, tmp_path):
+        # the control for the edge check above
+        proj, _ = _project(tmp_path, _col("w", 14, 'inkstitch:max_stitch_length_mm="7" '
+                                                   'inkstitch:split_method="staggered" '
+                                                   'inkstitch:split_staggers="1.618"'))
+        edge = [min(math.dist(r[0], r[1]), math.dist(r[-2], r[-1]))
+                for r in _rows(_plan_points(proj), 10.0) if len(r) > 2]
+        assert min(edge) < 0.5
 
     def test_unsplit_column_gets_short_stitches(self, tmp_path):
         proj, _ = _project(tmp_path, _col("w", 14))
