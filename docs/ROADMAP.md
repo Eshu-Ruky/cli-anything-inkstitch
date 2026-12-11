@@ -149,11 +149,13 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
 
 ## Phase 8 — Specialty techniques (one at a time)
 
-- [ ] **P8-1** 3D puff mode + `skills/3d-puff/SKILL.md`. *Needs: P7-9*
+- [x] **P8-1** 3D puff mode + `skills/3d-puff/SKILL.md`. *Needs: P7-9* — done 2026-12-11 (PR pending), branch claude/project-thread-d125u1: `tools puff` sets 0.18 mm spacing, one 4 mm centre run, no other underlay, no pull comp, no split, short-stitch distance 2/3 of the spacing (the 0.25 default insets every other stitch of a straight dense column, measured); feathered cap satins 0.5 mm past each open end (none at joins, rings, points); puff sews last after a `stop_after`. Widths 3-7 mm (refused under 2 / over 12). Sources Wilcom, Hatch, Melco. docs/evidence/P8-1. Sew-out open: P8-1a.
+  - [ ] **P8-1a** **(Needs Ruky)** Sew-out of puff_demo with 3 mm foam: cap depth 1.5 mm, 0.18 mm spacing. *Needs: P8-1*
 - [ ] **P8-2** Appliqué conversion (placement, tack-down, cutting outline). *Needs: P7-9*
 - [ ] **P8-3** Expose gradient fill for color blends. *Needs: P7-9*
-- [ ] **P8-4** Raised satin for lettering. *Needs: P8-1*
-- [ ] **P8-5** Texture effects: carving/emboss splits, hand-stitch randomization. *Needs: P7-9*
+- [x] **P8-4** Raised satin for lettering. *Needs: P8-1* — done 2026-12-11 (PR pending): `tools raise-lettering --style padded` (Wilcom raised satin: 2-3 padding satins, each 10 % a side narrower via negative `pull_compensation_percent`, top 0.3 mm, no underlay; padding cut across the column 0.5 mm short of an earlier column of the letter: densest cell 36 → 28/mm² on PUFF) or `--style puff` (tools puff; auto_satin travel runs now move with their puff letter). docs/evidence/P8-4. Sew-out open: P8-4a.
+  - [ ] **P8-4a** **(Needs Ruky)** Sew-out of padded vs puff PUFF lettering: pad step, layer count. *Needs: P8-4*
+- [x] **P8-5** Texture effects: carving/emboss splits, hand-stitch randomization. *Needs: P7-9* — done 2026-12-11 (PR pending): `tools carve` writes the engine's own pattern markers (carving lines: a penetration at every crossing; emboss areas: splits removed inside, floats warned over 7 mm), target isolated in its own group; `tools hand-stitch`: runs 4 mm ± 25 % and up to 0.4 mm off the line (manual stitch, locks forced), satins random width/spacing, fills random stitch length. docs/evidence/P8-5.
 - [ ] **P8-6** Motif runs and fills. *Needs: P7-9*
 - [ ] **P8-7** Fishbone satin (community request). *Needs: P7-9*
 - [ ] **P8-8** Photo stitch (grayscale, then color). *Needs: P5-4*
