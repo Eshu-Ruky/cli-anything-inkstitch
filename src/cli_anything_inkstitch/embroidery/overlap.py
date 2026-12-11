@@ -139,6 +139,7 @@ def _leaves(root):
 def collect(root, ids=None) -> list[Item]:
     """Every sewn element with an area, in stitch order."""
     from cli_anything_inkstitch.embroidery.coverage import _fill_area, _satin_area
+    from cli_anything_inkstitch.embroidery.laydown import is_laydown_id
     from cli_anything_inkstitch.embroidery.sequence import _paint
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
@@ -170,6 +171,10 @@ def collect(root, ids=None) -> list[Item]:
         elif e.get("clip-path") or any(a.get("clip-path") for a in e.iterancestors()
                                        if isinstance(a.tag, str)):
             editable, why = False, "clipped (the engine sews the clip's intersection)"
+        elif is_laydown_id(e.get("id")):
+            # P7-9 gate: knockout would cut the laydown back to the margins it
+            # shows in, and the design would sink into the pile again
+            editable, why = False, "a laydown sews under the design on purpose (P7-5)"
         elif area.geom_type != "Polygon":
             editable, why = False, "already several pieces in one path"
         if ids and e.get("id") not in ids:

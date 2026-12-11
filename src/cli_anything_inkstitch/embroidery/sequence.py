@@ -154,12 +154,19 @@ def cap_order(items: list[tuple[object, tuple]], center_x: float) -> list[object
     return out
 
 
+def is_laydown(e) -> bool:
+    """A `tools laydown` piece (embroidery/laydown.py): id laydown or laydown_partN."""
+    from cli_anything_inkstitch.embroidery.laydown import is_laydown_id
+    return is_laydown_id(e.get("id") if isinstance(e.tag, str) else None)
+
+
 def runs(root) -> list[tuple]:
     """Every run of consecutive siblings that sew one single colour:
     [(parent, colour, units)], inner runs (inside lettering groups) before
     the run that holds their group. A run that holds a branch travel
     (embroidery/branching.py, `data-branch-travel`) is left out: its order
-    is a planned route now, and the travels would be moved as units."""
+    is a planned route now, and the travels would be moved as units. A
+    laydown piece is never in a run (it must sew first)."""
     out = []
 
     def visit(parent):
@@ -171,6 +178,13 @@ def runs(root) -> list[tuple]:
 
         for child in list(parent):
             name = _local(child)
+            if is_laydown(child):
+                # a laydown (P7-5) sews first, under everything: never a unit to
+                # reorder or to hide travel under (P7-9 gate: --branch moved it
+                # after the first text line as a "cover", sewing it on top)
+                flush()
+                run, run_color = [], None
+                continue
             colors = unit_colors(child) if name and not _is_plumbing(child) else []
             if len(colors) == 1:
                 if colors[0] != run_color:
