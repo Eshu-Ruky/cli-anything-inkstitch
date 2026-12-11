@@ -110,19 +110,28 @@ def fabric_spacing_base(fabric: str) -> float:
 
 
 def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: bool = False,
-                 thread_weight: int = 40, percent: float = 100.0) -> dict:
+                 thread_weight: int = 40, percent: float = 100.0,
+                 old_fabric: str | None = None, adopt_unset: bool = False) -> dict:
     """{"set": {name: value or None}, "kept": [...], "unmanaged": [...]} for one satin.
 
     ``old`` / ``new`` are {"median", "widest"} in mm. A None value in "set"
     removes the attribute (back to the engine default).
+
+    ``old_fabric`` (P7-1 Auto Fabric): the fabric the old values were chosen
+    for, when it differs from ``fabric`` (a fabric change rather than, or as
+    well as, a size change). ``adopt_unset``: an underlay or pull
+    compensation never set is taken over by the rule instead of being
+    reported as unmanaged (Auto Fabric applies to every element).
     """
     out: dict = {"set": {}, "kept": [], "unmanaged": []}
-    lo, ln = ladder(old["median"], old["widest"], fabric), ladder(new["median"], new["widest"], fabric)
+    fo = old_fabric or fabric
+    lo, ln = ladder(old["median"], old["widest"], fo), ladder(new["median"], new["widest"], fabric)
+    unset_underlay = not any(params.get(k) not in (None, "") for k in UNDERLAY_TOGGLES)
 
     # underlay: centre walk / contour / zigzag, and the contour inset
-    if not overwrite and not any(params.get(k) not in (None, "") for k in UNDERLAY_TOGGLES):
+    if not overwrite and unset_underlay and not adopt_unset:
         out["unmanaged"].append("underlay")
-    elif overwrite or _underlay_state(params) == _underlay_state(lo):
+    elif overwrite or unset_underlay or _underlay_state(params) == _underlay_state(lo):
         for k in UNDERLAY_TOGGLES:
             want = "true" if _bool(ln.get(k)) else "false"
             if params.get(k) is None and want == "false":
@@ -159,22 +168,28 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
     # spacing: the fabric's flat spacing, or auto-spacing's width rule, judged
     # on the stitch length the column sews (a split shortens it: spacing.sewn_length_mm)
     base = fabric_spacing_base(fabric)
+    base_old = fabric_spacing_base(fo)
     cur = _float(params.get("zigzag_spacing_mm"), ENGINE_SPACING_DEFAULT_MM)
     method = params.get("split_method")
     rphase = _bool(params.get("random_split_phase"))
     split_after = (_float(out["set"][SPLIT_KEYS[0]]) if SPLIT_KEYS[0] in out["set"]
                    else cur_split)
 
-    def rule(width, split):
-        return sp.spacing_for(width, base_mm=base, thread_weight=thread_weight, percent=percent)
-    rule_old = rule(sp.sewn_length_mm(old["median"], cur_split, method=method,
-                                      random_phase=rphase), cur_split)
+    def rule(median, split, b=base, seam_rule=True):
+        sewn = sp.sewn_length_mm(median, split, method=method, random_phase=rphase)
+        seam = seam_rule and sp.has_seam(median, split, method=method, random_phase=rphase)
+        return sp.spacing_for(sewn, base_mm=b, thread_weight=thread_weight, percent=percent,
+                              seam=seam)
+    rule_old = rule(old["median"], cur_split, base_old)
+    # before P7-1a a seamed split column could be closed to the wide band
+    rule_old_noseam = rule(old["median"], cur_split, base_old, seam_rule=False)
     # what params auto-spacing wrote for a split column (it judges min(width, split))
-    rule_old_auto = rule(min(old["median"], cur_split) if cur_split else old["median"], cur_split)
-    rule_new = rule(sp.sewn_length_mm(new["median"], split_after, method=method,
-                                      random_phase=rphase), split_after)
+    rule_old_auto = sp.spacing_for(min(old["median"], cur_split) if cur_split else old["median"],
+                                   base_mm=base_old, thread_weight=thread_weight, percent=percent)
+    rule_new = rule(new["median"], split_after)
     if cur is not None and (overwrite or any(abs(cur - v) < EPS
-                                             for v in (rule_old, rule_old_auto, base))):
+                                             for v in (rule_old, rule_old_noseam, rule_old_auto,
+                                                       base_old))):
         if abs(cur - rule_new) > EPS:
             out["set"]["zigzag_spacing_mm"] = f"{rule_new:g}"
     elif cur is None or abs(cur - rule_new) > EPS:
@@ -182,12 +197,14 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
 
     # pull compensation by width
     fpc = _fabrics()[fabric]["pull_comp_mm"]
+    fpc_old = _fabrics()[fo]["pull_comp_mm"]
     raw = params.get("pull_compensation_mm")
     pc = _float(raw)
-    if raw in (None, "") and not overwrite:
+    if raw in (None, "") and not overwrite and not adopt_unset:
         out["unmanaged"].append("pull_compensation")
-    elif overwrite or (pc is not None and (abs(pc - fpc) < EPS
-                                           or abs(pc - pull_comp_for(old["median"], fpc)) < EPS)):
+    elif overwrite or raw in (None, "") or (
+            pc is not None and (abs(pc - fpc_old) < EPS
+                                or abs(pc - pull_comp_for(old["median"], fpc_old)) < EPS)):
         want = pull_comp_for(new["median"], fpc)
         if pc is None or abs(pc - want) > EPS:
             out["set"]["pull_compensation_mm"] = f"{want:g}"
