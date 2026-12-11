@@ -676,6 +676,22 @@ reference pipeline.
    never changes an element's type, so a shape left as tatami keeps tatami
    and gets only the fill params.
 
+**Colorways** (P6-5, `docs/evidence/P6-5`: the same logo in three schemes)
+19. Give every colour role its own colour in the master design, even when
+   two roles share a thread in the first colorway. Colorways map by slot
+   (distinct colour in sewing order); two roles that share a hex are one
+   slot and can never be split by a later colorway.
+20. A colorway that puts one thread on two touching slots erases the edge
+   between them (tone on tone: the sun ran into the mountain). It also
+   saves colour changes (3 → 1 there). Check `merged_slots` and keep it
+   only where the shapes don't touch, or on purpose.
+21. Choose the colorway against the garment: navy mountains vanish on a
+   navy cap, so that colorway turns them white. The art's lightest and
+   darkest slots are the ones to swap.
+22. DST carries no colours and the engine writes PES v1 (Brother's nearest
+   PEC colour only). The threadlist is the only file that names the
+   threads, so ship it with every colorway.
+
 ---
 
 ## 17. When this skill doesn't have the answer
