@@ -132,3 +132,5 @@ root.add_command(_colorway.colorway, "colorway")
 root.add_command(_regress.regress, "regress")
 from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E402
 root.add_command(_multihoop.multihoop, "multihoop")
+from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402
+root.add_command(_gradient.gradient, "gradient")
