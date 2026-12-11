@@ -322,6 +322,8 @@ tools optimize-trims        --project <abs>  [--min-jump-mm 2] [--lettering [--m
 tools letter-spacing        --project <abs>  --add-mm <f> [--id <line-group>…] [--dry-run]   # spread letters of each text line about its centre (P7-9a)
 tools puff                  --project <abs>  --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]   # satins over 3D foam: puff settings, feathered end caps, sew last after a stop (P8-1)
 tools raise-lettering       --project <abs>  [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]   # raised satin lettering: domed satin padding (Wilcom raised satin) or puff (P8-4)
+tools carve                 --project <abs>  --ids <id,…> [--angle 45] [--spacing-mm 3] [--interval "1"] [--emboss <id,…>] [--no-lines] [--remove] [--dry-run]   # carving lines / emboss areas via the engine's pattern markers (P8-5)
+tools hand-stitch           --project <abs>  --ids <id,…> [--length-mm 4] [--length-jitter 25] [--angle 6] [--spacing-jitter 30] [--seed <s>] [--dry-run]   # hand-stitched look: random length and angle (P8-5)
 tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 
@@ -369,6 +371,18 @@ tools raise-lettering --project <abs> [--id <line>…] [--ids <id,…>] [--style
 ```
 
 Raises the satin columns of lettering lines (groups of letter groups, as `tools letter-spacing` finds them; default every line) and of `--ids`. `padded` (rules and sources: `embroidery/raised.py`): each column gets `--layers − 1` padding satins `<id>_raise_pad<k>` sewn before it, copies with `pull_compensation_percent` −10 % a side per layer below the top (a domed stack; the engine narrows a column on a negative value, measured), 0.4 mm spacing, no underlay but a centre walk on the base pad, no split, trim/stop removed; the top gets 0.3 mm spacing and no underlay. A column's padding stops 0.5 mm short of an earlier column of the same letter (cut across the column where the middle of its stitch lies on that column, never along one rail), so junctions don't stack (measured: densest cell 28 → 36/mm² unclipped, 28 clipped, on DejaVu Sans Bold "PUFF"); a column wholly on an earlier one gets no pads (`junction: true`, `pads: []`). Columns over 7 mm, split columns and columns under 1.5 mm stay flat (`flat[]`). `puff`: `tools puff` on those columns, `strict` off (columns it refuses stay flat). Payload `raised[]` (`id`, `narrowest_mm`, `widest_mm`, `pads`, `junction`), `flat`, `lines`. Re-running replaces the pads. One history entry (puff: as `tools puff`). `tools puff` keeps auto_satin travel (`inkstitch:path_type="satin-underpath"`) in a puff column's group with the puff (`travel_with_puff`).
+
+
+#### Texture effects (P8-5)
+
+```
+tools carve --project <abs> --ids <id,…> [--angle 45] [--spacing-mm 3] [--interval "1"] [--emboss <id,…>] [--no-lines] [--remove] [--dry-run]
+tools hand-stitch --project <abs> --ids <id,…> [--length-mm 4] [--length-jitter 25] [--angle 6] [--spacing-jitter 30] [--seed <s>] [--dry-run]
+```
+
+`carve` writes the engine's pattern markers (readers `lib/marker.py get_marker_elements`, `lib/patterns.py apply_patterns`; rules in `embroidery/texture.py`). Carving: parallel lines at `--angle` (counter-clockwise on screen), `--spacing-mm` apart over the target's bbox, one path `<id>_carve` styled `marker-start:url(#inkstitch-pattern-marker)` with `inkstitch:pattern_interval` / `pattern_offset`: the engine adds a penetration wherever a stitch crosses a line (every n-th crossing by the interval). Emboss: `--emboss` closed shapes (one target) get the same marker without interval and become a fill pattern: inside them the target's split points go (row ends, underlay, travel and unsplit satin stitches stay), so rows float; a shape over 7 mm across is warned. Patterns apply to every element of their `svg:g`, so a target that shares its group is wrapped in `<id>_texture` first; marked elements are not sewn. Fills and satins only. `--remove` deletes the lines and un-marks emboss shapes. Payload `targets[]` (`id`, `kind`, `group`, `lines`, `emboss`, `removed_lines`, `unmarked`), `skipped`, `warnings`. One history entry.
+
+`hand-stitch`: running stitches get `running_stitch_length_mm` (default 4, Wilcom's hand-made run), `enable_random_stitch_length`, `random_stitch_length_jitter_percent`; with `--angle` > 0 the line is rewritten as `stroke_method=manual_stitch` with our own points (length ± jitter, each point off the line by up to tan(angle) × stitch, max 0.4 mm), `force_lock_stitches=True` (manual stitches drop locks otherwise), and the original `d` kept in `data-cli-hand-source` (re-used on a re-run; `--angle 0` restores it). Satins: `random_width_increase_percent` = `random_width_decrease_percent` = jitter/2, `random_zigzag_spacing_percent`, no split. Row fills: `enable_random_stitch_length` + jitter. `--seed` sets `random_seed`. Payload `elements[]` (`id`, `as`), `skipped`. One history entry.
 
 ---
 

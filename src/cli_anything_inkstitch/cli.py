@@ -136,3 +136,6 @@ from cli_anything_inkstitch.commands import puff as _puff  # noqa: E402
 _tools.tools.add_command(_puff.puff_cmd, "puff")
 from cli_anything_inkstitch.commands import raised as _raised  # noqa: E402
 _tools.tools.add_command(_raised.raise_lettering, "raise-lettering")
+from cli_anything_inkstitch.commands import texture as _texture  # noqa: E402
+_tools.tools.add_command(_texture.carve, "carve")
+_tools.tools.add_command(_texture.hand_stitch, "hand-stitch")
