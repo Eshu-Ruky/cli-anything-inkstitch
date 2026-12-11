@@ -225,6 +225,17 @@ Produce machine-format embroidery files via the Ink/Stitch `output` and `zip` ex
 | `zip` | Export multiple formats together (`--formats dst,pes,jef --out <abs.zip>`); add `--png-realistic` (the engine's realistic thread render, `*_realistic.png`; needs Inkscape on PATH), `--svg`, `--threadlist` for bonus contents. `--png-simple` adds the engine's simple line render (`*_simple.png`, also needs Inkscape; `--png-simple-line-width-mm`, default 0.3); `--dpi-realistic` / `--dpi-simple` set render resolution (default 300). `--x-repeats N --x-spacing-mm D` lays out N copies D mm apart, `--y-repeats` / `--y-spacing-mm` the rows (defaults 1 and 100, as the engine; y spacing does nothing with one row). The archive is checked to hold every requested format (`files` in the payload), else `EngineOutputError`. Also carries `engine_check` (whole design), same as `file`. |
 
 
+#### Production worksheet (`export worksheet`, P7-6)
+
+`export worksheet --project <p> --out <abs.pdf> [--format <fmt>] [--title <name>] [--spm 800]` writes a one-page A4 PDF for the machine operator: the design drawn to scale inside its hoop or cap frame, size (mm and in), stitches, colours and colour changes, trims, run time at `--spm`, the file format, fabric, backing, and a thread-order table (swatch, name, number, brand, hex, stitches per thread, a blank needle box), then ruled notes and a sign-off.
+
+* **Every count is the engine's.** Stitches, trims and colour changes are decoded from the machine file `output` writes in `--format` (default: the project's machine target, `document set-machine-target`), so they are what the machine shows; the payload also has `plan_stitches`, the engine's plan count before the format's locks and splits. Size, thread order and thread names come from the engine's Thread List extension.
+* **Thread names need a palette.** Without `document set-palette` only hex colours print and `notes` says so; with one, names and numbers are the engine's own palette matches (the same the PES/JEF writers carry).
+* **Frame:** a cap on a `standard` / `wide-angle` cap frame (`set-context --cap-frame`) shows the cap frame's sewing area (cap.py limits); anything else shows `session.hoop` (`document set-hoop`). A hoop fit is checked either way round; a design that does not fit is flagged on the sheet and in `notes`.
+* **Fabric and backing** come from `session.context`: `fabric` (the fabric preset), `material`, `stretch`, `thread`, `hoop_tension`, `cap_style`, and `stabilizer` for the backing. What is not recorded prints as a blank line to write on and is listed in the payload's `missing`.
+* Payload: `{out, bytes, title, date, format, width_mm, height_mm, stitches, plan_stitches, trims, color_changes, stops, jumps, spm, run_minutes, thread_palette, threads: [{index, name, number, manufacturer, hex, stitches}], frame: {kind, name, width_mm, height_mm, cap_style, fits}, fabric, backing, intent, missing, notes}`. Per-thread `stitches` is left out (with a note) when the file's colour blocks do not line up with the thread list.
+
+
 ### Schema
 
 Introspect the param schema (cached at install time from Ink/Stitch's element classes and INX templates).

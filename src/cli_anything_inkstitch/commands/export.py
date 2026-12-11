@@ -8,7 +8,11 @@ import click
 
 from cli_anything_inkstitch.binary import require, run_extension_full
 from cli_anything_inkstitch.commands._helpers import open_project, require_ids
-from cli_anything_inkstitch.engine_output import check_machine_file, check_zip, engine_check
+from cli_anything_inkstitch.engine_output import (
+    check_machine_file,
+    check_zip,
+    engine_check,
+)
 from cli_anything_inkstitch.errors import BinaryError, UserError
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.project import require_absolute
@@ -186,3 +190,76 @@ def _engine_check(ctx, binary, svg_path, ids):
         click.echo(f"warning: file written, but the engine check did not run: {check['reason']}",
                    err=True)
     return check
+
+
+@export.command("worksheet")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--out", required=True, type=click.Path(), help="PDF to write.")
+@click.option("--format", "fmt", default=None,
+              help="Machine format the counts are read from (default: the project's "
+                   "machine target, `document set-machine-target`).")
+@click.option("--title", default=None, help="Design name on the sheet (default: the SVG's name).")
+@click.option("--spm", type=int, default=800, show_default=True,
+              help="Machine speed, stitches per minute, for the run-time estimate.")
+@click.pass_context
+def worksheet_cmd(ctx, project_path, out, fmt, title, spm):
+    """Write a one-page production worksheet PDF for the machine operator (P7-6).
+
+    Thread order with swatches, names and numbers, stitches per thread, total
+    stitches, trims, colour changes, sewn size, run time, the hoop or cap frame
+    with the design drawn in it to scale, fabric and backing (from
+    `document set-context`; anything not recorded is left as a line to write
+    on). Counts come from the machine file the engine writes, thread names
+    and size from the engine's own thread list (embroidery/worksheet.py).
+    """
+    import os
+    import tempfile
+
+    from cli_anything_inkstitch.embroidery import worksheet as ws
+    from cli_anything_inkstitch.embroidery.needle_path import (
+        read_pattern,
+        thread_blocks,
+    )
+    from cli_anything_inkstitch.engine_output import engine_message
+
+    out = require_absolute(out, "out")
+    with open_project(ctx, project_path) as (proj, _tree):
+        if not proj.svg_path:
+            raise UserError("project has no SVG attached")
+        fmt = (fmt or proj.session.get("machine_target") or "dst").lower().lstrip(".")
+        binary = require(ctx.obj.get("binary_override"), proj.session)
+        # lib/extensions/thread_list.py ThreadList.effect: writes get_threadlist()
+        # to stdout, or nothing at all when there are no elements (exit 0)
+        tl_out, tl_err = run_extension_full(binary, "thread_list", proj.svg_path,
+                                            capture_stdout=True)
+        text = (tl_out or b"").decode("utf-8", "replace")
+        try:
+            threadlist = ws.parse_threadlist(text)
+        except ValueError as e:
+            raise BinaryError(f"could not read the engine's thread list: {e}") from e
+        if not threadlist["threads"] or threadlist["width_mm"] is None:
+            raise UserError("the engine stitched nothing, so there is no worksheet to write"
+                            + (f": {engine_message(tl_err)}" if tl_err else ""))
+        # the machine file the operator sews: same call as `export file`
+        data, stderr = run_extension_full(binary, "output", proj.svg_path,
+                                          args={"format": fmt}, capture_stdout=True)
+        check_machine_file(data, fmt, stderr)
+        fd, tmp = tempfile.mkstemp(suffix=f".{fmt}")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            pattern = read_pattern(tmp)
+        finally:
+            os.unlink(tmp)
+        if pattern is None:
+            raise UserError(f"pyembroidery cannot read .{fmt} back; pick another --format")
+        machine = ws.machine_summary(pattern)
+        sheet = ws.build(threadlist, machine, proj.session,
+                         title=title or Path(proj.svg_path).stem, fmt=fmt, spm=spm)
+        # thread as sewn: stitches, split stitches and untrimmed travel; not
+        # frame moves after a cut (needle_path.py)
+        segments = [[(a, b) for a, b, kind in blk["segments"] if kind != "jump"]
+                    for blk in thread_blocks(pattern, fmt)]
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        ws.render_pdf(sheet, segments, out)
+        emit(ctx, {"out": out, "bytes": Path(out).stat().st_size, **sheet})

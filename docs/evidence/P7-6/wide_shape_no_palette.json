@@ -1,0 +1,63 @@
+{
+  "out": "/home/user/cli-anything-inkstitch/docs/evidence/P7-6/wide_shape_no_palette.pdf",
+  "bytes": 25642,
+  "title": "wide_shape, no palette, 80 mm hoop",
+  "date": "2026-12-11",
+  "format": "dst",
+  "width_mm": 87.68,
+  "height_mm": 44.17,
+  "stitches": 2627,
+  "plan_stitches": 2632,
+  "trims": 0,
+  "color_changes": 2,
+  "stops": 0,
+  "jumps": 298,
+  "spm": 800,
+  "run_minutes": 3.3,
+  "thread_palette": null,
+  "threads": [
+    {
+      "index": 1,
+      "name": "",
+      "number": "",
+      "manufacturer": "",
+      "hex": "#c62828",
+      "stitches": 378
+    },
+    {
+      "index": 2,
+      "name": "",
+      "number": "",
+      "manufacturer": "",
+      "hex": "#1565c0",
+      "stitches": 776
+    },
+    {
+      "index": 3,
+      "name": "",
+      "number": "",
+      "manufacturer": "",
+      "hex": "#2e7d32",
+      "stitches": 1473
+    }
+  ],
+  "frame": {
+    "kind": "hoop",
+    "name": "custom",
+    "width_mm": 80.0,
+    "height_mm": 80.0,
+    "cap_style": null,
+    "fits": false
+  },
+  "fabric": [],
+  "backing": null,
+  "intent": "Team jersey sleeve, washed often, a long description that should wrap across more than one line on the sheet",
+  "missing": [
+    "fabric",
+    "backing"
+  ],
+  "notes": [
+    "No thread matched a palette, so only colours are listed: `document set-palette` prints thread names and numbers",
+    "Design 87.68 x 44.17 mm does not fit the hoop \"custom\" (80 x 80 mm)"
+  ]
+}
