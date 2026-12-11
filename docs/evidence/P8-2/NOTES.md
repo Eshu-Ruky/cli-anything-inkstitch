@@ -1,6 +1,6 @@
 # P8-2 Appliqué conversion — notes
 
-PR: (set when opened). Branch `claude/project-thread-37fi8u`.
+PR: #43. Branch `claude/project-thread-37fi8u`.
 
 ## What was done
 
