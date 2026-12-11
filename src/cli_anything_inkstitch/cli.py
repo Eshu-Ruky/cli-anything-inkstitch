@@ -134,3 +134,5 @@ from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E40
 root.add_command(_multihoop.multihoop, "multihoop")
 from cli_anything_inkstitch.commands import puff as _puff  # noqa: E402
 _tools.tools.add_command(_puff.puff_cmd, "puff")
+from cli_anything_inkstitch.commands import raised as _raised  # noqa: E402
+_tools.tools.add_command(_raised.raise_lettering, "raise-lettering")

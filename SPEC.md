@@ -321,6 +321,7 @@ tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <
 tools optimize-trims        --project <abs>  [--min-jump-mm 2] [--lettering [--max-connector-mm 3]] [--dry-run]   # --lettering: untrimmed connectors between same-colour letters, next letter starts at its nearest point (P7-9b)
 tools letter-spacing        --project <abs>  --add-mm <f> [--id <line-group>…] [--dry-run]   # spread letters of each text line about its centre (P7-9a)
 tools puff                  --project <abs>  --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]   # satins over 3D foam: puff settings, feathered end caps, sew last after a stop (P8-1)
+tools raise-lettering       --project <abs>  [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]   # raised satin lettering: domed satin padding (Wilcom raised satin) or puff (P8-4)
 tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 
@@ -359,6 +360,15 @@ tools puff --project <abs> --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--c
 ```
 
 Turns satin columns into puff columns (rules and sources: `embroidery/puff.py`, `skills/3d-puff/SKILL.md`). Each column gets `zigzag_spacing_mm=0.18`, contour and zigzag underlay off, one centre-walk run at 4 mm (`center_walk_underlay_repeats=1`) as the foam tack-down, pull compensation 0, no split (`max_stitch_length_mm` removed), `short_stitch_distance_mm` = 2/3 of the spacing (the 0.25 default pulls every other stitch of a straight 0.18 column in). Each open end gets a cap satin `<id>_puff_cap_start|end` sewn right after the column: its rails run across the column, the outer one 0.5 mm past the end, the inner one `--cap-depth-mm` in and tapered 20 % each side, feathered with `random_width_decrease_percent="0 40"` (second rail only); ends that run into another puff column, closed columns and pointed ends (< 1 mm) get none. Puff columns move after every other stitchable element (transform recomputed so they stay in place) and the last flat element gets `stop_after=True` (`lib/elements/element.py stop_after`) so the operator can lay the foam. Fills and runs are skipped; columns under 2 mm or over 12 mm are refused, 2-3 mm and 7-12 mm warned. Re-running rebuilds the caps. Payload `columns[]` (`id`, `narrowest_mm`, `widest_mm`, `caps[]` with `end`, `cap`, `reason`), `skipped`, `findings`, `reordered`, `stop_after`, `warnings`. Design context `puff` records foam, spacing, ids, caps and the stop. One SVG history entry plus one context entry.
+
+
+#### Raised satin lettering (P8-4)
+
+```
+tools raise-lettering --project <abs> [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]
+```
+
+Raises the satin columns of lettering lines (groups of letter groups, as `tools letter-spacing` finds them; default every line) and of `--ids`. `padded` (rules and sources: `embroidery/raised.py`): each column gets `--layers − 1` padding satins `<id>_raise_pad<k>` sewn before it, copies with `pull_compensation_percent` −10 % a side per layer below the top (a domed stack; the engine narrows a column on a negative value, measured), 0.4 mm spacing, no underlay but a centre walk on the base pad, no split, trim/stop removed; the top gets 0.3 mm spacing and no underlay. A column's padding stops 0.5 mm short of an earlier column of the same letter (cut across the column where the middle of its stitch lies on that column, never along one rail), so junctions don't stack (measured: densest cell 28 → 36/mm² unclipped, 28 clipped, on DejaVu Sans Bold "PUFF"); a column wholly on an earlier one gets no pads (`junction: true`, `pads: []`). Columns over 7 mm, split columns and columns under 1.5 mm stay flat (`flat[]`). `puff`: `tools puff` on those columns, `strict` off (columns it refuses stay flat). Payload `raised[]` (`id`, `narrowest_mm`, `widest_mm`, `pads`, `junction`), `flat`, `lines`. Re-running replaces the pads. One history entry (puff: as `tools puff`). `tools puff` keeps auto_satin travel (`inkstitch:path_type="satin-underpath"`) in a puff column's group with the puff (`travel_with_puff`).
 
 ---
 

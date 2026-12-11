@@ -58,7 +58,18 @@ starting point. Change it with `--cap-depth-mm`.
   area (the eye of an e) does not tear out cleanly; open the letter or sew
   that part flat.
 * **Puff lettering:** pick a bold block font whose strokes are 3-7 mm at the
-  chosen size. See P8-4 (raised satin lettering) for text.
+  chosen size (Wilcom: the stroke width decides, not the letter height), set
+  it with `tools text-to-satin`, then `tools raise-lettering --style puff`.
+  Strokes that run into each other get no cap at the join.
+
+## Raised satin without foam
+
+`tools raise-lettering --style padded` (default) gives lettering height
+without foam: every column sews over padding satins, each narrower than the
+one above (Wilcom "Raised satin": 3-4 layers, 0.3 mm top spacing, 7 mm or
+narrower, no underlay). Padding stops short of a column it runs onto, so an
+F's junctions don't stack thread. Use it where foam is impractical (small
+text, knits) or for a softer, rounded look; check `tools density-map`.
 
 ## Foam and machine
 

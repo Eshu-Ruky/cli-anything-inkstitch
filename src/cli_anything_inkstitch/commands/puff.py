@@ -112,6 +112,19 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
     can be laid. Widths outside 3-7 mm are warned, under 2 or over 12 mm
     refused. Re-running replaces the caps. One history entry.
     """
+    wanted = [s.strip() for s in ids_csv.split(",") if s.strip()]
+    if not wanted:
+        raise UserError("give --ids")
+    emit(ctx, run_puff(ctx, project_path, wanted, foam_mm=foam_mm, spacing_mm=spacing_mm,
+                       cap_depth_mm=cap_depth_mm, no_caps=no_caps, no_stop=no_stop,
+                       dry_run=dry_run, command=f"tools puff --ids {ids_csv}"))
+
+
+def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_depth_mm=None,
+             no_caps=False, no_stop=False, dry_run=False, command="tools puff",
+             strict=True) -> dict:
+    """The puff itself (tools puff, tools raise-lettering --style puff).
+    strict: raise when no column can be puffed; else report it."""
     from cli_anything_inkstitch.commands.document import _ensure_context, _record_session_change
     from cli_anything_inkstitch.commands.tools import _satin_colour
     from cli_anything_inkstitch.embroidery import puff as pf
@@ -124,9 +137,6 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
 
     spacing = spacing_mm or pf.SPACING_MM
     depth = cap_depth_mm or pf.CAP_DEPTH_MM
-    wanted = [s.strip() for s in ids_csv.split(",") if s.strip()]
-    if not wanted:
-        raise UserError("give --ids")
     schema = load_schema()
     st = schema["stitch_types"]["satin_column"]
     satin_vals = pf.satin_settings(spacing)
@@ -178,6 +188,10 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
                 continue
             columns.append({"id": sid, "elem": elem, "rails": rails, "mm_local": mm_local,
                             "narrowest_mm": round(narrow, 2), "widest_mm": round(wide, 2)})
+        if not columns and not strict:
+            return {"dry_run": dry_run, "columns": [], "skipped": skipped,
+                    "findings": findings, "reordered": False, "stop_after": None,
+                    "warnings": []}
         if not columns:
             raise UserError("no column can be puffed: " + "; ".join(
                 f"{s['id']}: {s['reason']}" for s in skipped))
@@ -209,8 +223,19 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
         # order: every flat element first, then each puff column and its caps
         puff_ids = {c["id"] for c in columns}
         order = _stitchables(root)
-        flats = [e for e in order if e.get("id") not in puff_ids]
-        first_puff = min(order.index(c["elem"]) for c in columns)
+        # auto_satin's travel runs (inkstitch:path_type="satin-underpath",
+        # written by the engine's satin router, lib/stitches/auto_satin.py
+        # _route_single_satin and name_elements; the marker its own
+        # lib/extensions/select_elements.py selects them by) in a puff
+        # column's group travel under the puff: they sew with it after the
+        # stop, not with the flat part
+        parents = [c["elem"].getparent() for c in columns]
+        companions = {e.get("id") for e in order if e.get("id") not in puff_ids
+                      and e.get(qname("path_type")) == "satin-underpath"
+                      and any(e.getparent() is p for p in parents)}
+        block = [e for e in order if e.get("id") in puff_ids | companions]
+        flats = [e for e in order if e.get("id") not in puff_ids | companions]
+        first_puff = order.index(block[0])
         moved = bool(flats) and order.index(flats[-1]) > first_puff
 
         ctx_obj = _ensure_context(proj)
@@ -223,6 +248,7 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
                                     for r in c["caps"]]} for c in columns],
             "skipped": skipped, "findings": findings,
             "reordered": moved, "stop_after": stop_on,
+            "travel_with_puff": sorted(companions),
         }
         warnings = []
         if foam_mm > pf.FOAM_MAX_MM:
@@ -238,8 +264,14 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
                     and prev["stop_after"] in by_id:
                 by_id[prev["stop_after"]].attrib.pop(qname("stop_after"), None)
             anchor = flats[-1] if moved else None
-            for c in columns:
-                elem = c["elem"]
+            by_col = {c["id"]: c for c in columns}
+            for elem in block:
+                c = by_col.get(elem.get("id"))
+                if c is None:                    # a companion run
+                    if anchor is not None:
+                        _move_after(elem, anchor)
+                        anchor = elem
+                    continue
                 for k, v in satin_vals.items():
                     if v == "":
                         elem.attrib.pop(qname(k), None)
@@ -268,7 +300,7 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
             if stop_on:
                 by_id[stop_on].set(qname("stop_after"), "True")
             after_xml = etree.tostring(root).decode("utf-8")
-            push(proj.history, make_entry(command=f"tools puff --ids {ids_csv}",
+            push(proj.history, make_entry(command=command,
                                           patch=document_replace(before_xml, after_xml)))
             # the design context remembers the puff (worksheet, re-runs);
             # its own history entry, as document set-fabric does
@@ -279,7 +311,7 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
                                                            if c in {e.get("id") for e in root.iter()
                                                                     if isinstance(e.tag, str)}}),
                                "stop_after": stop_on}
-            _record_session_change(proj, f"tools puff --ids {ids_csv}",
+            _record_session_change(proj, command,
                                    {"context": before_ctx}, {"context": dict(ctx_obj)})
             new_ids = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
             for sid in list(puff_ids) + caps + ([stop_on] if stop_on else []):
@@ -297,4 +329,4 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
         payload["warnings"] = warnings
         payload["next"] = ("preview the plan: puff sews last after a stop; sew a test on "
                            "the real foam and fabric (skills/3d-puff)")
-    emit(ctx, payload)
+    return payload

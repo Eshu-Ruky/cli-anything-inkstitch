@@ -313,3 +313,16 @@ class TestEngine:
         # one thread colour: only the stop can pause the machine (DST writes
         # a stop as a colour change)
         assert changes("stop") == changes("nostop", "--no-stop") + 1
+
+
+class TestCompanions:
+    def test_satin_router_travel_moves_with_the_puff(self, tmp_path):
+        body = ('<g id="letter">' + _col("p") +
+                '<path id="run" d="M6,12 L20,12" fill="none" stroke="#1565c0" '
+                'stroke-width="0.3" inkstitch:path_type="satin-underpath"/></g>' +
+                _col("flat", y=30, colour="#cc0000"))
+        proj, svg = _project(tmp_path, body)
+        out = _puff(proj, "--ids", "p")
+        assert out["travel_with_puff"] == ["run"] and out["stop_after"] == "flat"
+        order = [i for i in _ids(svg) if i in ("flat", "p", "run")]
+        assert order == ["flat", "p", "run"]
