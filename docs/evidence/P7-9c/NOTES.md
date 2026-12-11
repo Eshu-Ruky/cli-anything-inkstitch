@@ -161,6 +161,14 @@ measurement controls. Two engine-backed differentials:
 * Non-tatami fills (contour, meander, circular, guided) are cut straight.
   They have no straight rows to stagger by; a sew-out would tell whether
   they need it.
+* The 4-way corner where both seams cross (Ruky's review). Fill thread is
+  stacked four deep over 3 mm² with every hooping on target, and over
+  9 mm² (about 3 × 3 mm) when hoopings 2 to 4 land 1.5 mm off towards
+  hooping 1 in x and y. Three deep covers 6 and 13 mm². Measured on
+  engine CSVs, 0.4 mm thread, 20 × 20 mm window. Feel it on the test
+  sew. If it is stiff or deflects the needle, cut the corner so only two
+  pieces overlap there (shrink the later pieces' overlap inside the
+  crossing square).
 * Sew-out on Ruky's machine: deliberately offset the second hooping by
   ~1.5 mm and compare old against staggered. This is the only real proof of
   "less visible".
