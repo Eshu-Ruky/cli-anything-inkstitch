@@ -322,3 +322,143 @@ def check_scale_drift(tool_name: str, before, after, tolerance: float) -> None:
                 "at 96 px/inch) so the correction transform is the identity, "
                 "and re-run."
             )
+
+
+# ---------------------------------------------------------------- P6-6 resize
+
+# Root children that are not art: never scaled (defs holds the command-marker
+# symbols, drawn at a fixed size; see scale_design).
+_NOT_ART_TOP = {"defs", "metadata", "namedview", "style", "title", "desc", "script"}
+
+
+def mm_per_user_unit(root) -> float:
+    """mm per user unit as the engine resolves it (doc scale / PIXELS_PER_MM)."""
+    scale = document_scale(root)
+    sx = scale[0] if scale else 1.0
+    return sx / PIXELS_PER_MM
+
+
+def _engine_stroke_scale(m) -> float:
+    """lib/elements/element.py EmbroideryElement.stroke_scale: the mean length
+    of the transformed unit x and y vectors (translation removed)."""
+    import math
+    a, b, c, d, _e, _f = m
+    return (math.hypot(a, b) + math.hypot(c, d)) / 2.0
+
+
+def _inherited_style(elem, prop: str) -> str | None:
+    """A presentation property as the cascade resolves it (style beats the
+    attribute; the nearest ancestor that sets it wins)."""
+    node = elem
+    while node is not None and isinstance(node.tag, str):
+        for decl in (node.get("style") or "").split(";"):
+            k, _, v = decl.partition(":")
+            if k.strip() == prop and v.strip():
+                return v.strip()
+        if node.get(prop):
+            return node.get(prop).strip()
+        node = node.getparent()
+    return None
+
+
+def _set_style(elem, prop: str, value: str) -> None:
+    decls = [d for d in (elem.get("style") or "").split(";") if d.strip()]
+    decls = [d for d in decls if d.partition(":")[0].strip() != prop]
+    decls.append(f"{prop}:{value}")
+    elem.set("style", ";".join(decls))
+    if prop in elem.attrib:
+        del elem.attrib[prop]
+
+
+def _scale_length_attr(value: str | None, s: float) -> str | None:
+    if not value:
+        return value
+    m = _LENGTH_RE.match(value)
+    if not m:
+        return value
+    return f"{float(m.group(1)) * s:.6g}{m.group(2)}"
+
+
+def scale_design(tree, s: float) -> dict:
+    """Scale the whole design uniformly by ``s`` about the user-unit origin,
+    canvas included, so the engine re-stitches the new size (P6-6).
+
+    The stitch density does not scale: every engine length param is in mm
+    (tools/svg_scale.py makes the same point for the .rde converter), so
+    scaling the ELEMENTS leaves the engine to lay the same spacing over the
+    new shape. What a resize does change is every decision that was made from
+    a width (underlay, pull compensation, satin spacing, split); that is
+    embroidery/resize.py's job, not this function's.
+
+    Engine facts this preserves (each with its reader):
+
+    * stroke width: ``lib/elements/element.py stroke_width`` = declared
+      ``stroke-width`` x ``stroke_scale`` (the transform's mean axis scale).
+      Baking a path's transform away drops that factor, so the baked path's
+      ``stroke-width`` is multiplied by it. A zigzag stroke uses it as its
+      width (``lib/elements/stroke.py``) and a satin under the satin threshold
+      sews as running stitch by it (``Stroke`` line ``stroke_width <=
+      satin_threshold``), so it must follow the geometry.
+    * command markers: ``lib/commands.py Command.parse_command`` takes the
+      target point from the ``<use>``'s x/y through its transform. The point
+      moves with the design; the icon keeps its size (as tools/svg_scale.py
+      keeps defs unscaled).
+    * the canvas: width/height and viewBox scale together, so the engine's
+      document scale (``lib/svg/units.py get_viewbox_transform``) is unchanged
+      and mm params keep meaning mm.
+
+    Returns {"scale", "baked_paths", "strokes_rescaled", "commands_moved"}.
+    """
+    from lxml import etree as _etree
+    from cli_anything_inkstitch.svg.geometry import (
+        apply_matrix, ctm_for, matrix_multiply, parse_transform)
+
+    if not s > 0:
+        raise ValueError("scale must be positive")
+    root = tree.getroot()
+
+    def local(e) -> str:
+        return _etree.QName(e.tag).localname if isinstance(e.tag, str) else ""
+
+    tops = [c for c in root if isinstance(c.tag, str) and local(c) not in _NOT_ART_TOP]
+    # what each leaf looks like to the engine before the change
+    strokes, uses = [], []
+    for top in tops:
+        for el in top.iter():
+            if not isinstance(el.tag, str) or in_nonrendered_container(el):
+                continue
+            if local(el) == "path":
+                sw = _inherited_style(el, "stroke-width")
+                if sw is not None or _inherited_style(el, "stroke") not in (None, "none"):
+                    px = parse_doc_length_px(sw or "1")
+                    if px is not None:
+                        strokes.append((el, px * _engine_stroke_scale(ctm_for(el))))
+            elif local(el) == "use" and (el.get("{http://www.w3.org/1999/xlink}href")
+                                          or el.get("href") or "").startswith("#inkstitch_"):
+                m = ctm_for(el)
+                xy = (float(el.get("x", 0)), float(el.get("y", 0)))
+                uses.append((el, m, apply_matrix(m, *xy), xy))
+
+    scale_m = (s, 0.0, 0.0, s, 0.0, 0.0)
+    for top in tops:
+        composed = matrix_multiply(scale_m, parse_transform(top.get("transform")))
+        top.set("transform", "matrix(%s)" % ",".join(f"{v:.10g}" for v in composed))
+    baked = bake_transforms(tree)
+
+    for el, width_px in strokes:
+        _set_style(el, "stroke-width", f"{width_px * s:.6g}")
+    for el, m, (px, py), (x, y) in uses:
+        a, b, c, d, _e, _f = m
+        tx, ty = s * px, s * py
+        e = tx - (a * x + c * y)
+        f = ty - (b * x + d * y)
+        el.set("transform", "matrix(%s)" % ",".join(f"{v:.10g}" for v in (a, b, c, d, e, f)))
+
+    for attr in ("width", "height"):
+        if root.get(attr):
+            root.set(attr, _scale_length_attr(root.get(attr), s))
+    vb = (root.get("viewBox") or "").replace(",", " ").split()
+    if len(vb) == 4:
+        root.set("viewBox", " ".join(f"{float(v) * s:.6g}" for v in vb))
+    return {"scale": s, "baked_paths": baked, "strokes_rescaled": len(strokes),
+            "commands_moved": len(uses)}

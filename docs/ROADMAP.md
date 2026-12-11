@@ -118,7 +118,8 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
 - [x] **P6-3** Brand profiles (colors, fonts, defaults). *Needs: P5-4* — done 2026-12-10 (PR pending): `brand create/list/show/apply`; the brand's threads become an Ink/Stitch palette in Inkscape's palettes folder, so `brand apply` recolors in brand threads and exports name them (engine threadlist test); brand context and `font batch --brand` defaults. embroidery/brand.py
 - [ ] **P6-4** Named styles/templates (reusable parameter sets). *Needs: P6-3*
 - [ ] **P6-5** Colorways: multiple thread schemes per design, export each. *Needs: P6-3*
-- [ ] **P6-6** Resize with recalculation of density, underlay, and compensation. *Needs: P5-4*
+- [x] **P6-6** Resize with recalculation of density, underlay, and compensation. *Needs: P5-4* — done 2026-12-11 (PR pending): `document resize` scales geometry and canvas (density stays: engine lengths are mm; stroke widths and command markers follow) and recalculates satin underlay, split, spacing and pull compensation, fill underlay and ripple line counts where they follow the size rules, keeping hand-set values; engine differentials in tests/test_resize.py; docs/evidence/P6-6
+- [ ] **P6-6a** `params auto-spacing` judges a split satin by min(width, split), but the engine's default split sews equal parts (`lib/stitches/running_stitch.py split_segment_even_dist`: a 10 mm column split at 7 sews two 5 mm stitches), so it closes split satins to the wide band's 0.36 mm. On the 2x round_patch border that gave a density error (36/mm², limit 35) at the ring seam. `document resize` already uses `embroidery/spacing.py sewn_length_mm`; switch auto-spacing to it and update its split test. Found in P6-6. *Needs: P6-6*
 - [ ] **P6-7** Import own pre-digitized letters as a font with baseline/spacing alignment. *Needs: P6-2*
 - [ ] **P6-8** ✅ **Gate:** Make 5 personalized cap files from a name list. *Needs: P6-1 … P6-7*
 

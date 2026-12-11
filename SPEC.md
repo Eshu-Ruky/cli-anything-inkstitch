@@ -198,6 +198,7 @@ document list-palettes                                            # palette name
 document set-collapse-len   --project <abs>  --mm <f>            # default 3.0
 document set-min-stitch-len --project <abs>  --mm <f>            # default 0.1
 document json       --project <abs>                              # dump raw project JSON
+document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 ```
 
 **Reads**: project JSON, SVG.
