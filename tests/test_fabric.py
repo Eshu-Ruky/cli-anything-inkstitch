@@ -134,8 +134,9 @@ class TestCommand:
         r = _cli("document", "resize", "--project", proj, "--scale", "0.3")
         d = json.loads(r.output)
         assert d["fabric"] == "fleece" and d["fabric_source"] == "project"
-        a = _attrs(svg, "c")      # 1.2 mm now: fleece's centre walk, fleece comp kept
-        assert a["center_walk_underlay"] == "true" and a["pull_compensation_mm"] == "0.3"
+        a = _attrs(svg, "c")      # 1.2 mm now: fleece's centre walk; under 2 mm on pile the
+        # comp is capped at 0.25 a side (P7-9a)
+        assert a["center_walk_underlay"] == "true" and a["pull_compensation_mm"] == "0.25"
 
     def test_unknown_fabric_and_list(self, tmp_path):
         proj, _ = _project(tmp_path, FILL)

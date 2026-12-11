@@ -194,3 +194,172 @@ def apply_trim_economy(tree, plan: list[dict]) -> int:
             if e.attrib.pop(f"{{{INK_NS}}}trim_after", None) is not None:
                 removed += 1
     return removed
+
+
+# --- Lettering connectors (P7-9 review: "19 trims across 17 characters") ---
+#
+# A trim between two letters of one colour costs a tie-off, a tie-in, the
+# trim itself and a short tail on the back. Lettering digitizers leave the
+# connector between adjacent letters untrimmed when it is short: Wilcom's
+# lettering advice raises "trim if next connector" to 3 mm or more
+# (help.wilcom.com "Reducing the number of trims for lettering"); Eagle
+# Digitizing trims only jumps over 2 mm. 3 mm is also the engine's own
+# `collapse_len` default (lib/stitch_plan/stitch_plan.py
+# stitch_groups_to_stitch_plan collapse_len, metadata collapse_len_mm): a
+# connector under it is sewn as one stitch, not a jump, so the machine never
+# sees a jump there to trim or leave hanging.
+#
+# Routing: the next letter starts at its point nearest the last stitch
+# instead of its drawn start, and the engine walks under the column to the
+# drawn start (satin_column.py start_point / _connect_stitch_group_with_point,
+# start_at_nearest_point, default True; fill_stitch.py get_starting_point
+# takes the previous stitch). shapes-to-satin turns start_at_nearest_point off
+# after a trim so each column starts exactly where it was drawn; with the trim
+# gone it goes back to the engine's nearest start.
+
+LETTER_CONNECTOR_MM = 3.0
+
+
+def _shape_of(elem):
+    """The sewn area of a satin (rails ring) or fill, in root px (shapely)."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    d = elem.get("d")
+    if not d:
+        return None
+    d = transform_d(d, ctm_for(elem))
+    is_satin = (elem.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+    subs = _subpaths(d)
+    if is_satin and len(subs) >= 2:
+        a, b = _flatten(subs[0]), _flatten(subs[1])
+        if len(a) < 2 or len(b) < 2:
+            return None
+        if math.dist(a[0], b[0]) > math.dist(a[0], b[-1]):
+            b = list(reversed(b))          # engine reverse_rails "automatic"
+        poly = Polygon(a + list(reversed(b))).buffer(0)
+        return poly if not poly.is_empty else None
+    if _is_filled(elem):
+        from cli_anything_inkstitch.embroidery.coverage import _fill_area
+        g = _fill_area(d)
+        return g if g is not None and not g.is_empty else None
+    return None
+
+
+def _is_filled(elem) -> bool:
+    style = elem.get("style") or ""
+    m = re.search(r"(?:^|;)\s*fill:\s*([^;]+)", style)
+    fill = m.group(1).strip() if m else elem.get("fill")
+    return bool(fill) and fill != "none"
+
+
+def _satin_exit(elem):
+    """Where a satin with a fixed end finishes: the end of its centre line
+    (the midpoint of the rail ends; satin_column.py offset_center_line)."""
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    d = transform_d(elem.get("d") or "", ctm_for(elem))
+    subs = _subpaths(d)
+    if len(subs) < 2:
+        return None
+    a, b = _flatten(subs[0]), _flatten(subs[1])
+    if len(a) < 2 or len(b) < 2:
+        return None
+    if math.dist(a[0], b[0]) > math.dist(a[0], b[-1]):
+        b = list(reversed(b))
+    return ((a[-1][0] + b[-1][0]) / 2, (a[-1][1] + b[-1][1]) / 2)
+
+
+def _end_is_fixed(elem) -> bool:
+    return (elem.get(f"{{{INK_NS}}}end_at_nearest_point") or "").lower() == "false"
+
+
+def plan_letter_connectors(tree, *, max_connector_mm: float = LETTER_CONNECTOR_MM,
+                           mm_per_px: float = 25.4 / 96.0) -> list[dict]:
+    """For every trim between two same-colour satins/fills, the connector the
+    engine would sew if the next one started at its nearest point.
+
+    Only pairs whose exit is known exactly are considered: a satin whose end
+    is fixed (end_at_nearest_point off, the shapes-to-satin one-pass default)
+    or carries an ending_point command. Records:
+      {"id", "next", "action": "route"|"keep", "connector_mm", "reason"}
+    """
+    from shapely.geometry import Point
+
+    from cli_anything_inkstitch.embroidery.sequence import is_laydown
+
+    plan_ids = {r["id"]: r for r in plan_trim_economy(tree, min_jump_mm=0.0)}
+    root = tree.getroot()
+    elems = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
+    seq_ids = [e.get("id") for e in root.iter()
+               if isinstance(e.tag, str) and e.get("id") in plan_ids]
+    out = []
+    # successor of each trimmed element in stitch order: rebuild like plan_trim_economy
+    order = [e for e in root.iter() if isinstance(e.tag, str) and e.get("id") and e.get("d")
+             and etree.QName(e.tag).localname == "path"]
+    pos = {e.get("id"): i for i, e in enumerate(order)}
+    for tid in seq_ids:
+        rec = plan_ids[tid]
+        elem = elems[tid]
+        i = pos.get(tid)
+        nxt = None
+        if i is not None:
+            for cand in order[i + 1:]:
+                if cand.get("id") in plan_ids or _shape_of(cand) is not None \
+                        or (cand.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true":
+                    nxt = cand
+                    break
+                if (cand.get("style") or "").find("stroke") >= 0:
+                    nxt = cand
+                    break
+        row = {"id": tid, "next": nxt.get("id") if nxt is not None else None}
+        if rec.get("reason") == "color change" or nxt is None:
+            row.update(action="keep", connector_mm=None, reason=rec.get("reason") or "last element")
+        elif is_laydown(elem) or is_laydown(nxt):
+            row.update(action="keep", connector_mm=None, reason="laydown")
+        elif _thread_color(nxt) != _thread_color(elem):
+            row.update(action="keep", connector_mm=None, reason="color change")
+        else:
+            is_satin = (elem.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+            exit_ = _command_point(tree, elem, "ending_point")
+            if exit_ is None and is_satin and _end_is_fixed(elem):
+                exit_ = _satin_exit(elem)
+            shape = _shape_of(nxt)
+            if exit_ is None:
+                row.update(action="keep", connector_mm=None,
+                           reason="exit not fixed (the engine picks it)")
+            elif shape is None:
+                row.update(action="keep", connector_mm=None,
+                           reason="next is not a satin or fill")
+            elif _command_point(tree, nxt, "starting_point") is not None:
+                row.update(action="keep", connector_mm=None,
+                           reason="next has a starting point command")
+            else:
+                gap = shape.distance(Point(exit_)) * mm_per_px
+                row["connector_mm"] = round(gap, 2)
+                if gap <= max_connector_mm:
+                    row.update(action="route",
+                               reason=f"next starts {gap:.1f} mm away (≤ {max_connector_mm:g} mm)")
+                else:
+                    row.update(action="keep",
+                               reason=f"next is {gap:.1f} mm away (> {max_connector_mm:g} mm)")
+        out.append(row)
+    return out
+
+
+def apply_letter_connectors(tree, plan: list[dict]) -> int:
+    """Strip the trim and let the next element start at its nearest point."""
+    root = tree.getroot()
+    elems = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
+    n = 0
+    for r in plan:
+        if r["action"] != "route":
+            continue
+        e, nxt = elems.get(r["id"]), elems.get(r["next"])
+        if e is None or nxt is None:
+            continue
+        e.attrib.pop(f"{{{INK_NS}}}trim_after", None)
+        # engine default is True (satin_column.py start_at_nearest_point)
+        nxt.attrib.pop(f"{{{INK_NS}}}start_at_nearest_point", None)
+        n += 1
+    return n

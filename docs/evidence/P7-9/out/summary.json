@@ -70,6 +70,10 @@
    },
    "sequence": {
     "moved": 2
+   },
+   "optimize_trims": {
+    "routed": [],
+    "stripped": 0
    }
   },
   "after": {
@@ -200,6 +204,10 @@
      "stripped_old_travels": 0,
      "runs_reordered": []
     }
+   },
+   "optimize_trims": {
+    "routed": [],
+    "stripped": 0
    }
   },
   "after": {
@@ -275,21 +283,37 @@
     "changed": 32,
     "kept": {}
    },
+   "letter_spacing": [
+    {
+     "id": "text0",
+     "letters": 10,
+     "width_change_mm": 3.6
+    },
+    {
+     "id": "text1",
+     "letters": 7,
+     "width_change_mm": 2.4
+    }
+   ],
    "laydown": {
     "id": "laydown",
     "pieces": [
      "laydown",
-     "laydown_part1"
+     "laydown_edge",
+     "laydown_part1",
+     "laydown_part1_edge"
     ],
     "style": "grid",
     "spacing_mm": 1.5,
     "margin_mm": 1.5,
     "bridge_mm": 1.0,
     "angle": 45.0,
+    "shape": "hull",
+    "edge": true,
     "color": "#ffffff",
     "color_source": "context garment_color",
-    "area_mm2": 676.1,
-    "approx_stitches": 300
+    "area_mm2": 843.2,
+    "approx_stitches": 374
    },
    "auto_overlap": {
     "skipped": [
@@ -353,97 +377,97 @@
       {
        "from": "text0_l0",
        "to": "text0_l1",
-       "reason": "the exit is 1.8 mm from hidden ground",
+       "reason": "the exit is 2.2 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l1",
        "to": "text0_l2",
-       "reason": "the exit is 1.3 mm from hidden ground",
+       "reason": "the exit is 1.7 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l2",
        "to": "text0_l3",
-       "reason": "the exit is 5.2 mm from hidden ground",
+       "reason": "the exit is 5.6 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l3",
        "to": "text0_l4",
-       "reason": "the exit is 5.5 mm from hidden ground",
+       "reason": "the exit is 5.9 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l4",
        "to": "text0_l5",
-       "reason": "the exit is 1.4 mm from hidden ground",
+       "reason": "the exit is 1.7 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l5",
        "to": "text0_l6",
-       "reason": "the exit is 3.2 mm from hidden ground",
+       "reason": "the exit is 3.5 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l6",
        "to": "text0_l7",
-       "reason": "the exit is 2.1 mm from hidden ground",
+       "reason": "the exit is 2.5 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l7",
        "to": "text0_l8",
-       "reason": "the exit is 5.5 mm from hidden ground",
+       "reason": "the exit is 5.9 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0_l8",
        "to": "text0_l9",
-       "reason": "the exit is 2.4 mm from hidden ground",
+       "reason": "the exit is 2.8 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l0",
        "to": "text1_l1",
-       "reason": "the exit is 3.8 mm from hidden ground",
+       "reason": "the exit is 4.2 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l1",
        "to": "text1_l2",
-       "reason": "the exit is 2.5 mm from hidden ground",
+       "reason": "the exit is 2.9 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l2",
        "to": "text1_l3",
-       "reason": "the exit is 8.3 mm from hidden ground",
+       "reason": "the exit is 8.7 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l3",
        "to": "text1_l4",
-       "reason": "the exit is 4.4 mm from hidden ground",
+       "reason": "the exit is 4.8 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l4",
        "to": "text1_l5",
-       "reason": "the exit is 5.8 mm from hidden ground",
+       "reason": "the exit is 6.2 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text1_l5",
        "to": "text1_l6",
-       "reason": "the exit is 4.3 mm from hidden ground",
+       "reason": "the exit is 4.7 mm from hidden ground",
        "trimmed": true
       },
       {
        "from": "text0",
        "to": "text1",
-       "reason": "the exit is 18.8 mm from hidden ground",
+       "reason": "the exit is 19.1 mm from hidden ground",
        "trimmed": false
       }
      ],
@@ -451,32 +475,72 @@
      "stripped_old_travels": 0,
      "runs_reordered": []
     }
+   },
+   "optimize_trims": {
+    "routed": [
+     [
+      "text0_l1_c1",
+      "text0_l2_c0",
+      1.19
+     ],
+     [
+      "text0_l4_c2",
+      "text0_l5_c0",
+      1.17
+     ],
+     [
+      "text0_l5_c0",
+      "autosatin8339",
+      2.6
+     ],
+     [
+      "autosatin267",
+      "text0_l7_c0",
+      1.97
+     ],
+     [
+      "text0_l9_c0",
+      "text0_l9_c1",
+      2.54
+     ],
+     [
+      "autosatin7967",
+      "text1_l1_c0",
+      1.47
+     ],
+     [
+      "text1_l1_c0",
+      "text1_l2_c0",
+      2.44
+     ]
+    ],
+    "stripped": 7
    }
   },
   "after": {
-   "stitches": 2055,
+   "stitches": 2142,
    "decoded": {
-    "stitches": 2055,
-    "trims": 19,
+    "stitches": 2142,
+    "trims": 12,
     "color_changes": 1,
-    "jumps": 24,
+    "jumps": 19,
     "longest_thread_mm": 3.11,
     "bounding_box": {
-     "min_x_mm": -29.4,
+     "min_x_mm": -31.2,
      "min_y_mm": -10.5,
-     "max_x_mm": 29.4,
+     "max_x_mm": 31.2,
      "max_y_mm": 10.5,
-     "width_mm": 58.8,
+     "width_mm": 62.4,
      "height_mm": 21.0
     }
    },
-   "density_peak": 32.0,
+   "density_peak": 28.0,
    "density_errors": 0,
    "lint_errors": [],
    "lint_warnings": 0
   },
   "worksheet": {
-   "stitches": 2055,
+   "stitches": 2142,
    "threads": [
     {
      "index": 1,
@@ -484,7 +548,7 @@
      "number": "",
      "manufacturer": "",
      "hex": "#ffffff",
-     "stitches": 632
+     "stitches": 759
     },
     {
      "index": 2,
@@ -492,7 +556,7 @@
      "number": "",
      "manufacturer": "",
      "hex": "#222222",
-     "stitches": 1423
+     "stitches": 1383
     }
    ]
   }
@@ -530,17 +594,21 @@
     "id": "laydown",
     "pieces": [
      "laydown",
-     "laydown_part1"
+     "laydown_edge",
+     "laydown_part1",
+     "laydown_part1_edge"
     ],
     "style": "open",
     "spacing_mm": 2.0,
     "margin_mm": 1.0,
     "bridge_mm": 1.0,
     "angle": 45.0,
+    "shape": "hull",
+    "edge": true,
     "color": "#d9d9d9",
     "color_source": "context garment_color",
-    "area_mm2": 939.4,
-    "approx_stitches": 156
+    "area_mm2": 1333.1,
+    "approx_stitches": 222
    },
    "auto_overlap": {
     "skipped": [
@@ -593,15 +661,19 @@
      "stripped_old_travels": 0,
      "runs_reordered": []
     }
+   },
+   "optimize_trims": {
+    "routed": [],
+    "stripped": 0
    }
   },
   "after": {
-   "stitches": 2388,
+   "stitches": 2482,
    "decoded": {
-    "stitches": 2388,
+    "stitches": 2482,
     "trims": 2,
     "color_changes": 2,
-    "jumps": 7,
+    "jumps": 9,
     "longest_thread_mm": 4.21,
     "bounding_box": {
      "min_x_mm": -38.5,
@@ -618,7 +690,7 @@
    "lint_warnings": 0
   },
   "worksheet": {
-   "stitches": 2388,
+   "stitches": 2482,
    "threads": [
     {
      "index": 1,
@@ -626,7 +698,7 @@
      "number": "",
      "manufacturer": "",
      "hex": "#d9d9d9",
-     "stitches": 397
+     "stitches": 491
     },
     {
      "index": 2,
@@ -684,32 +756,37 @@
     "id": "laydown",
     "pieces": [
      "laydown",
+     "laydown_edge",
      "laydown_part1",
-     "laydown_part2"
+     "laydown_part1_edge",
+     "laydown_part2",
+     "laydown_part2_edge"
     ],
     "style": "grid",
     "spacing_mm": 2.0,
     "margin_mm": 1.5,
     "bridge_mm": 1.0,
     "angle": 45.0,
+    "shape": "hull",
+    "edge": true,
     "color": "#1f2a44",
     "color_source": "context garment_color",
-    "area_mm2": 2236.1,
-    "approx_stitches": 745
+    "area_mm2": 2478.1,
+    "approx_stitches": 826
    },
    "auto_overlap": {
     "skipped": [
      {
       "id": "laydown",
       "touches": [
-       "wide_fill"
+       "wide_split"
       ],
       "why": "a laydown sews under the design on purpose (P7-5)"
      },
      {
       "id": "laydown_part1",
       "touches": [
-       "wide_split"
+       "wide_fill"
       ],
       "why": "a laydown sews under the design on purpose (P7-5)"
      },
@@ -731,7 +808,7 @@
       "id": "laydown",
       "hidden_mm2": 509.02,
       "under": [
-       "wide_fill"
+       "wide_split"
       ],
       "why": "a laydown sews under the design on purpose (P7-5)"
      },
@@ -739,7 +816,7 @@
       "id": "laydown_part1",
       "hidden_mm2": 509.02,
       "under": [
-       "wide_split"
+       "wide_fill"
       ],
       "why": "a laydown sews under the design on purpose (P7-5)"
      },
@@ -763,16 +840,20 @@
      "stripped_old_travels": 0,
      "runs_reordered": []
     }
+   },
+   "optimize_trims": {
+    "routed": [],
+    "stripped": 0
    }
   },
   "after": {
-   "stitches": 4002,
+   "stitches": 4232,
    "decoded": {
-    "stitches": 4002,
+    "stitches": 4232,
     "trims": 3,
     "color_changes": 3,
-    "jumps": 296,
-    "longest_thread_mm": 14.89,
+    "jumps": 299,
+    "longest_thread_mm": 14.9,
     "bounding_box": {
      "min_x_mm": -45.3,
      "min_y_mm": -23.6,
@@ -788,7 +869,7 @@
    "lint_warnings": 0
   },
   "worksheet": {
-   "stitches": 4002,
+   "stitches": 4232,
    "threads": [
     {
      "index": 1,
@@ -796,7 +877,7 @@
      "number": "",
      "manufacturer": "",
      "hex": "#1f2a44",
-     "stitches": 1193
+     "stitches": 1423
     },
     {
      "index": 2,

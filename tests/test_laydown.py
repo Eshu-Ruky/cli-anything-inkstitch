@@ -39,7 +39,7 @@ class TestCommand:
     def test_sews_first_in_the_first_thread_and_covers_the_gap(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
         d = _lay(proj)
-        assert _ids(svg)[:3] == ["laydown", "a", "b"]
+        assert _ids(svg)[:4] == ["laydown", "laydown_edge", "a", "b"]
         assert d["laydown"]["color"] == "#c00" and d["laydown"]["style"] == "open"
         assert d["laydown"]["color_source"] == "first thread"
         assert "#00c" in d["warnings"][0]          # the margin frames b in red
@@ -54,7 +54,8 @@ class TestCommand:
     def test_no_bridge_follows_each_shape(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
         d = _lay(proj, "--bridge-mm", "0")
-        assert d["laydown"]["pieces"] == ["laydown", "laydown_part1"]   # one path per piece
+        assert d["laydown"]["pieces"] == ["laydown", "laydown_edge",          # one path per piece
+                                          "laydown_part1", "laydown_part1_edge"]
 
     def test_rerun_replaces_and_remove_and_dry_run(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
@@ -63,12 +64,12 @@ class TestCommand:
         assert d["laydown"]["area_mm2"] > 800 and svg.read_bytes() == before
         _lay(proj)
         d = _lay(proj, "--style", "grid", "--spacing-mm", "2")
-        assert d["removed"] == 1 and _ids(svg).count("laydown") == 1
+        assert d["removed"] == 2 and _ids(svg).count("laydown") == 1   # fill + its edge
         a = _attrs(svg, "laydown")
         assert a["fill_underlay"].lower() == "true" and a["fill_underlay_angle"] == "135"
         assert a["fill_underlay_row_spacing_mm"] == "2"
         d = _lay(proj, "--remove")
-        assert d["removed"] == 1 and "laydown" not in _ids(svg)
+        assert d["removed"] == 2 and "laydown" not in _ids(svg)
 
     def test_fabric_presets(self, tmp_path):
         proj, svg = _project(tmp_path, TWO)
@@ -157,12 +158,20 @@ class TestGateFindings:
     def test_separate_pieces_are_separate_paths_each_trimmed(self, tmp_path):
         proj, svg = _project(tmp_path, FAR)
         d = _lay(proj)
+        ids = ["laydown", "laydown_edge", "laydown_part1", "laydown_part1_edge"]
+        assert d["laydown"]["pieces"] == ids
+        assert _ids(svg)[:6] == ids + ["a", "b"]
+        # the fill ends at its edge's start (no trim); the edge trims before the next piece
+        for i in ("laydown_edge", "laydown_part1_edge"):
+            assert _attrs(svg, i)["trim_after"].lower() == "true"
+        for i in ("laydown", "laydown_part1"):
+            assert "trim_after" not in _attrs(svg, i)
+        d = _lay(proj, "--remove")                      # both pieces and edges go
+        assert d["removed"] == 4 and not any(i.startswith("laydown") for i in _ids(svg))
+        d = _lay(proj, "--no-edge")                     # without edges each fill trims
         assert d["laydown"]["pieces"] == ["laydown", "laydown_part1"]
-        assert _ids(svg)[:4] == ["laydown", "laydown_part1", "a", "b"]
         for i in ("laydown", "laydown_part1"):
             assert _attrs(svg, i)["trim_after"].lower() == "true"
-        d = _lay(proj, "--remove")                      # both pieces go
-        assert d["removed"] == 2 and not any(i.startswith("laydown") for i in _ids(svg))
 
     def test_sequence_never_moves_the_laydown(self, tmp_path):
         # same colour as the art: --branch used to treat it as a cover and sew it last
@@ -202,3 +211,56 @@ class TestGateFindingsEngine:
         _lay(proj)
         assert longest(ctl, "ctl") > 20          # the jump between the pieces, untrimmed
         assert longest(proj, "fix") < 10
+
+
+# ---- P7-9 review: one smooth outline per piece, with a running edge ----
+
+ELL = ('<path id="a" d="M10,10 H16 V40 H10 Z" fill="#c00"/>'
+       '<path id="b" d="M16,34 H40 V40 H16 Z" fill="#c00"/>')
+
+
+class TestShape:
+    def test_hull_is_convex_and_covers_follow(self, tmp_path):
+        out = {}
+        for shape in ("follow", "smooth", "hull"):
+            proj, svg = _project(tmp_path, ELL, name=shape)
+            d = _lay(proj, "--shape", shape, "--no-edge")
+            assert d["laydown"]["shape"] == shape
+            (poly,) = _geom(svg)
+            out[shape] = poly
+        assert out["hull"].area == pytest.approx(out["hull"].convex_hull.area, rel=0.01)
+        assert out["follow"].area < out["hull"].area * 0.75     # the L's notch stays bare
+        assert out["hull"].buffer(0.01).contains(out["follow"])
+        assert out["follow"].area <= out["smooth"].area <= out["hull"].area + 0.01
+
+    def test_edge_is_a_running_line_inside_the_piece(self, tmp_path):
+        proj, svg = _project(tmp_path, ELL)
+        _lay(proj)
+        a = _attrs(svg, "laydown_edge")
+        assert a["trim_after"].lower() == "true"
+        root = etree.parse(str(svg)).getroot()
+        e = next(x for x in root.iter() if x.get("id") == "laydown_edge")
+        assert "fill:none" in e.get("style") and "stroke:" in e.get("style")
+        from shapely.geometry import Polygon
+        from cli_anything_inkstitch.artifact.gate import flatten_path
+        (poly,) = _geom(svg)
+        ring = Polygon(flatten_path(e.get("d")))
+        assert poly.contains(ring) and poly.area - ring.area < poly.length * 0.35
+
+
+@pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+class TestShapeEngine:
+    def test_edge_sews_along_the_outline(self, tmp_path):
+        from shapely.geometry import Point
+        no, _ = _project(tmp_path, ELL, name="no")
+        _lay(no, "--no-edge")
+        ed, svg = _project(tmp_path, ELL, name="ed")
+        _lay(ed)
+        (poly,) = _geom(svg)
+        edge = poly.exterior
+
+        def near_edge(pts):   # needle points within 0.15 mm of 0.3 mm inside the outline
+            return sum(1 for x, y in pts if abs(edge.distance(Point(x, y)) - 0.3) < 0.15)
+        # the rows' ends touch the outline only every 1.5 mm; the edge adds a line
+        # of points all the way round
+        assert near_edge(_points(ed)) > near_edge(_points(no)) + 30

@@ -99,9 +99,23 @@ def _underlay_state(params: dict) -> tuple:
     return tuple(out)
 
 
-def pull_comp_for(width_mm: float, fabric_pc_mm: float) -> float:
+# Narrow columns on pile (P7-9a, from Ruky's gate review): towel's 0.5 mm a
+# side on the ~1 mm columns of 4-6 mm lettering doubled them and closed the
+# counters of "EST 2026". Compensation grows with column width (Wilcom, "Push
+# and pull compensation": ~0.15 mm at 2 mm, ~0.3 mm at 7 mm); below 2 mm the
+# pile fabrics get no more than PILE_NARROW_COMP_MM a side. A starting number,
+# not a measurement: P7-9a's towel sew-out decides it.
+PILE_FABRICS = ("towel", "fleece")
+PILE_NARROW_BELOW_MM = 2.0
+PILE_NARROW_COMP_MM = 0.25
+
+
+def pull_comp_for(width_mm: float, fabric_pc_mm: float, fabric: str | None = None) -> float:
     extra = WIDE_COMP_EXTRA_MM if width_mm >= WIDE_COMP_FROM_MM else 0.0
-    return round(fabric_pc_mm + extra, 3)
+    pc = fabric_pc_mm + extra
+    if fabric in PILE_FABRICS and width_mm < PILE_NARROW_BELOW_MM:
+        pc = min(pc, PILE_NARROW_COMP_MM)
+    return round(pc, 3)
 
 
 def fabric_spacing_base(fabric: str) -> float:
@@ -204,11 +218,11 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
         out["unmanaged"].append("pull_compensation")
     elif overwrite or raw in (None, "") or (
             pc is not None and (abs(pc - fpc_old) < EPS
-                                or abs(pc - pull_comp_for(old["median"], fpc_old)) < EPS)):
-        want = pull_comp_for(new["median"], fpc)
+                                or abs(pc - pull_comp_for(old["median"], fpc_old, fo)) < EPS)):
+        want = pull_comp_for(new["median"], fpc, fabric)
         if pc is None or abs(pc - want) > EPS:
             out["set"]["pull_compensation_mm"] = f"{want:g}"
-    elif pc is None or abs(pc - pull_comp_for(new["median"], fpc)) > EPS:
+    elif pc is None or abs(pc - pull_comp_for(new["median"], fpc, fabric)) > EPS:
         out["kept"].append("pull_compensation")
     return out
 
