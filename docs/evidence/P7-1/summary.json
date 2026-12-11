@@ -203,7 +203,7 @@
     "kept_hand_set": {},
     "unmanaged": {}
    },
-   "stitches": 1443,
+   "stitches": 1406,
    "density_peak_per_mm2": 28.0,
    "density_high": [],
    "lint_errors": []
@@ -221,7 +221,7 @@
     "kept_hand_set": {},
     "unmanaged": {}
    },
-   "stitches": 1475,
+   "stitches": 1428,
    "density_peak_per_mm2": 24.0,
    "density_high": [],
    "lint_errors": []
@@ -239,8 +239,8 @@
     "kept_hand_set": {},
     "unmanaged": {}
    },
-   "stitches": 1467,
-   "density_peak_per_mm2": 28.0,
+   "stitches": 1436,
+   "density_peak_per_mm2": 24.0,
    "density_high": [],
    "lint_errors": []
   },

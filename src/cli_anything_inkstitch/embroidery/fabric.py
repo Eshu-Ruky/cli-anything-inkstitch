@@ -26,6 +26,8 @@ never reads it, so it is not SVG metadata) and is applied element by element:
   given to tatami fills (pull_compensation_px is used by tatami_fill alone,
   skill section 6), other methods get the underlay settings only. The
   fill_underlay toggle stays with the size rule (resize.fill_underlay_for).
+  A fill under 5 mm in any dimension keeps a single underlay (no cross-hatch
+  angles or rows: skill section 12, ``SMALL_FILL_MM``).
 * running stitches: no fabric setting (P7-5 laydown handles pile fabrics).
 
 Hand-set values survive. A value is replaced only when it is unset (the
@@ -103,14 +105,37 @@ def fill_method(params: dict) -> str:
     return params.get("fill_method") or "tatami_fill"
 
 
-def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool = False) -> dict:
+# skill section 12: anything under 5 mm in any dimension is a small detail, and
+# small fills take a single underlay row, not a cross-hatch. P7-9 gate: towel's
+# cross-hatch on small_lettering's 4.9 x 6.0 mm "B", over a laydown, stacked a
+# cell to 40/mm² (24 without the fabric).
+SMALL_FILL_MM = 5.0
+CROSS_HATCH_KEYS = ("fill_underlay_angle", "fill_underlay_row_spacing_mm")
+
+
+def _preset(fabric: str, small: bool) -> dict:
+    p = dict(FILL_FABRICS.get(fabric, {}))
+    if small:
+        for k in CROSS_HATCH_KEYS:
+            p.pop(k, None)
+    return p
+
+
+def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool = False,
+                size_mm: tuple[float, float] | None = None) -> dict:
     method = fill_method(params)
     if method in NO_UNDERLAY_METHODS:
         return {"set": {}, "kept": [], "unmanaged": [f"fill_method {method}"]}
     keys = FILL_KEYS if method == "tatami_fill" else tuple(k for k in FILL_KEYS
                                                          if k not in TATAMI_ONLY)
-    return recalc_keyed(params, FILL_FABRICS.get(old_fabric, {}), FILL_FABRICS.get(fabric, {}),
-                        keys, overwrite=overwrite)
+    small = size_mm is not None and min(size_mm) < SMALL_FILL_MM
+    # the old fabric's value is matched either way, so a fill that shrank under
+    # 5 mm (or was set before this rule) still counts as following it
+    out = recalc_keyed(params, _preset(old_fabric, False), _preset(fabric, small), keys,
+                       overwrite=overwrite)
+    if small:
+        out["small_fill"] = True
+    return out
 
 
 def recalc_satin(params: dict, width: dict, fabric: str, old_fabric: str, *,
@@ -126,6 +151,23 @@ def recalc_satin(params: dict, width: dict, fabric: str, old_fabric: str, *,
     out["set"].update(short["set"])
     out["kept"] += short["kept"]
     return out
+
+
+def _fill_size_mm(elem, mm_per_uu: float):
+    """Width and height of the fill's area in mm. Not svg/geometry.py
+    path_bbox: it takes an SVG arc to its endpoint only, so a circle drawn as
+    two `A` commands measured 0 mm tall and every disc counted as a small fill
+    (P7-9 gate). transform_d normalises arcs to curves first (as P7-8 found)."""
+    from cli_anything_inkstitch.embroidery.coverage import _fill_area
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    d = elem.get("d")
+    if not d:
+        return None
+    g = _fill_area(transform_d(d, ctm_for(elem)))
+    if g is None or g.is_empty:
+        return None
+    x0, y0, x1, y1 = g.bounds
+    return ((x1 - x0) * mm_per_uu, (y1 - y0) * mm_per_uu)
 
 
 def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
@@ -148,7 +190,8 @@ def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
             r = recalc_satin(params, w, fabric, old_fabric, overwrite=overwrite,
                              thread_weight=thread_weight, percent=percent)
         elif kind == "fill":
-            r = recalc_fill(params, fabric, old_fabric, overwrite=overwrite)
+            size = _fill_size_mm(elem, mm_per_uu)
+            r = recalc_fill(params, fabric, old_fabric, overwrite=overwrite, size_mm=size)
         elif kind == "run":
             counts["run"] += 1
             continue

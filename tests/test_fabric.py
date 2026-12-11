@@ -53,6 +53,16 @@ class TestRules:
         r = fb.recalc_fill({"fill_method": "cross_stitch"}, "fleece", "standard")
         assert r["set"] == {} and r["unmanaged"]
 
+    def test_small_fill_keeps_a_single_underlay(self):
+        # skill section 12: under 5 mm in any dimension, no cross-hatch (P7-9 gate)
+        r = fb.recalc_fill({}, "fleece", "standard", size_mm=(4.9, 6.0))
+        assert set(r["set"]) == {"row_spacing_mm", "pull_compensation_mm"} and r["small_fill"]
+        big = fb.recalc_fill({}, "fleece", "standard", size_mm=(5.0, 6.0))["set"]
+        assert big["fill_underlay_angle"] == "45 -45"
+        # a fill set for fleece before, now small: the cross-hatch is taken back off
+        r = fb.recalc_fill(big, "fleece", "fleece", size_mm=(4.0, 4.0))
+        assert r["set"] == {"fill_underlay_angle": None, "fill_underlay_row_spacing_mm": None}
+
     def test_going_back_removes_what_the_fabric_added(self):
         knit = fb.recalc_fill({}, "knit", "standard")["set"]
         back = fb.recalc_fill(knit, "standard", "knit")["set"]
@@ -68,6 +78,21 @@ def _effective(attrs):
 
 
 class TestCommand:
+    def test_small_fill_in_the_document(self, tmp_path):
+        small = '<path id="s" d="M10,10 h4 v8 h-4 Z" fill="#00c" inkstitch:angle="0"/>'
+        proj, svg = _project(tmp_path, small + FILL)
+        _set(proj, "knit")
+        assert "fill_underlay_angle" not in _attrs(svg, "s")
+        assert _attrs(svg, "f")["fill_underlay_angle"] == "45 -45"
+
+    def test_disc_drawn_with_arcs_is_not_small(self, tmp_path):
+        # path_bbox takes an arc to its endpoint: this disc measured 0 mm tall
+        disc = ('<path id="c" d="M10,30 A20,20 0 0 1 50,30 A20,20 0 0 1 10,30 Z" '
+                'fill="#0a0" inkstitch:angle="0"/>')
+        proj, svg = _project(tmp_path, disc)
+        _set(proj, "knit")
+        assert _attrs(svg, "c")["fill_underlay_angle"] == "45 -45"
+
     def test_applies_to_every_element_and_stores_the_fabric(self, tmp_path):
         proj, svg = _project(tmp_path, _col("c", 5, 3) + FILL)
         d = _set(proj, "knit")
@@ -109,8 +134,9 @@ class TestCommand:
         r = _cli("document", "resize", "--project", proj, "--scale", "0.3")
         d = json.loads(r.output)
         assert d["fabric"] == "fleece" and d["fabric_source"] == "project"
-        a = _attrs(svg, "c")      # 1.2 mm now: fleece's centre walk, fleece comp kept
-        assert a["center_walk_underlay"] == "true" and a["pull_compensation_mm"] == "0.3"
+        a = _attrs(svg, "c")      # 1.2 mm now: fleece's centre walk; under 2 mm on pile the
+        # comp is capped at 0.15 a side (P7-9a)
+        assert a["center_walk_underlay"] == "true" and a["pull_compensation_mm"] == "0.15"
 
     def test_unknown_fabric_and_list(self, tmp_path):
         proj, _ = _project(tmp_path, FILL)

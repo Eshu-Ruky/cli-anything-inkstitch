@@ -916,10 +916,17 @@ def density_map(ctx, project_path, cell_mm, warn, error_, out_path):
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.option("--min-jump-mm", type=float, default=2.0, show_default=True,
               help="Jumps at or under this always walk (no trim).")
+@click.option("--lettering", is_flag=True,
+              help="Also join same-colour letters: where the next letter's nearest point "
+                   "is within --max-connector-mm of the last stitch, drop the trim and "
+                   "let the next letter start there (hidden walk to its drawn start).")
+@click.option("--max-connector-mm", type=float, default=3.0, show_default=True,
+              help="With --lettering: longest untrimmed connector between letters "
+                   "(Wilcom lettering advice; the engine's collapse_len default).")
 @click.option("--dry-run", is_flag=True,
               help="Report keep/strip decisions without changing anything.")
 @click.pass_context
-def optimize_trims(ctx, project_path, min_jump_mm, dry_run):
+def optimize_trims(ctx, project_path, min_jump_mm, lettering, max_connector_mm, dry_run):
     """Strip trim_after where the jump is short or covered by later stitching.
 
     Keeps every trim at a color change and across exposed fabric; strips
@@ -931,16 +938,43 @@ def optimize_trims(ctx, project_path, min_jump_mm, dry_run):
         plan_trim_economy,
     )
     with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        before_xml = etree.tostring(tree.getroot()).decode("utf-8")
+        routed = []
+        if lettering:
+            from cli_anything_inkstitch.embroidery.trims import (
+                apply_letter_connectors,
+                plan_letter_connectors,
+            )
+            from cli_anything_inkstitch.svg.units import mm_per_user_unit
+            mm_px = mm_per_user_unit(tree.getroot())
+            # an untrimmed connector is a stitch when shorter than the engine's
+            # collapse_len (metadata collapse_len_mm), a jump left hanging when longer
+            from cli_anything_inkstitch.svg.document import get_inkstitch_metadata
+            try:
+                collapse = float(get_inkstitch_metadata(tree, "collapse_len_mm") or 3.0)
+            except (TypeError, ValueError):
+                collapse = 3.0
+            lplan = plan_letter_connectors(tree, max_connector_mm=max_connector_mm,
+                                           mm_per_px=mm_px)
+            routed = [r for r in lplan if r["action"] == "route"]
+            apply_letter_connectors(tree, lplan)
         plan = plan_trim_economy(tree, min_jump_mm=min_jump_mm)
         stripped = [r for r in plan if r["action"] == "strip"]
         payload = {"decisions": plan,
                    "kept": len(plan) - len(stripped),
-                   "stripped": len(stripped), "dry_run": dry_run}
-        if not dry_run and stripped:
-            before_xml = etree.tostring(tree.getroot()).decode("utf-8")
+                   "stripped": len(stripped) + len(routed), "dry_run": dry_run}
+        if lettering:
+            payload["lettering"] = {"routed": routed,
+                                    "kept": [r for r in lplan if r["action"] != "route"],
+                                    "max_connector_mm": max_connector_mm}
+            if max_connector_mm > collapse:
+                payload.setdefault("warnings", []).append(
+                    f"connectors over {collapse:g} mm (collapse_len) are jumps the machine "
+                    "leaves hanging without a trim: clip them by hand")
+        if not dry_run and (stripped or routed):
             apply_trim_economy(tree, plan)
             push(proj.history, make_entry(
-                command=f"tools optimize-trims ({len(stripped)} stripped)",
+                command=f"tools optimize-trims ({len(stripped) + len(routed)} stripped)",
                 patch=document_replace(
                     before_xml,
                     etree.tostring(tree.getroot()).decode("utf-8"))))
@@ -1527,9 +1561,18 @@ def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None =
     w = sorted(widths_mm)[len(widths_mm) // 2] if widths_mm else 0.0
     bw = w if band_width_mm is None else band_width_mm   # the centre/contour band width
     pc = f["pull_comp_mm"] if pull_comp_mm is None else pull_comp_mm
+    if pull_comp_mm is None:
+        # narrow columns on pile: no more than PILE_NARROW_COMP_MM a side (P7-9a)
+        from cli_anything_inkstitch.embroidery import resize as _rz
+        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
+            pc = min(pc, _rz.PILE_NARROW_COMP_MM)
     p = {"pull_compensation_mm": f"{pc:g}"}
     if f["spacing_mm"] is not None:
-        p["zigzag_spacing_mm"] = f"{f['spacing_mm']:g}"
+        sp_mm = f["spacing_mm"]
+        from cli_anything_inkstitch.embroidery import resize as _rz
+        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
+            sp_mm = max(sp_mm, _rz.PILE_NARROW_SPACING_MM)   # lighter small text on pile
+        p["zigzag_spacing_mm"] = f"{sp_mm:g}"
     if f.get("short_inset") is not None:
         # A sharp inner-rail kink (a tail joining a ring) piles the short-stitch inset into two bare
         # wedges; the column reads better with it off, at the same density (see short_stitch_kink).
@@ -2733,19 +2776,29 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
               help="Gaps narrower than twice this are pressed down too (default 3; 0: follow "
                    "each shape).")
 @click.option("--angle", type=float, default=None, help="Row angle, degrees (default 45).")
+@click.option("--shape", type=click.Choice(["contour", "follow", "smooth", "hull"]),
+              default="contour", show_default=True,
+              help="Outline: contour = the design grown by the margin (the negative space "
+                   "stays bare; follow is the old name); smooth = notches closed; hull = one "
+                   "convex outline per separate piece.")
+@click.option("--edge/--no-edge", default=True, show_default=True,
+              help="Run a line round each piece just inside its edge (a clean edge instead "
+                   "of the rows' staircase).")
 @click.option("--color", default=None,
-              help="Thread colour (default: the design's first thread, no colour change).")
+              help="Thread colour (default: the garment colour from the context "
+                   "(garment_color, fabric_color, cap_color), else the design's first thread).")
 @click.option("--remove", is_flag=True, help="Remove the laydown.")
 @click.option("--dry-run", is_flag=True, help="Report, write nothing.")
 @click.pass_context
-def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, color, remove,
-            dry_run):
+def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, shape, edge,
+            color, remove, dry_run):
     """Sew a light open fill under the design first, so it sits on top of pile (P7-5).
 
     For towels, fleece and chunky knits: the laydown (knockdown) presses the
     pile flat before the design, so letters don't sink. It covers the design's
-    footprint grown by a margin, gaps between letters included, and replaces
-    any laydown this command added before. Defaults follow the project fabric
+    footprint grown by a margin (one path per separate piece, each trimmed
+    after), and replaces any laydown this command added before. `tools
+    sequence` never moves it. Defaults follow the project fabric
     (`document set-fabric`).
     """
     from cli_anything_inkstitch.binary import installed_version
@@ -2762,9 +2815,10 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, c
             raise UserError("project has no SVG; run `document open --svg` first")
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
-        old = [e for e in root.iter() if isinstance(e.tag, str) and e.get("id") == ld.LAYDOWN_ID]
+        old = [e for e in root.iter() if isinstance(e.tag, str) and ld.is_laydown_id(e.get("id"))]
         for e in old:
             e.getparent().remove(e)
+            proj.elements.pop(e.get("id"), None)
         fabric = (proj.session.get("context") or {}).get("fabric")
         p_style, p_spacing, p_margin = ld.preset(fabric)
         style = style or p_style
@@ -2786,49 +2840,83 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, c
             geom = ld.footprint(root, mm, margin_mm=margin_mm, bridge_mm=bridge_mm)
             if geom is None or geom.is_empty:
                 raise UserError("could not find the design's footprint")
+            geom = ld.silhouette(geom, shape, mm)
             first = targets[0][0]
+            from cli_anything_inkstitch.embroidery.sequence import paints
+            ctx_ = proj.session.get("context") or {}
+            color_source = "option" if color else None
             if color is None:
-                from cli_anything_inkstitch.svg.units import _inherited_style
-                for prop in ("fill", "stroke"):
-                    v = _inherited_style(first, prop) or first.get(prop)
-                    if v and v != "none" and not v.startswith("url("):
-                        color = v
+                # the garment's colour when it is known: the margin past the art
+                # shows, and in the garment's colour it disappears (one more colour
+                # change). P7-9 gate: in the first thread (purple) the margin
+                # framed the orange flower in purple stubs.
+                for k in ("garment_color", "fabric_color", "cap_color"):
+                    if ctx_.get(k):
+                        color, color_source = str(ctx_[k]), f"context {k}"
                         break
-                color = color or "#000000"
+            if color is None:
+                color = (paints(first) or ["#000000"])[0]
+                color_source = "first thread"
+            others = sorted({c for e, _k in targets for c in paints(e)
+                             if c.lower() != color.lower()})
             # a root child placed before the top-level branch that holds the first art
             # element: it sews first (iterate_nodes: document order) and needs no transform
             top = first
             while top.getparent() is not root:
                 top = top.getparent()
-            el = etree.Element(f"{{{SVG_NS}}}path")
-            el.set("id", ld.LAYDOWN_ID)
-            el.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL)
-            el.set("d", ld.to_d(geom))
-            el.set("style", f"fill:{color};stroke:none")
-            top.addprevious(el)
             schema = load_schema(prefer_version=installed_version(
                 ctx.obj.get("binary_override") if ctx.obj else None))
-            _apply_params_to_element(el, None, ld.params(style, spacing_mm, angle), schema,
-                                     force=True)
-            proj.elements.setdefault(ld.LAYDOWN_ID, {})["set_params"] = set_params_on(el)
-            proj.elements[ld.LAYDOWN_ID]["stitch_type"] = "auto_fill"
+            ids = []
+            for n, piece in enumerate(ld.pieces(geom)):
+                el = etree.Element(f"{{{SVG_NS}}}path")
+                pid = ld.LAYDOWN_ID if n == 0 else f"{ld.LAYDOWN_ID}_part{n}"
+                el.set("id", pid)
+                el.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL)
+                el.set("d", ld.to_d(piece))
+                el.set("style", f"fill:{color};stroke:none")
+                top.addprevious(el)
+                _apply_params_to_element(el, None, ld.params(style, spacing_mm, angle), schema,
+                                         force=True)
+                proj.elements.setdefault(pid, {})["set_params"] = set_params_on(el)
+                proj.elements[pid]["stitch_type"] = "auto_fill"
+                ids.append(pid)
+                ed = ld.edge_d(piece, mm) if edge else None
+                if ed:
+                    # the fill ends nearest the edge's start (fill_stitch.py
+                    # get_ending_point), so only the edge carries the trim
+                    el.attrib.pop("{http://inkstitch.org/namespace}trim_after", None)
+                    proj.elements[pid]["set_params"] = set_params_on(el)
+                    eid = f"{pid}_edge"
+                    e2 = etree.Element(f"{{{SVG_NS}}}path")
+                    e2.set("id", eid)
+                    e2.set(f"{{{INKSCAPE_NS}}}label", ld.LAYDOWN_LABEL + " edge")
+                    e2.set("d", ed)
+                    e2.set("style", f"fill:none;stroke:{color};stroke-width:0.26")
+                    top.addprevious(e2)
+                    _apply_params_to_element(e2, None, {"trim_after": "true"}, schema,
+                                             force=True)
+                    proj.elements.setdefault(eid, {})["set_params"] = set_params_on(e2)
+                    proj.elements[eid]["stitch_type"] = "running_stitch"
+                    ids.append(eid)
             area_mm2 = geom.area * mm * mm
             payload["laydown"] = {
-                "id": ld.LAYDOWN_ID, "style": style, "spacing_mm": spacing_mm,
+                "id": ld.LAYDOWN_ID, "pieces": ids, "style": style, "spacing_mm": spacing_mm,
                 "margin_mm": margin_mm, "bridge_mm": bridge_mm, "angle": angle,
-                "color": color, "area_mm2": round(area_mm2, 1),
+                "shape": shape, "edge": edge, "color": color, "color_source": color_source, "area_mm2": round(area_mm2, 1),
                 # rough: one stitch per 3 mm of row (the default max stitch length) per row
                 "approx_stitches": int(area_mm2 / spacing_mm / 3.0 * (2 if style == "grid" else 1)),
             }
+            if color_source == "first thread" and others:
+                payload["warnings"] = [
+                    f"the laydown's {margin_mm:g} mm margin shows in {color} around art of "
+                    f"other colours ({', '.join(others[:6])}); sew it in the garment's colour: "
+                    "--color, or document set-context --set garment_color=#rrggbb"]
         if (not remove or old) and not dry_run:   # dry run: open_project saves nothing
-            if True:
-                if remove:
-                    proj.elements.pop(ld.LAYDOWN_ID, None)
-                push(proj.history, make_entry(
-                    command="tools laydown" + (" --remove" if remove else ""),
-                    patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
-        payload["next"] = ("preview the plan: the laydown sews first, in the design's first "
-                           "thread; on towels add a water-soluble topping too")
+            push(proj.history, make_entry(
+                command="tools laydown" + (" --remove" if remove else ""),
+                patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        payload["next"] = ("preview the plan: the laydown sews first; on towels add a "
+                           "water-soluble topping too")
         emit(ctx, payload)
 
 
@@ -2924,3 +3012,77 @@ def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, verif
     """
     _overlap_run(ctx, project_path, "knockout", ids, fabric, margin_mm, dry_run,
                  verify=verify, min_area_mm2=min_area_mm2)
+
+# --- P7-9a: wider letter spacing for small text on pile (Ruky's gate review) -------------------
+
+def _letter_lines(root, ids=None):
+    """Groups whose children are letter groups (one character each, by
+    inkscape:label): our lettering (text0 > text0_l0 "B", ...) and the
+    engine's lettering lines alike. Returns [(line, [letter groups])]."""
+    from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS
+    lab = f"{{{INKSCAPE_NS}}}label"
+    out = []
+    for g in root.iter(f"{{{SVG_NS}}}g"):
+        if ids and g.get("id") not in ids:
+            continue
+        kids = [k for k in g if isinstance(k.tag, str) and etree.QName(k.tag).localname == "g"]
+        letters = [k for k in kids if len((k.get(lab) or "").strip()) == 1]
+        if len(letters) >= 2 and len(letters) == len(kids):
+            out.append((g, letters))
+    return out
+
+
+@tools.command("letter-spacing")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--add-mm", type=float, required=True,
+              help="Space to add between neighbouring letters (negative closes them up).")
+@click.option("--id", "ids", multiple=True, help="Only these text lines (group ids).")
+@click.option("--dry-run", is_flag=True)
+@click.pass_context
+def letter_spacing(ctx, project_path, add_mm, ids, dry_run):
+    """Open up (or close) the spacing of sewn lettering, each line about its centre.
+
+    Small text on pile reads better with air between letters: the pile and
+    the pull close small gaps first (P7-9 review of "EST 2026" on a towel).
+    Each letter group moves sideways by a translate on the group, in its
+    parent's space; the engine applies ancestor transforms to every element
+    (lib/svg/path.py get_node_transform), and markers inside move with it.
+    The order of letters is the document (sewing) order, which is the reading
+    order for lettering.
+    """
+    import math
+
+    from cli_anything_inkstitch.svg.geometry import ctm_for
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        if tree is None:
+            raise UserError("project has no SVG; run `document open --svg` first")
+        root = tree.getroot()
+        before_xml = etree.tostring(root).decode("utf-8")
+        lines = _letter_lines(root, set(ids) if ids else None)
+        if not lines:
+            raise UserError("no lettering found: a text line is a group of letter groups, "
+                            "each labelled with its character")
+        mm = mm_per_user_unit(root)
+        moved = []
+        for line, letters in lines:
+            a, b = ctm_for(line)[0], ctm_for(line)[1]
+            scale = math.hypot(a, b) or 1.0
+            step = add_mm / mm / scale              # in the line's own units
+            n = len(letters)
+            for k, g in enumerate(letters):
+                dx = step * (k - (n - 1) / 2.0)
+                if abs(dx) < 1e-9:
+                    continue
+                old = g.get("transform")
+                g.set("transform", f"translate({dx:.4f},0)" + (f" {old}" if old else ""))
+            moved.append({"id": line.get("id"), "letters": n,
+                          "width_change_mm": round(add_mm * (n - 1), 2)})
+        payload = {"add_mm": add_mm, "lines": moved, "dry_run": dry_run}
+        if not dry_run:
+            push(proj.history, make_entry(
+                command=f"tools letter-spacing --add-mm {add_mm:g}",
+                patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        payload["next"] = "re-run tools laydown and tools optimize-trims --lettering: both follow the letters"
+        emit(ctx, payload)
