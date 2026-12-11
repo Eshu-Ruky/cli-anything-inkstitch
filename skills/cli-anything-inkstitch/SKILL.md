@@ -382,6 +382,24 @@ loop's number-one operational hazard.
   quietly; the newer poll owns the queue.
 
 
+### Multihoop
+
+Multi-hoop splitting (P7-8): sew a design larger than the hoop in several hoopings. The project is not changed; everything goes to `--out-dir`.
+
+| Command | Description |
+|---|---|
+| `split` | `--project`, `--out-dir`, `--hoop` (preset or `WxH` mm; default the project's hoop), `--margin-mm` (keep inside the field, default 0), `--overlap-mm` (least overlap between neighbouring hoopings, default 20; the marks sit in it), `--seam-overlap-mm` (how far the two pieces of a cut object overlap across the seam, default 1), `--mark-mm` (cross size, default 6), `--mark-color` (default `#ff00ff`), `--format` (repeatable: export each hooping), `--dry-run` (plan only). |
+
+What it does:
+
+* **Frames.** The fewest hoopings that cover the design with at least `--overlap-mm` between neighbours, spread evenly; sewn in rows top to bottom, each row left to right. `hoops[].move_mm` is how far the fabric moves from hooping 1 (x right, y down).
+* **Seams.** One seam per overlap, placed where it crosses the fewest objects. An object that fits one hooping whole is never cut, even when it crosses a seam. Objects that fit no hooping are cut on the seam: fills and running stitch by the knife (curves kept), satins by the engine's own Cut Satin, a ring crossed twice included. `cut` lists every object's pieces; `needs_cut` (dry run) lists what would be cut.
+* **Origin.** Each `hoop_<n>.svg` carries one origin command at its frame centre, so every machine file's 0,0 is the hoop centre. Hoop the fabric for hooping n+1 by moving it `move_mm` relative to hooping 1.
+* **Alignment marks.** Two crosses in each overlap, on bare fabric where the overlap has room (`clear_of_stitching`), in their own thread colour. Hooping n sews the marks it shares with later hoopings **last**; hooping n+1 sews the same marks **first**, then stops for the colour change: check its crosses land on the ones already sewn before carrying on, then pull the marks out. `marks[].in_hoop_mm` gives each mark's position in both files.
+* **Check.** With `--format`, each file is exported by the engine and decoded; `files[].fits_field` is false (and `warnings` says so) when any stitch lies outside the sewing field around the hoop centre.
+
+The engine reads its own settings (collapse length, min stitch length) from each SVG's `<metadata>`, which is copied into every hooping. A 2 × 2 split of a design that fills its overlaps may leave no bare fabric for the marks: `warnings` names this, and the marks then sit on the stitching.
+
 ## Examples
 
 

@@ -565,6 +565,10 @@ artifact stop
 
 ---
 
+### 2.16 `multihoop` group
+
+`multihoop split` writes one SVG (and with `--format`, one machine file) per hooping of a design larger than the sewing field, plus `hoops.json`; the project is not changed. Engine contract: one global `origin` command per hooping at the frame centre (`lib/output.py get_origin`, `lib/commands.py global_command`), satin pieces from the engine's `cut_satin` (`lib/extensions/cut_satin.py`), alignment marks as running-stitch strokes (`lib/elements/stroke.py running_stitch_length`). Logic in `embroidery/multihoop.py`; flags and behaviour in `skills/cli-anything-inkstitch/SKILL.md` "Multihoop".
+
 ## 3. INX / Param Schema Strategy
 
 ### 3.1 Source of truth
