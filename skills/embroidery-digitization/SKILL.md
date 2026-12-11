@@ -692,6 +692,31 @@ reference pipeline.
    PEC colour only). The threadlist is the only file that names the
    threads, so ship it with every colorway.
 
+### Resizing a digitized design (P6-6, `document resize`)
+
+What an auto-digitizer must redo when a design changes size, learned on the
+reference designs at 0.5x and 2x (`docs/evidence/P6-6/`):
+
+1. **Scale the elements, never the stitches.** Density is in mm, so the
+   engine re-lays 0.25 mm rows over the new shape; scaling a stitch file
+   halves or doubles the row spacing (measured in tests/test_resize.py).
+2. **Every decision made from a width is stale.** At half size the cap
+   logo's letters drop from edge walk to centre walk and open to 0.45 mm;
+   at double size the round patch border needs a split and its zigzag
+   underlay a limit too; at 0.5x some small-lettering strokes are under
+   0.5 mm and should be running stitch (`type_advice`).
+3. **Judge spacing by the stitch the column sews, not its width.** A split
+   column sews equal parts: 10 mm split at 7 is two 5 mm stitches, a
+   standard-band column. Closing it to the wide band (0.36 mm) put a
+   density error on the 2x border's seam (P6-6a).
+4. **Keep what a person chose.** Only values that match the rule at the
+   old size are recalculated; never add underlay or compensation that the
+   design didn't have.
+5. **Things that scale with the art too:** stroke width (a zigzag
+   stroke's width), command marker positions (not their icons), ripple
+   line counts (a count, so density changes unless it is scaled), and the
+   hoop fit.
+
 ---
 
 ## 17. When this skill doesn't have the answer
