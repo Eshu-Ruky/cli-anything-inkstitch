@@ -311,8 +311,11 @@ def segment(pts) -> list[Piece]:
                 j = nxt
             else:
                 break
+        rows = _trim_ends(rows)
         if len(rows) >= MIN_ROWS and _advance(rows) >= MIN_ADVANCE_MM:
             for sub in _split_by_density(rows):
+                if len(sub) < MIN_ROWS:
+                    continue
                 t = turns if len(sub) == len(rows) else _count_turns(sub)
                 pieces.append(Piece("zigzag", sub[0].i0, sub[-1].i1, sub, t))
             k = j + 1
@@ -345,6 +348,30 @@ def _open_zig(rows, nxt: Stroke, side: float) -> bool:
     return side == 0 or (c > 0) != (side > 0)
 
 
+def _row_like(r: Stroke, ref: Stroke) -> bool:
+    """r matches ref (the row two on, same way across): direction within 25
+    deg and not more than 60 % longer. Shorter is fine down to a quarter:
+    columns taper and fills narrow toward a curved edge; a stitch crossing in
+    from elsewhere is the long one."""
+    if _dot(r.dir, ref.dir) < math.cos(math.radians(25)):
+        return False
+    # ...and not a quarter of it: that is a tie sewn back and forth over the
+    # last row's end (lib/stitches/ties.py), which would pinch the rails
+    return 0.25 * ref.length <= r.length <= 1.6 * ref.length + 0.3
+
+
+def _trim_ends(rows: list) -> list:
+    """The stitch that arrives at a column (travel from the underlay's end, a
+    tie) can reverse against the first row and so join the zigzag; it then
+    crosses the column and twists the rails. Drop end rows that do not look
+    like the row two on."""
+    while len(rows) >= 3 and not _row_like(rows[0], rows[2]):
+        rows = rows[1:]
+    while len(rows) >= 3 and not _row_like(rows[-1], rows[-3]):
+        rows = rows[:-1]
+    return rows
+
+
 def _count_turns(rows) -> int:
     """Rows joined through a separate turn stitch (tatami) rather than sharing
     their end point (satin)."""
@@ -367,20 +394,21 @@ def _split_by_density(rows) -> list[list]:
         else:
             groups.append([r])
             labels.append(sp)
-    # fold slivers (a few rows at a transition) into the previous group
+    # A few sparse rows at a transition (the underlay's last rows running
+    # into the column) stay apart: folded into the column they pull its end
+    # rungs out of line; segment() leaves groups under MIN_ROWS as running.
+    # A few dense rows (a fill narrowing at an edge measures sparse around
+    # them) fold back into their neighbour.
     out: list[list] = []
-    pending: list = []
-    for g in groups:
-        if len(g) < MIN_ROWS:
-            if out:
-                out[-1].extend(g)
-            else:
-                pending.extend(g)
+    out_sparse: list[bool] = []
+    for g, sp in zip(groups, labels):
+        if not sp and len(g) < MIN_ROWS and out:
+            out[-1].extend(g)
+        elif out and not out_sparse[-1] and len(out[-1]) < MIN_ROWS and not sp:
+            out[-1].extend(g)
         else:
-            out.append(pending + g)
-            pending = []
-    if pending:
-        out.append(pending)
+            out.append(list(g))
+            out_sparse.append(sp)
     return out
 
 
@@ -428,20 +456,17 @@ class Obj:
     stop_after: bool = False
 
 
-def _sides(rows):
-    """Row ends by side: rows alternate, so row k starts on side k % 2."""
-    A, B = [], []
-    for k, r in enumerate(rows):
-        (A if k % 2 == 0 else B).append(r.a)
-        (B if k % 2 == 0 else A).append(r.b)
-    return A, B
-
-
 def _row_pairs(rows):
-    """One (side A, side B) point pair per row -- a rung."""
-    pairs = []
-    for k, r in enumerate(rows):
-        pairs.append((r.a, r.b) if k % 2 == 0 else (r.b, r.a))
+    """One (side A, side B) point pair per row -- a rung. Rows alternate, but
+    a row sewn as two strokes (a split point off the line) would flip a
+    parity count, so each row's ends are matched to the previous rung's
+    sides by distance."""
+    pairs = [(rows[0].a, rows[0].b)]
+    for r in rows[1:]:
+        pa, pb = pairs[-1]
+        keep = _len(_sub(r.a, pa)) + _len(_sub(r.b, pb))
+        swap = _len(_sub(r.b, pa)) + _len(_sub(r.a, pb))
+        pairs.append((r.a, r.b) if keep <= swap else (r.b, r.a))
     return pairs
 
 
@@ -505,8 +530,6 @@ def _swept(rows):
 
 
 def zigzag_to_obj(rows, turns) -> Obj:
-    from shapely.geometry import Polygon
-    A, B = _sides(rows)
     poly = _swept(rows)
     # k -> k+2 is one zigzag cycle (row k+1 is the way back). The engine
     # places rung k+2 `zigzag_spacing` from rung k measured the way
@@ -531,6 +554,19 @@ def zigzag_to_obj(rows, turns) -> Obj:
     return obj
 
 
+def _split_length(pts, rows) -> float | None:
+    """Rows sewn as several stitches (a split satin; satin_column.py
+    get_split_points cuts a row longer than max_stitch_length_mm into equal
+    pieces no longer than it): the longest piece, rounded up to 0.1 mm --
+    the smallest max_stitch_length_mm that gives the same pieces. None when
+    most rows are one stitch."""
+    split_rows = [r for r in rows if r.i1 - r.i0 > 1]
+    if len(split_rows) < 0.3 * len(rows):
+        return None
+    longest = max(_len(_sub(pts[i + 1], pts[i])) for r in split_rows for i in range(r.i0, r.i1))
+    return math.ceil(longest * 10 - 1e-6) / 10
+
+
 def classify_run(run_mm) -> list[Obj]:
     objs: list[Obj] = []
     for p in segment(run_mm):
@@ -539,6 +575,7 @@ def classify_run(run_mm) -> list[Obj]:
             o = zigzag_to_obj(p.rows, p.turns)
             o.pts = pts
             o.stitch_lengths = [_len(_sub(pts[i + 1], pts[i])) for i in range(len(pts) - 1)]
+            o.split_mm = _split_length(run_mm, p.rows)
             objs.append(o)
         else:
             objs.append(Obj("running", pts))
@@ -616,7 +653,7 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
                 p, q = out[idx[x]], out[idx[y]]
                 if _angle_diff(p.angle, q.angle) < 2.0 \
                         and abs(p.spacing - q.spacing) < 0.1 * max(p.spacing, q.spacing) + 0.02 \
-                        and p.poly.buffer(max(p.spacing, q.spacing) * 1.5).intersects(q.poly):
+                        and p.poly.buffer(max(p.spacing, q.spacing) * 4).intersects(q.poly):
                     parent[find(idx[y])] = find(idx[x])
         groups: dict[int, list[int]] = {}
         for i in idx:
@@ -627,8 +664,8 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
             members.sort()
             head = out[members[0]]
             sp = min(out[m].spacing for m in members)
-            head.poly = unary_union([out[m].poly.buffer(out[m].spacing * 0.6)
-                                     for m in members]).buffer(-sp * 0.6)
+            head.poly = unary_union([out[m].poly.buffer(out[m].spacing * 1.5)
+                                     for m in members]).buffer(-sp * 1.5)
             for m in members[1:]:
                 head.rows = head.rows + out[m].rows
                 head.pts = head.pts + out[m].pts
@@ -738,10 +775,14 @@ def satin_attrs(o: Obj) -> tuple[str, dict]:
         "center_walk_underlay": "False",
         "zigzag_underlay": "False",
     }
+    if getattr(o, "split_mm", None):
+        attrs["max_stitch_length_mm"] = _fmt(o.split_mm)
     for kind, u in getattr(o, "underlay", []):
         if kind == "zigzag":
             attrs["zigzag_underlay"] = "True"
             attrs["zigzag_underlay_spacing_mm"] = _fmt(_round(u.spacing, 0.1))
+            if getattr(u, "split_mm", None):
+                attrs["zigzag_underlay_max_stitch_length_mm"] = _fmt(u.split_mm)
         else:
             # center walk runs down the middle; contour underlay follows the rails
             centre = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in pairs]
@@ -878,7 +919,7 @@ def recognize(blocks: list[Block], *, exact: bool = False):
 # 5. how close is the re-planned design to the file?
 # ---------------------------------------------------------------------------
 
-def _raster(segments, bounds, px_per_mm):
+def _raster(segments, bounds, px_per_mm, width_px):
     from PIL import Image, ImageDraw
     x0, y0, x1, y1 = bounds
     w = int((x1 - x0) * px_per_mm) + 3
@@ -889,44 +930,70 @@ def _raster(segments, bounds, px_per_mm):
         if kind == "jump":
             continue
         dr.line([((a[0] - x0) * px_per_mm + 1, (a[1] - y0) * px_per_mm + 1),
-                 ((b[0] - x0) * px_per_mm + 1, (b[1] - y0) * px_per_mm + 1)], fill=255, width=1)
-    return img
+                 ((b[0] - x0) * px_per_mm + 1, (b[1] - y0) * px_per_mm + 1)],
+                fill=255, width=width_px)
+    import numpy as np
+    return np.asarray(img) > 0
 
 
-def coverage_agreement(blocks_a: list[dict], blocks_b: list[dict], *,
-                       tol_mm: float = 0.5, px_per_mm: float = 10.0) -> dict:
-    """Where the thread lies, file vs re-plan, per colour block (in order).
+def _thread_mm(segments) -> float:
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b, k in segments if k != "jump")
 
-    Each block's thread (stitches, split stitches and untrimmed travel --
-    needle_path.thread_blocks) is drawn as 0.1 mm lines; `a_in_b` is the share
-    of A's thread pixels within `tol_mm` of B's thread, `b_in_a` the reverse.
-    A re-planned tatami lays its rows on another phase than the file did, so
-    the tolerance must exceed a row spacing; 0.5 mm is two 0.25 mm rows. The
-    controls in tests/test_machine_import.py pin it: a file against itself
-    reads 1.0, against itself shifted 1.5 mm far lower.
+
+def compare_blocks(blocks_a: list[dict], blocks_b: list[dict], *,
+                   px_per_mm: float = 10.0) -> dict:
+    """File (A) vs re-plan (B), per colour block in order.
+
+    * `outline_within_0_5mm` -- share of the edge of A's sewn area that lies
+      within 0.5 mm of B's sewn area, and the reverse; the smaller of the two.
+      The sewn area is each block's thread drawn 0.4 mm wide, closed by
+      0.3 mm so rows 0.25 mm apart read as one solid area. A re-plan lays its
+      rows on another phase, so interiors are compared as areas, not lines.
+    * `outline_p95_mm` -- 95th percentile distance of either edge from the
+      other area: how far the shapes moved.
+    * `thread_ratio` -- B's thread length over A's (density, underlay, travel).
+
+    Controls in tests/test_machine_import.py pin the measurement (CLAUDE.md
+    4a): a file against itself reads 1.0 / 0 mm; shifted 1.5 mm it reads a
+    p95 near 1.5 mm.
     """
     import numpy as np
-    from PIL import ImageFilter
-    pts = [p for b in blocks_a + blocks_b for s in b["segments"] for p in s[:2]]
+    from scipy import ndimage
+    pts = [p for b in blocks_a + blocks_b for s in b["segments"] if s[2] != "jump" for p in s[:2]]
     if not pts:
-        return {"blocks": [], "a_in_b": 1.0, "b_in_a": 1.0}
-    bounds = (min(p[0] for p in pts) - 1, min(p[1] for p in pts) - 1,
-              max(p[0] for p in pts) + 1, max(p[1] for p in pts) + 1)
-    size = 2 * int(round(tol_mm * px_per_mm)) + 1
+        return {"blocks": [], "outline_within_0_5mm": 1.0, "outline_p95_mm": 0.0}
+    bounds = (min(p[0] for p in pts) - 2, min(p[1] for p in pts) - 2,
+              max(p[0] for p in pts) + 2, max(p[1] for p in pts) + 2)
+    width = max(1, int(round(0.4 * px_per_mm)))
+    close = ndimage.generate_binary_structure(2, 1)
     rows = []
-    tot = [0, 0, 0, 0]
+    worst_within, worst_p95 = 1.0, 0.0
     for i in range(max(len(blocks_a), len(blocks_b))):
         sa = blocks_a[i]["segments"] if i < len(blocks_a) else []
         sb = blocks_b[i]["segments"] if i < len(blocks_b) else []
-        ra, rb = _raster(sa, bounds, px_per_mm), _raster(sb, bounds, px_per_mm)
-        da, db = ra.filter(ImageFilter.MaxFilter(size)), rb.filter(ImageFilter.MaxFilter(size))
-        A, B = np.asarray(ra) > 0, np.asarray(rb) > 0
-        a_in = int((A & (np.asarray(db) > 0)).sum())
-        b_in = int((B & (np.asarray(da) > 0)).sum())
-        rows.append({"block": i + 1,
-                     "a_in_b": round(a_in / max(A.sum(), 1), 4),
-                     "b_in_a": round(b_in / max(B.sum(), 1), 4)})
-        tot = [tot[0] + a_in, tot[1] + int(A.sum()), tot[2] + b_in, tot[3] + int(B.sum())]
-    return {"blocks": rows,
-            "a_in_b": round(tot[0] / max(tot[1], 1), 4),
-            "b_in_a": round(tot[2] / max(tot[3], 1), 4)}
+        A = ndimage.binary_closing(_raster(sa, bounds, px_per_mm, width), close,
+                                   iterations=max(1, int(round(0.15 * px_per_mm))))
+        Bm = ndimage.binary_closing(_raster(sb, bounds, px_per_mm, width), close,
+                                    iterations=max(1, int(round(0.15 * px_per_mm))))
+        dists = []
+        within = []
+        for X, Y in ((A, Bm), (Bm, A)):
+            edge = X & ~ndimage.binary_erosion(X)
+            if not edge.any():
+                continue
+            dist_to_y = ndimage.distance_transform_edt(~Y) / px_per_mm
+            d = dist_to_y[edge]
+            dists.append(float(np.percentile(d, 95)))
+            within.append(float((d <= 0.5).mean()))
+        w = min(within) if within else 1.0
+        p95 = max(dists) if dists else 0.0
+        ta, tb = _thread_mm(sa), _thread_mm(sb)
+        rows.append({"block": i + 1, "outline_within_0_5mm": round(w, 4),
+                     "outline_p95_mm": round(p95, 2),
+                     "thread_ratio": round(tb / ta, 3) if ta else None})
+        worst_within, worst_p95 = min(worst_within, w), max(worst_p95, p95)
+    ta = sum(_thread_mm(b["segments"]) for b in blocks_a)
+    tb = sum(_thread_mm(b["segments"]) for b in blocks_b)
+    return {"blocks": rows, "outline_within_0_5mm": round(worst_within, 4),
+            "outline_p95_mm": round(worst_p95, 2),
+            "thread_ratio": round(tb / ta, 3) if ta else None}
