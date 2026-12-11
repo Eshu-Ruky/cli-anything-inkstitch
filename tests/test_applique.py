@@ -3,17 +3,17 @@ and cover satin, with stops between, plus a cutting outline."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 
 import pytest
 from lxml import etree
 from shapely.geometry import LineString, Point, Polygon
+from test_resize import _attrs, _cli, _project
 
 from cli_anything_inkstitch.binary import discover
 from cli_anything_inkstitch.embroidery import applique as ap
-
-from test_resize import _attrs, _cli, _project
 
 SQ = '<path id="sq" d="M10,10 H40 V40 H10 Z" fill="#c00"/>'
 STAR_PTS = [(30, 5), (33, 15), (44, 15), (35, 21), (38, 30), (30, 24), (22, 30), (25, 21),
@@ -137,12 +137,12 @@ class TestConvert:
         assert "display" not in (_el(svg, "sq").get("style") or "")
 
     def test_holes_get_their_own_outline(self, tmp_path):
-        proj, svg = _project(tmp_path, DONUT)
+        proj, _svg = _project(tmp_path, DONUT)
         d = _conv(proj, "--ids", "donut")
         assert d["outlines"] == 2
 
     def test_too_narrow_is_refused(self, tmp_path):
-        proj, svg = _project(tmp_path, '<path id="s" d="M5,5 H40 V7 H5 Z" fill="#000"/>')
+        proj, _svg = _project(tmp_path, '<path id="s" d="M5,5 H40 V7 H5 Z" fill="#000"/>')
         r = _conv(proj, "--ids", "s", ok=False)
         assert r.exit_code != 0 and "cover-width-mm" in r.output
         _conv(proj, "--ids", "s", "--cover-width-mm", "1.6", "--tackdown-width-mm", "0.8")
@@ -160,7 +160,7 @@ class TestConvert:
         assert w == pytest.approx(1.5 * 96 / 25.4, abs=0.01)
 
     def test_cut_file(self, tmp_path):
-        proj, svg = _project(tmp_path, TWO)
+        proj, _svg = _project(tmp_path, TWO)
         out = tmp_path / "cut.svg"
         d = _conv(proj, "--ids", "sq,tri", "--cut-file", str(out))
         assert d["cut_file"]["pieces"] == 2
@@ -235,7 +235,7 @@ class TestEngine:
         """Differential: the engine stops after the placement and the tack-down
         because of stop_after (control: the same document with it removed
         sews the three steps without a stop)."""
-        proj, svg = _project(tmp_path, SQ)
+        proj, _svg = _project(tmp_path, SQ)
         _conv(proj, "--ids", "sq")
         assert [k for k, _ in _parts(proj, tmp_path, "a")] == ["stop", "stop", "end"]
         ctl, svg2 = _project(tmp_path, SQ, name="ctl")
@@ -269,7 +269,7 @@ class TestEngine:
         assert 0.3 < inside / len(c) < 0.7
         # and its stitches go ACROSS the edge, not along it: a satin of a
         # 3.4 mm column, the median stitch is about the column width
-        segs = sorted(math.dist(a, b) for a, b in zip(c, c[1:]))
+        segs = sorted(math.dist(a, b) for a, b in itertools.pairwise(c))
         assert 3.0 < segs[len(segs) // 2] < 4.5
 
     def test_run_tackdown_differs(self, tmp_path):
