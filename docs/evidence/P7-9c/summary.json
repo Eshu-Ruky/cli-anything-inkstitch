@@ -1,0 +1,256 @@
+{
+  "old": {
+    "stitches": {
+      "1": 9322,
+      "2": 9362,
+      "3": 9341,
+      "4": 9327
+    },
+    "trims": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "fill_travel_mm": {
+      "1": 217.5,
+      "2": 169.1,
+      "3": 222.1,
+      "4": 121.5
+    },
+    "exposed_travel_mm": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "rows_measured": 120,
+    "row_end_spread_mm": 0.0,
+    "row_end_range_mm": 0.0,
+    "overlap_median_mm": 1.0,
+    "gap_rows_when_off_by": {
+      "0.5": 0.0,
+      "1.0": 0.0,
+      "1.5": 1.0,
+      "2.0": 1.0,
+      "2.5": 1.0
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 1.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 1.0,
+      "2.0": 1.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
+  },
+  "straight_2mm": {
+    "stitches": {
+      "1": 9466,
+      "2": 9437,
+      "3": 9463,
+      "4": 9378
+    },
+    "trims": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "fill_travel_mm": {
+      "1": 221.1,
+      "2": 170.2,
+      "3": 222.7,
+      "4": 119.3
+    },
+    "exposed_travel_mm": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "rows_measured": 120,
+    "row_end_spread_mm": 0.0,
+    "row_end_range_mm": 0.0,
+    "overlap_median_mm": 2.0,
+    "gap_rows_when_off_by": {
+      "0.5": 0.0,
+      "1.0": 0.0,
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 1.0
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
+  },
+  "vertical_only": {
+    "stitches": {
+      "1": 9595,
+      "2": 9597,
+      "3": 9601,
+      "4": 9532
+    },
+    "trims": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "fill_travel_mm": {
+      "1": 205.5,
+      "2": 189.0,
+      "3": 283.1,
+      "4": 138.5
+    },
+    "exposed_travel_mm": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "rows_measured": 120,
+    "row_end_spread_mm": 0.84,
+    "row_end_range_mm": 2.9,
+    "overlap_median_mm": 2.0,
+    "gap_rows_when_off_by": {
+      "0.5": 0.0,
+      "1.0": 0.0,
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 0.75
+    },
+    "h_edge_range_mm": 0.0,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 1.0
+    },
+    "jumps_and_trims": 24
+  },
+  "staggered": {
+    "stitches": {
+      "1": 9620,
+      "2": 9595,
+      "3": 9736,
+      "4": 9592
+    },
+    "trims": {
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0
+    },
+    "fill_travel_mm": {
+      "1": 241.8,
+      "2": 155.5,
+      "3": 372.5,
+      "4": 155.4
+    },
+    "exposed_travel_mm": {
+      "1": 0.6,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "rows_measured": 120,
+    "row_end_spread_mm": 0.84,
+    "row_end_range_mm": 2.9,
+    "overlap_median_mm": 2.0,
+    "gap_rows_when_off_by": {
+      "0.5": 0.0,
+      "1.0": 0.0,
+      "1.5": 0.0,
+      "2.0": 0.0,
+      "2.5": 0.75
+    },
+    "h_edge_range_mm": 2.31,
+    "h_overlap_median_mm": 2.0,
+    "h_gap_columns_when_off_by": {
+      "1.5": 0.0,
+      "2.0": 0.033,
+      "2.5": 0.9
+    },
+    "jumps_and_trims": 24
+  },
+  "a20_default": {
+    "stitches": {
+      "1": 9722,
+      "2": 9770,
+      "3": 9858,
+      "4": 9578
+    },
+    "fill_travel_mm": {
+      "1": 334.9,
+      "2": 267.8,
+      "3": 309.5,
+      "4": 210.0
+    },
+    "exposed_travel_mm": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "seams": [
+      [
+        "x",
+        70.0,
+        true
+      ],
+      [
+        "y",
+        20.0,
+        true
+      ],
+      [
+        "y",
+        20.0,
+        true
+      ]
+    ]
+  },
+  "a20_short_bands": {
+    "stitches": {
+      "1": 10039,
+      "2": 10057,
+      "3": 9935,
+      "4": 9679
+    },
+    "fill_travel_mm": {
+      "1": 317.1,
+      "2": 311.7,
+      "3": 294.6,
+      "4": 206.1
+    },
+    "exposed_travel_mm": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0
+    },
+    "seams": [
+      [
+        "x",
+        70.0,
+        true
+      ],
+      [
+        "y",
+        20.0,
+        true
+      ],
+      [
+        "y",
+        20.0,
+        true
+      ]
+    ]
+  }
+}
