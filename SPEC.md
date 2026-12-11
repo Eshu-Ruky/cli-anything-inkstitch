@@ -619,6 +619,10 @@ artifact stop
 
 `gradient set|info|clear|blocks` (P8-3) write and read a linear gradient on a fill's `fill` paint and wrap the engine's `gradient_blocks` extension. Engine contract: the gradient is found through the computed `fill` (`lib/elements/element.py _get_color`, `lib/elements/fill_stitch.py FillStitch.gradient`); one stop reads as a flat swatch; stop colour and `stop-opacity` 0 = `none` (`lib/stitches/linear_gradient_fill.py _get_gradient_info`); `x1..y2` mapped through the node transform as user-space coordinates (`gradient_start_end`), so we always write `gradientUnits="userSpaceOnUse"`; `fill_method=linear_gradient_fill` checked against the mined schema options. `blocks` drops that fill method before running `gradient_blocks`, whose blocks copy it (`lib/extensions/gradient_blocks.py`, `duplicate_params.get_inkstitch_attributes`). Logic in `embroidery/gradient.py`; flags in `skills/cli-anything-inkstitch/SKILL.md` "Gradient".
 
+### 2.18 `motif` and `fishbone` groups
+
+`motif list|run|fill` (P8-6) and `fishbone apply` (P8-7) compute every needle point themselves and write the element as a manual stitch path, because the engine has neither stitch. Engine contract: `stroke_method=manual_stitch` sews each node of each subpath as one needle drop with no resampling (`lib/elements/stroke.py Stroke._get_paths`, `to_stitch_groups`); `force_lock_stitches=true` because manual stitch otherwise drops ties (same function); motif fill chains carry `trim_after` (`lib/elements/element.py`); fill shapes built like `lib/elements/fill_stitch.py original_shape`; satin rails, rungs and rail reversal paired like `lib/elements/satin_column.py rail_indices`, `_synthesize_rungs`, `_get_rails_to_reverse`. The replaced geometry is kept in a `data-cli-source` attribute for re-runs. Logic in `embroidery/motif.py`, `embroidery/fishbone.py`; flags in `skills/cli-anything-inkstitch/SKILL.md` "Motif and fishbone".
+
 ## 3. INX / Param Schema Strategy
 
 ### 3.1 Source of truth
