@@ -2,8 +2,7 @@
 
 Agent-log entry and auto-digitizer lessons for the Phase 8 gate thread to
 fold into `docs/AGENT_LOG.md`, `docs/ROADMAP.md` and
-`skills/embroidery-digitization/SKILL.md` §16. Shipped with P8-6 in PR
-_pending_.
+`skills/embroidery-digitization/SKILL.md` §16. Shipped with P8-6 in PR #47.
 
 ## What shipped
 
