@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 from lxml import etree
@@ -48,7 +49,6 @@ from cli_anything_inkstitch.svg.attrs import (
     CONNECTION_END,
     CONNECTION_START,
     INKSCAPE_NS,
-    INKSTITCH_NS,
     SVG_NS,
     XLINK_NS,
     qname,
@@ -392,7 +392,7 @@ def _trim_ends(rows: list) -> list:
 def _count_turns(rows) -> int:
     """Rows joined through a separate turn stitch (tatami) rather than sharing
     their end point (satin)."""
-    return sum(1 for a, b in zip(rows, rows[1:]) if b.i0 > a.i1)
+    return sum(1 for a, b in pairwise(rows) if b.i0 > a.i1)
 
 
 def _split_by_density(rows) -> list[list]:
@@ -419,9 +419,7 @@ def _split_by_density(rows) -> list[list]:
     out: list[list] = []
     out_sparse: list[bool] = []
     for g, sp in zip(groups, labels):
-        if not sp and len(g) < MIN_ROWS and out:
-            out[-1].extend(g)
-        elif out and not out_sparse[-1] and len(out[-1]) < MIN_ROWS and not sp:
+        if not sp and len(g) < MIN_ROWS and out or out and not out_sparse[-1] and len(out[-1]) < MIN_ROWS and not sp:
             out[-1].extend(g)
         else:
             out.append(list(g))
@@ -539,7 +537,7 @@ def _swept(rows):
     from shapely.ops import unary_union
     quads = []
     pairs = _row_pairs(rows)
-    for (a0, b0), (a1, b1) in zip(pairs, pairs[1:]):
+    for (a0, b0), (a1, b1) in pairwise(pairs):
         g = Polygon([a0, b0, b1, a1])
         if not g.is_valid:
             g = g.buffer(0)
@@ -662,7 +660,7 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
         idx = [i for i in range(start, end) if out[i].kind == "fill"]
         parent = {i: i for i in idx}
 
-        def find(i):
+        def find(i, parent=parent):
             while parent[i] != i:
                 parent[i] = parent[parent[i]]
                 i = parent[i]
@@ -793,15 +791,6 @@ def _is_underlay_density(o: Obj) -> bool:
 # 4. parameters and SVG
 # ---------------------------------------------------------------------------
 
-def _row_stitch_lengths(o: Obj):
-    out = []
-    for r in o.rows:
-        pts = o.pts  # stitches inside rows
-    for i in range(len(o.pts) - 1):
-        out.append(_len(_sub(o.pts[i + 1], o.pts[i])))
-    return out
-
-
 def satin_attrs(o: Obj) -> tuple[str, dict]:
     pairs = _keep_rungs(_row_pairs(o.rows), RAIL_TOL_MM)
     A = [p[0] for p in pairs]
@@ -842,7 +831,7 @@ def satin_attrs(o: Obj) -> tuple[str, dict]:
 
 
 def fill_attrs(o: Obj) -> tuple[str, dict]:
-    from shapely.geometry import MultiPolygon, Polygon
+    from shapely.geometry import Polygon
     rs = o.spacing
     # the rows' end points are on the outline, the first and last rows sit half
     # a row inside it: grow by half a row spacing across the rows
@@ -1029,7 +1018,7 @@ def compare_blocks(blocks_a: list[dict], blocks_b: list[dict], *,
         return {"blocks": [], "outline_within_0_5mm": 1.0, "outline_p95_mm": 0.0}
     bounds = (min(p[0] for p in pts) - 2, min(p[1] for p in pts) - 2,
               max(p[0] for p in pts) + 2, max(p[1] for p in pts) + 2)
-    width = max(1, int(round(0.4 * px_per_mm)))
+    width = max(1, round(0.4 * px_per_mm))
     close = ndimage.generate_binary_structure(2, 1)
     rows = []
     worst_within, worst_p95 = 1.0, 0.0
@@ -1037,9 +1026,9 @@ def compare_blocks(blocks_a: list[dict], blocks_b: list[dict], *,
         sa = blocks_a[i]["segments"] if i < len(blocks_a) else []
         sb = blocks_b[i]["segments"] if i < len(blocks_b) else []
         A = ndimage.binary_closing(_raster(sa, bounds, px_per_mm, width), close,
-                                   iterations=max(1, int(round(0.15 * px_per_mm))))
+                                   iterations=max(1, round(0.15 * px_per_mm)))
         Bm = ndimage.binary_closing(_raster(sb, bounds, px_per_mm, width), close,
-                                    iterations=max(1, int(round(0.15 * px_per_mm))))
+                                    iterations=max(1, round(0.15 * px_per_mm)))
         dists = []
         within = []
         for X, Y in ((A, Bm), (Bm, A)):
@@ -1089,7 +1078,11 @@ def set_file_origin(tree) -> list[float]:
     files) would come back shifted: the machine would start it somewhere
     else. So the import places one origin command at the canvas centre.
     """
-    from cli_anything_inkstitch.svg.commands import INKSCAPE_LABEL, XLINK_HREF, ensure_symbol
+    from cli_anything_inkstitch.svg.commands import (
+        INKSCAPE_LABEL,
+        XLINK_HREF,
+        ensure_symbol,
+    )
     root = tree.getroot()
     vb = [float(v) for v in (root.get("viewBox") or "0 0 0 0").replace(",", " ").split()]
     x, y = vb[0] + vb[2] / 2, vb[1] + vb[3] / 2
@@ -1213,7 +1206,10 @@ def replan_check(binary: str, svg_path: str, reference: list[dict]) -> dict:
     import tempfile
 
     from cli_anything_inkstitch.binary import run_extension_full
-    from cli_anything_inkstitch.embroidery.needle_path import read_pattern, thread_blocks
+    from cli_anything_inkstitch.embroidery.needle_path import (
+        read_pattern,
+        thread_blocks,
+    )
     from cli_anything_inkstitch.engine_output import check_machine_file
     data, err = run_extension_full(binary, "output", svg_path, args={"format": "dst"},
                                    capture_stdout=True)
