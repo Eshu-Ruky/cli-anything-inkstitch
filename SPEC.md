@@ -619,6 +619,10 @@ artifact stop
 
 `gradient set|info|clear|blocks` (P8-3) write and read a linear gradient on a fill's `fill` paint and wrap the engine's `gradient_blocks` extension. Engine contract: the gradient is found through the computed `fill` (`lib/elements/element.py _get_color`, `lib/elements/fill_stitch.py FillStitch.gradient`); one stop reads as a flat swatch; stop colour and `stop-opacity` 0 = `none` (`lib/stitches/linear_gradient_fill.py _get_gradient_info`); `x1..y2` mapped through the node transform as user-space coordinates (`gradient_start_end`), so we always write `gradientUnits="userSpaceOnUse"`; `fill_method=linear_gradient_fill` checked against the mined schema options. `blocks` drops that fill method before running `gradient_blocks`, whose blocks copy it (`lib/extensions/gradient_blocks.py`, `duplicate_params.get_inkstitch_attributes`). Logic in `embroidery/gradient.py`; flags in `skills/cli-anything-inkstitch/SKILL.md` "Gradient".
 
+### 2.18 `photo` group
+
+`photo stitch` (P8-8) and `photo paint` (P8-9) turn a photo into tatami fills whose row spacing carries the tone: the photo is resampled to 0.25 mm/px and blurred, each pixel takes the nearest fabric/thread mix (`stitch`: one thread at one of `--levels` coverage levels; `paint`: up to two threads stacked, each thread at its own angle 180/N apart, optionally following the photo's strokes), regions too small to sew join their most similar neighbour, and the engine's Jump to Trim runs over the result (`--no-trims` skips it). Engine contract: `fill_method`, `row_spacing_mm`, `angle`, `fill_underlay`, `underpath` as read by `lib/elements/fill_stitch.py FillStitch`; coverage per spacing measured on the engine's plan (`docs/evidence/P8-8/calibrate.py`); trims from `lib/extensions/jump_to_trim.py`. `--check PNG` renders the engine's plan as thread on fabric and reports measured coverage per level and Delta-E against the prediction. Logic in `trace/photo_stitch.py`.
+
 ## 3. INX / Param Schema Strategy
 
 ### 3.1 Source of truth

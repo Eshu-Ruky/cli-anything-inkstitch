@@ -822,6 +822,38 @@ equal parts whose cuts move at random every row (no seam, and no stitch under
 fill along its centre line. `--to split|fill` forces one. Satins that already
 sew short stitches without a seam are left alone. One undo step.
 
+### Photo stitch and thread painting
+
+```bash
+# grayscale: one thread, tone from row spacing (black on white by default)
+cli-anything-inkstitch photo stitch --project /abs/p.json --image photo.jpg \
+    --width-mm 80 --gray --check /abs/render.png
+# colour: N threads picked from the photo (or --threads "#..,#..", --palette NAME)
+cli-anything-inkstitch photo stitch --project /abs/p.json --image photo.jpg \
+    --width-mm 80 --thread-count 8 --preview /abs/pred.png --check /abs/render.png
+# thread painting: two threads may stack per pixel, rows follow the photo
+cli-anything-inkstitch photo paint --project /abs/p.json --image photo.jpg \
+    --width-mm 80 --thread-count 6 --check /abs/render.png
+```
+
+Each pixel becomes the nearest mix of thread and fabric; each region a
+tatami fill at the row spacing that gives its coverage (measured on the
+engine's own plan: 0.3 mm solid ... 2.4 mm = 15 % thread), underlay off,
+underpath off where sparse, one group per thread, lightest first. The
+engine's Jump to Trim then trims every same-colour jump of 3 mm or more.
+
+* Read `--check`'s render, the whole design, against the source. The
+  payload's `check.fidelity.render_vs_prediction` (median Delta-E after a
+  1 mm blur) says the engine sewed what the model assumed;
+  `prediction_vs_source` says what the chosen threads can reach at all.
+  When the second is high, choose threads (`--threads`), not levels.
+* Auto-picked threads follow the photo's main colours: a small but
+  important colour (skin, eyes) can be missed. Name it with `--threads`.
+* `--fabric` matters: it shows between every sparse row. Dark fabric gets
+  a white thread in `--gray`.
+* `paint` gives each thread its own row angle: stacked layers only mix as
+  modelled when their rows cross (parallel layers measured Delta-E 23 off).
+
 ## More Information
 
 - Full technical specification: See `SPEC.md` in the package
