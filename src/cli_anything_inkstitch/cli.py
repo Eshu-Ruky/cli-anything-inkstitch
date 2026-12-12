@@ -132,6 +132,13 @@ root.add_command(_colorway.colorway, "colorway")
 root.add_command(_regress.regress, "regress")
 from cli_anything_inkstitch.commands import multihoop as _multihoop  # noqa: E402
 root.add_command(_multihoop.multihoop, "multihoop")
+from cli_anything_inkstitch.commands import puff as _puff  # noqa: E402
+_tools.tools.add_command(_puff.puff_cmd, "puff")
+from cli_anything_inkstitch.commands import raised as _raised  # noqa: E402
+_tools.tools.add_command(_raised.raise_lettering, "raise-lettering")
+from cli_anything_inkstitch.commands import texture as _texture  # noqa: E402
+_tools.tools.add_command(_texture.carve, "carve")
+_tools.tools.add_command(_texture.hand_stitch, "hand-stitch")
 from cli_anything_inkstitch.commands import applique as _applique  # noqa: E402
 root.add_command(_applique.applique, "applique")
 from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402

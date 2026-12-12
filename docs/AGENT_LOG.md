@@ -1296,3 +1296,33 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the horizontal lines in the review's renders sat at 0.83, 0.74 and 0.63 of the height at 300, 400 and 500 dpi: png_realistic aliasing, not stitches; check a render "line" at two dpi. Staggered and random-phase splits place cuts by distance from a rail, so the edge piece sweeps to 0 (the engine drops none): check the shortest edge piece, not only the seam. Faint bands near the ends are rung spacing steps on the inner rail (3-10 % per rung), too small to change without a sew-out.
 - Follow-up tasks added to ROADMAP: P7-9f (guided fill penetrations line up, outer-edge notches), P7-9g (more rungs on curved satins, low)
 - Needs Ruky to test on a machine?: yes, wide_shape after `tools wide-satins` + `params auto-spacing`: no seam, no edge chewing, no rung bands
+
+### P8-1 — 3D puff
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
+- Status: done (sew-out open: P8-1a)
+- What changed: `tools puff` (commands/puff.py, embroidery/puff.py) and `skills/3d-puff/SKILL.md`. Puff settings per column, feathered end caps (`<id>_puff_cap_start|end`, outer rail 0.5 mm past the end, inner rail 1.5 mm in, tapered 20 %, `random_width_decrease_percent="0 40"`), joined ends detected geometrically, puff moved after every flat element (transforms recomputed) and `stop_after` on the last flat element. Design context `puff`.
+- How it was verified: tests/test_puff.py (25; engine: rail gap 0.40 → 0.18, no insets on a straight column vs 60+ in the control, one 4 mm centre run, caps reach 0.5 mm past each end with a scattered inner edge, DST colour changes + stops +1 with the stop). Whole plan of puff_demo looked at (docs/evidence/P8-1/sheet.png).
+- Lessons / gotchas for future agents: Ink/Stitch's zigzag spacing is peak to peak = the same-rail penetration gap (measured), so Wilcom/Hatch puff spacings map by their ratio to their own default. Dense satins trip short-stitch insets on straight edges. A fresh container's schema is the bootstrap one until `schema extract`, and tests always use it: validate only names the loaded schema knows.
+- Follow-up tasks added to ROADMAP: P8-1a
+- Needs Ruky to test on a machine?: yes (P8-1a)
+
+### P8-4 — raised satin lettering
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
+- Status: done (sew-out open: P8-4a)
+- What changed: `tools raise-lettering` (commands/raised.py, embroidery/raised.py): padded (pads `<id>_raise_pad<k>` before each column, clipped across the column at junctions) or puff (run_puff, non-strict). `tools puff` keeps auto_satin travel (`path_type="satin-underpath"`) with the puff.
+- How it was verified: tests/test_raised.py (16; engine: three penetration widths 33.0/33.4/33.8, 2.5× stitches; junction peak density lower with clipping than without). DejaVu Sans Bold PUFF 25 mm: peak 28 → 36 unclipped (44 at 4 layers) → 28 clipped. Whole-line renders looked at.
+- Lessons / gotchas for future agents: cutting each rail on its own skewed the stem's padding into diagonal stitches where the F's bar overlapped one rail by 0.2 mm; only the whole-letter render showed it. Cut across the column. A router's travel runs belong with the columns they join.
+- Follow-up tasks added to ROADMAP: P8-4a
+- Needs Ruky to test on a machine?: yes (P8-4a)
+
+### P8-5 — texture effects
+- Date / agent: 2026-12-11 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR #44
+- Status: done
+- What changed: `tools carve` (engine pattern markers: lines `<id>_carve` with pattern_interval/offset, `--emboss` shapes as fill patterns, target wrapped in `<id>_texture`) and `tools hand-stitch` (commands/texture.py, embroidery/texture.py).
+- How it was verified: tests/test_texture.py (13; engine: 150+ penetrations on carving lines vs under 10, emboss leaves < 10 points inside vs 50+, a 16 mm float; hand run step sd > 0.3 vs < 0.05, 0.1-0.4 mm off the line; satin width varies). Sheet looked at (docs/evidence/P8-5).
+- Lessons / gotchas for future agents: the engine's selection_to_pattern is a GUI dialog; the marker is just a style plus two attrs, read by lib/marker.py. A pattern hits its whole group.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional (texture look)

@@ -163,6 +163,10 @@ Binary-backed geometry rewrites — operations that require Ink/Stitch's stitch 
 | `review` | Read-only problem list for a digitized design, by shape id and document-mm position: fans, hard seams, ring seams, tight turns (listed to look at, not defects), density hot spots, long stitches, thread count and colour changes. `--out review.png` draws the stitches with each flag circled and numbered; `--zoom <shape>` crops to one shape. The loop: shapes-to-satin → review → write overrides for the flagged shapes → shapes-to-satin again. |
 | `optimize-trims` | Strip `trim_after` where the jump is short (`--min-jump-mm`, default 2) or covered by later stitching; always keeps trims at color changes and across exposed fabric. `--dry-run` reports decisions with reasons. On the celtic patch: 37 trims → 30 kept (27 would cross the visible backing), 7 stripped. `--lettering` (P7-9b) also joins neighbouring letters of one colour: where the next letter's nearest point is within `--max-connector-mm` (default 3: Wilcom's lettering advice and the engine's `collapse_len`, so the connector is one stitch, not a hanging jump) of where the last one ends, the trim goes and the next letter starts at that nearest point (`start_at_nearest_point` back to the engine default; it walks hidden under its column to the drawn start). Only exits the tool can know are used: satins with a fixed end (`end_at_nearest_point` off, the shapes-to-satin one-pass setting) or an `ending_point` command. Payload `lettering {routed, kept, max_connector_mm}`; a threshold above `collapse_len` warns (those connectors are jumps the machine leaves hanging). The connector is sewn thread across the gap: on a contrasting garment it shows; `--max-connector-mm 1` keeps only the ones the letters' edges hide. small_lettering: 17 → 10 trims. |
 | `letter-spacing` | Open up (`--add-mm` > 0) or close the spacing of sewn lettering (P7-9a): every text line (a group of letter groups, each labelled with its character: our lettering and the engine's alike) spreads about its own centre, the k-th letter moved by a `translate` on its group. `--id` limits it to some lines. Payload `lines [{id, letters, width_change_mm}]`. Small text on pile reads better with air between letters (0.4 mm on 6 mm, 0.6 mm on 4 mm towel text); run it before `tools laydown` and `optimize-trims --lettering`, which both follow the letters. One undo step. |
+| `puff` | 3D puff (P8-1): `--ids` satin columns sew over foam. Each gets 0.18 mm spacing, no contour/zigzag underlay, one 4 mm centre run (tack-down), pull compensation 0, no split, stitch shortening only where curves bunch the penetrations; each open end gets a feathered cap satin (`<id>_puff_cap_start|end`) reaching 0.5 mm past the end. Ends that run into another puff column, closed columns and points get no cap. Puff columns move to sew after every flat element; the last flat element gets `stop_after` to lay the foam (`--no-stop`, `--no-caps`, `--cap-depth-mm`, `--spacing-mm`, `--foam-mm`). Fills/runs skipped; < 2 or > 12 mm refused, < 3 or > 7 mm warned. Re-run rebuilds caps. Payload `columns`, `skipped`, `findings`, `reordered`, `stop_after`, `warnings`. Two undo steps (document, context). Workflow: `skills/3d-puff`. |
+| `raise-lettering` | Raised satin for lettering (P8-4). `--style padded` (default): every satin column of the lettering lines (`--id`, default all; `--ids` adds elements) sews over `--layers − 1` padding satins (default 3 layers: Wilcom raised satin, 3-4), each 10 % a side narrower than the one above, at 0.4 mm, the base with a centre walk; the top at 0.3 mm with no underlay. Padding stops 0.5 mm short of an earlier column of the same letter so junctions don't stack. Columns over 7 mm, split or under 1.5 mm stay flat (`flat`). `--style puff`: `tools puff` on the letters' columns (caps where strokes end, none at joins). Payload `raised`/`columns`, `flat`, `lines`. Check `tools density-map` after. Re-running replaces the pads. One undo step. |
+| `carve` | Carving lines and emboss areas (P8-5), through the engine's pattern markers (Ink/Stitch's carving stamp). Carving: lines at `--angle` (screen, counter-clockwise), `--spacing-mm` apart (default 3) cross the target fill or satin, and the engine puts a needle penetration at every crossing (`--interval '2'` keeps every 2nd): a carved groove. `--emboss <ids>` (one target): those closed shapes stop being sewn and become emboss areas: inside them the target's splits are removed and its rows float (warned over 7 mm). The target is wrapped in its own group (`<id>_texture`) so nothing else takes the pattern. Re-run replaces the lines; `--remove` takes them away and un-marks the emboss shapes. One undo step. |
+| `hand-stitch` | Hand-stitched look (P8-5, Wilcom's hand stitch effect). Running stitches: 4 mm stitches (`--length-mm`), ± 25 % (`--length-jitter`), and with `--angle` (default 6°) each point also wanders up to 0.4 mm off the line: written as a manual stitch with forced lock stitches, the original line kept and restored by `--angle 0`. Satins: random width (± jitter/2 a side) and spacing (`--spacing-jitter`, 30 %), split off. Row fills: the engine's random stitch length. `--seed` fixes the randomness. One undo step. |
 | `density-map` | Needle penetrations per mm² from the ENGINE's stitch plan (what the machine sews, not what the vectors imply): heatmap PNG + hotspot regions with severity/area/position. Thresholds calibrated against the validated celtic sew-out (peaked 32/mm² and stitched clean): warn 20, error 35, both flags. The artifact editor has the same overlay live (heart toolbar button — works in any view mode). Requires the binary. |
 | `convert-satin-to-stroke` | Convert a satin column back to a stroke |
 | `flip-satin` | Swap rails on a satin column |
@@ -821,6 +825,24 @@ equal parts whose cuts move at random every row (no seam, and no stitch under
 2 mm at the column's edge), or turns a column whose width at least doubles into a guided
 fill along its centre line. `--to split|fill` forces one. Satins that already
 sew short stitches without a seam are left alone. One undo step.
+
+### 3D puff
+
+```bash
+cli-anything-inkstitch tools puff --project p.json --ids letter_P,letter_U --dry-run   # then without
+```
+
+Sews the given satin columns over 3-4 mm puff foam: dense 0.18 mm satin, no
+underlay but one 4 mm centre run to tack the foam, no pull compensation, no
+split, and a feathered cap on every open end that cuts the foam 0.5 mm past
+the end. The puff columns move to sew last and the element before them stops
+the machine to lay the foam. Columns under 3 mm or over 7 mm are warned (under
+2 / over 12 refused); fills are skipped. See `skills/3d-puff/SKILL.md` for the
+whole workflow. One undo step for the design, one for the context.
+
+For lettering, `tools raise-lettering` raises a whole line: `--style padded`
+(no foam: each column over two narrower satin pads, Wilcom's raised satin) or
+`--style puff` (the same as `tools puff` on every column of the letters).
 
 ## More Information
 

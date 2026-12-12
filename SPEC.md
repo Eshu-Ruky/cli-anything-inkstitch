@@ -320,6 +320,10 @@ tools cleanup               --project <abs>  [--fill-threshold-mm2 5] [--stroke-
 tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <f>] [--margin-mm <f>] [--bridge-mm <f>] [--angle <deg>] [--shape contour|smooth|hull] [--edge/--no-edge] [--color <hex>] [--remove] [--dry-run]   # open fill under the design, sewn first: the design's contour grown by the margin (hull/smooth optional) with a running edge, trimmed; colour = garment colour from context else first thread (P7-5, P7-9)
 tools optimize-trims        --project <abs>  [--min-jump-mm 2] [--lettering [--max-connector-mm 3]] [--dry-run]   # --lettering: untrimmed connectors between same-colour letters, next letter starts at its nearest point (P7-9b)
 tools letter-spacing        --project <abs>  --add-mm <f> [--id <line-group>…] [--dry-run]   # spread letters of each text line about its centre (P7-9a)
+tools puff                  --project <abs>  --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]   # satins over 3D foam: puff settings, feathered end caps, sew last after a stop (P8-1)
+tools raise-lettering       --project <abs>  [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]   # raised satin lettering: domed satin padding (Wilcom raised satin) or puff (P8-4)
+tools carve                 --project <abs>  --ids <id,…> [--angle 45] [--spacing-mm 3] [--interval "1"] [--emboss <id,…>] [--no-lines] [--remove] [--dry-run]   # carving lines / emboss areas via the engine's pattern markers (P8-5)
+tools hand-stitch           --project <abs>  --ids <id,…> [--length-mm 4] [--length-jitter 25] [--angle 6] [--spacing-jitter 30] [--seed <s>] [--dry-run]   # hand-stitched look: random length and angle (P8-5)
 tools sequence              --project <abs>  [--cap] [--branch [--keep-order] [--same-color-only] [--inset-mm 0.5] [--max-travel-mm 60]] [--dry-run]
 ```
 
@@ -349,6 +353,36 @@ tools wide-satins --project <abs> [--ids <id,…>] [--max-mm 7] [--to auto|split
 ```
 
 A satin column that sews stitches longer than `--max-mm`, or whose split lines its cuts up into a seam (`split_method` default without random phase, or `simple`, or under 20 % jitter: `embroidery/spacing.py has_seam`), becomes a jittered split (`split_method=default`, `random_split_jitter_percent=40`, `max_stitch_length_mm` = widest / (n − 0.5) for the fewest n parts whose longest jittered piece stays within `--max-mm`; the zigzag underlay split too; `split_staggers` and `random_split_phase` cleared). A staggered split is not used: its cuts can land right at a rail (pieces down to 0.11 mm measured) or, when `element describe` would call it a fill (`--to auto`, width at least doubles), a guided fill: the area between its rails with the column's own centre line as guide, marked by the engine's `selection_to_guide_line` as `tools guide-fill` does. Columns that already sew short stitches without a seam are left alone. Payload `elements[]` (`id`, `widest_mm`, `narrowest_mm`, `action: split|fill|null`, `reason`, `set`, `clear`, `guide`), `split`, `filled`, `next` (run `params auto-spacing` after a split). One history entry. `params auto-split --method staggered` now writes `split_staggers=1.618` unless `--staggers` is given (no line-up, but short edge pieces).
+
+
+#### 3D puff (P8-1)
+
+```
+tools puff --project <abs> --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--dry-run]
+```
+
+Turns satin columns into puff columns (rules and sources: `embroidery/puff.py`, `skills/3d-puff/SKILL.md`). Each column gets `zigzag_spacing_mm=0.18`, contour and zigzag underlay off, one centre-walk run at 4 mm (`center_walk_underlay_repeats=1`) as the foam tack-down, pull compensation 0, no split (`max_stitch_length_mm` removed), `short_stitch_distance_mm` = 2/3 of the spacing (the 0.25 default pulls every other stitch of a straight 0.18 column in). Each open end gets a cap satin `<id>_puff_cap_start|end` sewn right after the column: its rails run across the column, the outer one 0.5 mm past the end, the inner one `--cap-depth-mm` in and tapered 20 % each side, feathered with `random_width_decrease_percent="0 40"` (second rail only); ends that run into another puff column, closed columns and pointed ends (< 1 mm) get none. Puff columns move after every other stitchable element (transform recomputed so they stay in place) and the last flat element gets `stop_after=True` (`lib/elements/element.py stop_after`) so the operator can lay the foam. Fills and runs are skipped; columns under 2 mm or over 12 mm are refused, 2-3 mm and 7-12 mm warned. Re-running rebuilds the caps. Payload `columns[]` (`id`, `narrowest_mm`, `widest_mm`, `caps[]` with `end`, `cap`, `reason`), `skipped`, `findings`, `reordered`, `stop_after`, `warnings`. Design context `puff` records foam, spacing, ids, caps and the stop. One SVG history entry plus one context entry.
+
+
+#### Raised satin lettering (P8-4)
+
+```
+tools raise-lettering --project <abs> [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]
+```
+
+Raises the satin columns of lettering lines (groups of letter groups, as `tools letter-spacing` finds them; default every line) and of `--ids`. `padded` (rules and sources: `embroidery/raised.py`): each column gets `--layers − 1` padding satins `<id>_raise_pad<k>` sewn before it, copies with `pull_compensation_percent` −10 % a side per layer below the top (a domed stack; the engine narrows a column on a negative value, measured), 0.4 mm spacing, no underlay but a centre walk on the base pad, no split, trim/stop removed; the top gets 0.3 mm spacing and no underlay. A column's padding stops 0.5 mm short of an earlier column of the same letter (cut across the column where the middle of its stitch lies on that column, never along one rail), so junctions don't stack (measured: densest cell 28 → 36/mm² unclipped, 28 clipped, on DejaVu Sans Bold "PUFF"); a column wholly on an earlier one gets no pads (`junction: true`, `pads: []`). Columns over 7 mm, split columns and columns under 1.5 mm stay flat (`flat[]`). `puff`: `tools puff` on those columns, `strict` off (columns it refuses stay flat). Payload `raised[]` (`id`, `narrowest_mm`, `widest_mm`, `pads`, `junction`), `flat`, `lines`. Re-running replaces the pads. One history entry (puff: as `tools puff`). `tools puff` keeps auto_satin travel (`inkstitch:path_type="satin-underpath"`) in a puff column's group with the puff (`travel_with_puff`).
+
+
+#### Texture effects (P8-5)
+
+```
+tools carve --project <abs> --ids <id,…> [--angle 45] [--spacing-mm 3] [--interval "1"] [--emboss <id,…>] [--no-lines] [--remove] [--dry-run]
+tools hand-stitch --project <abs> --ids <id,…> [--length-mm 4] [--length-jitter 25] [--angle 6] [--spacing-jitter 30] [--seed <s>] [--dry-run]
+```
+
+`carve` writes the engine's pattern markers (readers `lib/marker.py get_marker_elements`, `lib/patterns.py apply_patterns`; rules in `embroidery/texture.py`). Carving: parallel lines at `--angle` (counter-clockwise on screen), `--spacing-mm` apart over the target's bbox, one path `<id>_carve` styled `marker-start:url(#inkstitch-pattern-marker)` with `inkstitch:pattern_interval` / `pattern_offset`: the engine adds a penetration wherever a stitch crosses a line (every n-th crossing by the interval). Emboss: `--emboss` closed shapes (one target) get the same marker without interval and become a fill pattern: inside them the target's split points go (row ends, underlay, travel and unsplit satin stitches stay), so rows float; a shape over 7 mm across is warned. Patterns apply to every element of their `svg:g`, so a target that shares its group is wrapped in `<id>_texture` first; marked elements are not sewn. Fills and satins only. `--remove` deletes the lines and un-marks emboss shapes. Payload `targets[]` (`id`, `kind`, `group`, `lines`, `emboss`, `removed_lines`, `unmarked`), `skipped`, `warnings`. One history entry.
+
+`hand-stitch`: running stitches get `running_stitch_length_mm` (default 4, Wilcom's hand-made run), `enable_random_stitch_length`, `random_stitch_length_jitter_percent`; with `--angle` > 0 the line is rewritten as `stroke_method=manual_stitch` with our own points (length ± jitter, each point off the line by up to tan(angle) × stitch, max 0.4 mm), `force_lock_stitches=True` (manual stitches drop locks otherwise), and the original `d` kept in `data-cli-hand-source` (re-used on a re-run; `--angle 0` restores it). Satins: `random_width_increase_percent` = `random_width_decrease_percent` = jitter/2, `random_zigzag_spacing_percent`, no split. Row fills: `enable_random_stitch_length` + jitter. `--seed` sets `random_seed`. Payload `elements[]` (`id`, `as`), `skipped`. One history entry.
 
 ---
 
