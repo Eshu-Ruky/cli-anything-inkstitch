@@ -615,6 +615,10 @@ artifact stop
 
 `multihoop split` writes one SVG (and with `--format`, one machine file) per hooping of a design larger than the sewing field, plus `hoops.json`; the project is not changed. Engine contract: one global `origin` command per hooping at the frame centre (`lib/output.py get_origin`, `lib/commands.py global_command`), satin pieces from the engine's `cut_satin` (`lib/extensions/cut_satin.py`), tatami fills cut on a staggered seam with 2 mm overlap (P7-9c; row direction from `lib/elements/fill_stitch.py FillStitch.angle`, flags `--fill-seam-overlap-mm`, `--seam-stagger-mm`, `--stagger-band-mm`, `--parallel-band-mm`), alignment marks as running-stitch strokes (`lib/elements/stroke.py running_stitch_length`). Logic in `embroidery/multihoop.py`; flags and behaviour in `skills/cli-anything-inkstitch/SKILL.md` "Multihoop".
 
+### 2.17 `photo` group
+
+`photo stitch` (P8-8) and `photo paint` (P8-9) turn a photo into tatami fills whose row spacing carries the tone: the photo is resampled to 0.25 mm/px and blurred, each pixel takes the nearest fabric/thread mix (`stitch`: one thread at one of `--levels` coverage levels; `paint`: up to two threads stacked, each thread at its own angle 180/N apart, optionally following the photo's strokes), regions too small to sew join their most similar neighbour, and the engine's Jump to Trim runs over the result (`--no-trims` skips it). Engine contract: `fill_method`, `row_spacing_mm`, `angle`, `fill_underlay`, `underpath` as read by `lib/elements/fill_stitch.py FillStitch`; coverage per spacing measured on the engine's plan (`docs/evidence/P8-8/calibrate.py`); trims from `lib/extensions/jump_to_trim.py`. `--check PNG` renders the engine's plan as thread on fabric and reports measured coverage per level and Delta-E against the prediction. Logic in `trace/photo_stitch.py`.
+
 ## 3. INX / Param Schema Strategy
 
 ### 3.1 Source of truth
