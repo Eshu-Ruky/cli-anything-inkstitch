@@ -83,14 +83,14 @@ class TestMotifAlong:
         line = M.Line([(0, 0), (31, 0)])
         pts, st = M.motif_along(line, M.MOTIFS["wave"], 5, 2, max_stitch=3, min_stitch=0.5)
         assert st["copies"] == 6 and st["repeat"] == pytest.approx(31 / 6)
-        assert pts[0] == pytest.approx((0, 0)) and pts[-1] == pytest.approx((31, 0), abs=1e-6)
+        assert list(pts[0]) == pytest.approx([0, 0]) and list(pts[-1]) == pytest.approx([31, 0], abs=1e-6)
         # the band is the asked width
         assert max(y for _, y in pts) - min(y for _, y in pts) == pytest.approx(2, abs=0.05)
 
     def test_two_pass_motif_returns_to_its_start(self):
         line = M.Line([(0, 0), (30, 0)])
         pts, _ = M.motif_along(line, M.MOTIFS["diamond"], 5, 3, max_stitch=10, min_stitch=0.5)
-        assert pts[-1] == pytest.approx(pts[0], abs=1e-6)
+        assert list(pts[-1]) == pytest.approx(list(pts[0]), abs=1e-6)
         # no stitch runs along the middle of the chain: every stitch changes v
         assert all(abs(a[1] - b[1]) > 1e-6 for a, b in zip(pts, pts[1:]))
 
@@ -114,7 +114,7 @@ class TestMotifAlong:
     def test_drawn_motif(self):
         m, length, width = M.motif_from_points([(10, 10), (12, 13), (14, 10)])
         assert length == pytest.approx(4) and width == pytest.approx(3)
-        assert m.forward[0] == (0.0, 0.0) and m.forward[-1] == pytest.approx((1.0, 0.0))
+        assert m.forward[0] == (0.0, 0.0) and list(m.forward[-1]) == pytest.approx([1.0, 0.0])
 
 
 class TestMotifFill:
@@ -183,7 +183,7 @@ class TestFishboneGeometry:
         a, b = _leaf()
         p1, _ = FB.fishbone(FB.Column(a, b), spacing=0.5, angle_deg=40)
         p2, _ = FB.fishbone(FB.Column(a, b[::-1]), spacing=0.5, angle_deg=40)
-        assert p1 == pytest.approx(p2)
+        assert [c for p in p1 for c in p] == pytest.approx([c for p in p2 for c in p])
 
     def test_rails_and_rungs_the_engine_way(self):
         rail_a = {"nodes": [(0, 0), (50, 0)], "pts": [(0, 0), (50, 0)]}
