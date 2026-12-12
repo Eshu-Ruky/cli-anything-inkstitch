@@ -136,3 +136,6 @@ from cli_anything_inkstitch.commands import applique as _applique  # noqa: E402
 root.add_command(_applique.applique, "applique")
 from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402
 root.add_command(_gradient.gradient, "gradient")
+from cli_anything_inkstitch.commands import motif as _motif  # noqa: E402
+root.add_command(_motif.motif, "motif")
+root.add_command(_motif.fishbone, "fishbone")

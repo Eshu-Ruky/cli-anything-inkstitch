@@ -456,6 +456,19 @@ What to know:
 * **A gradient on a tatami fill sews only the first stop colour** (`FillStitch.color`). `info` says so.
 * **`blocks` must not keep the gradient method:** the engine copies every `inkstitch:*` attribute onto the blocks, and blocks sewn with `linear_gradient_fill` ignore `end_row_spacing` (measured: evenly spaced, no ramp).
 
+### Motif and fishbone
+
+Motif runs and fills (P8-6) and fishbone satins (P8-7). Ink/Stitch has neither, so the CLI places every needle point itself and writes the element as a **manual stitch** path (`stroke_method=manual_stitch`, `force_lock_stitches=true`): the engine sews each node as one needle drop. Each command keeps the geometry it replaced in a `data-cli-source` attribute, so running it again restyles from the original; `session undo` restores the element.
+
+| Command | Description |
+|---|---|
+| `motif list` | The built-in motifs: `wave`, `zigzag`, `square`, `scallop` (one-sided), `diamond`, `lens` (two passes: out on one half, back on the other, ending where it started), `vine` (leaves alternating sides), `heart` (one-sided), `loop`. |
+| `motif run` | `--ids` strokes, `--motif` (default `wave`) or `--motif-from ID` (a drawn path: its first-to-last chord is the repeat direction and length, its nodes the needle points; it is left in place, so delete or hide it), `--length-mm` (repeat, default 5, stretched so whole repeats fit), `--width-mm` (band across the line, default 3), `--flip` (other side), `--max-stitch-mm` (split longer motif strokes, default 3), `--bean N` (the engine's bean_stitch_repeats), `--dry-run`. The motif is bent along the line point by point; a `warning` says when the line bends tighter than half the band (the motif folds on the inside). |
+| `motif fill` | `--ids` filled paths (or a `<id>_motif` group to redo), `--motif` (default `diamond`), `--motif-from`, `--length-mm` (5), `--width-mm` (4), `--row-spacing-mm` (default the width: rows touch), `--angle`, `--stagger` (fraction of a repeat every other row shifts, 0.5 = brick), `--edge/--no-edge` (default on: each ring of the outline is run round the first time the needle reaches it), `--max-travel-mm` (longest run along the edge between pieces, default 30; further apart they become separate paths with a trim), `--keep-fill` (keep the shape under the motifs), `--dry-run`. Writes a group `<id>_motif` of manual stitch paths in the shape's colour, `trim_after` on all but the last; nothing ever travels across the open fill. |
+| `fishbone apply` | `--ids` satin columns, `--spacing-mm` (along the centre between consecutive stitches, which alternate sides; default 0.4), `--angle` (tilt from square across, default 40) or `--overlap-mm` (how far past the centre each stitch reaches), `--underlay/--no-underlay` (edge walk 0.4 mm inside each rail, default on), `--reverse` (tilt towards the rails' start), `--dry-run`. |
+
+Fishbone geometry: each stitch runs from one edge to `overlap` past the centre, and the move back out to the other edge lies exactly on the next stitch, so it is hidden. That fixes `tan(angle) = spacing / (2 × overlap)`: give one of angle and overlap. Each side gets a stitch every 2 × spacing, laid twice from its edge to the centre, crossing the other side's in a narrow braid (the vein). No stitch is longer than a little over half the width (over 7 mm adds a `warning`): about half a satin's on the same leaf. Within two tilts of a square end the tilt ramps to square across, so nothing fans into the end; pointed ends need no ramp. Rails and rungs pair the engine's way (rung crossings, node pairs on a two-rail satin, reversed rail turned round).
+
 ## Examples
 
 
