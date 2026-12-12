@@ -1,7 +1,7 @@
 # P8-9 Thread painting / layered blending
 
 **Done:** `photo paint` (same module as P8-8, `trace/photo_stitch.py`
-`layered=True`, `follow_direction=True`). PR: _pending_ (same branch as
+`layered=True`, `follow_direction=True`). PR #46 (same branch as
 P8-8). Evidence script: `../P8-8/run_evidence.py`.
 
 ## What it does

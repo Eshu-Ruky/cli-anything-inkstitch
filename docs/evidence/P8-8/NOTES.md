@@ -1,7 +1,7 @@
 # P8-8 Photo stitch (grayscale, then colour)
 
 **Done:** `photo stitch` (`commands/photo.py`, logic `trace/photo_stitch.py`).
-PR: _pending_ (branch `claude/project-thread-yi4zwr`). Tests:
+PR #46 (branch `claude/project-thread-yi4zwr`). Tests:
 `tests/test_photo_stitch.py` (14, 5 engine-backed).
 
 ## What it does
