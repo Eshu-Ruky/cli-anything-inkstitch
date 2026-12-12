@@ -4,7 +4,7 @@ Agent-log entry, docs text and auto-digitizer lessons for the Phase 8 thread
 to fold into `docs/AGENT_LOG.md`, `docs/ROADMAP.md`, `skills/*/SKILL.md`,
 `SPEC.md` and the lessons file (this thread leaves those shared files alone).
 
-PR: pending (number goes here once Ruky OKs the push).
+PR: #45.
 
 ## What shipped
 
