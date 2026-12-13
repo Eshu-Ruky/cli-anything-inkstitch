@@ -1,0 +1,18 @@
+# before (main 2325218)
+cap_logo.dst {'satin': 9, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.22, 'thread_ratio': 1.016, 'holes_mm2': 1, 'excess_mm2': 6} excess 8268 missing 8123
+round_patch.dst {'satin': 1, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.28, 'thread_ratio': 1.014, 'holes_mm2': 0, 'excess_mm2': 19} excess 19861 missing 19630
+small_lettering.dst {'satin': 30, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.14, 'thread_ratio': 1.096, 'holes_mm2': 4, 'excess_mm2': 4} excess 265 missing 112
+wide_shape.dst {'satin': 4, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.22, 'thread_ratio': 1.009, 'holes_mm2': 0, 'excess_mm2': 4} excess 2409 missing 2938
+tight_curves.dst {'satin': 1, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.3, 'thread_ratio': 0.991, 'holes_mm2': 0, 'excess_mm2': 12} excess 1256 missing 1257
+summit.dst {'satin': 14, 'fill': 5, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.32, 'thread_ratio': 1.066, 'holes_mm2': 2, 'excess_mm2': 74} excess 6034 missing 5570
+001-Bo_on_navy_cap.pes {'satin': 18, 'fill': 6, 'running': 1, 'manual': 0} {'outline_p95_mm': 0.3, 'thread_ratio': 1.096, 'holes_mm2': 2, 'excess_mm2': 26} excess 3438 missing 3114
+004-ALEXANDER.dst {'satin': 47, 'fill': 0, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.33, 'thread_ratio': 1.118, 'holes_mm2': 8, 'excess_mm2': 10} excess 893 missing 548
+# after
+cap_logo.dst {'satin': 9, 'fill': 1, 'running': 3, 'manual': 0} {'outline_p95_mm': 0.22, 'thread_ratio': 1.005, 'holes_mm2': 0, 'excess_mm2': 8} excess 8189 missing 8149
+round_patch.dst {'satin': 1, 'fill': 1, 'running': 1, 'manual': 0} {'outline_p95_mm': 0.28, 'thread_ratio': 1.006, 'holes_mm2': 0, 'excess_mm2': 19} excess 19705 missing 19668
+small_lettering.dst {'satin': 30, 'fill': 1, 'running': 2, 'manual': 0} {'outline_p95_mm': 0.14, 'thread_ratio': 0.999, 'holes_mm2': 5, 'excess_mm2': 2} excess 112 missing 116
+wide_shape.dst {'satin': 4, 'fill': 1, 'running': 5, 'manual': 0} {'outline_p95_mm': 0.22, 'thread_ratio': 1.008, 'holes_mm2': 0, 'excess_mm2': 4} excess 2370 missing 3020
+tight_curves.dst {'satin': 1, 'fill': 1, 'running': 0, 'manual': 0} {'outline_p95_mm': 0.3, 'thread_ratio': 0.991, 'holes_mm2': 0, 'excess_mm2': 12} excess 1256 missing 1257
+summit.dst {'satin': 14, 'fill': 5, 'running': 6, 'manual': 0} {'outline_p95_mm': 0.32, 'thread_ratio': 1.041, 'holes_mm2': 2, 'excess_mm2': 76} excess 5623 missing 5397
+001-Bo_on_navy_cap.pes {'satin': 18, 'fill': 6, 'running': 22, 'manual': 0} {'outline_p95_mm': 0.3, 'thread_ratio': 1.067, 'holes_mm2': 1, 'excess_mm2': 24} excess 3199 missing 3057
+004-ALEXANDER.dst {'satin': 31, 'fill': 0, 'running': 58, 'manual': 0} {'outline_p95_mm': 0.14, 'thread_ratio': 1.036, 'holes_mm2': 10, 'excess_mm2': 1} excess 435 missing 366

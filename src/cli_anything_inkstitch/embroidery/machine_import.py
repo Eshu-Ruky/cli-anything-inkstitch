@@ -26,7 +26,12 @@ Two layers, so that nothing the machine file sews is ever lost:
    Running pieces and sparse zigzags sewn inside the object that follows them
    become that object's underlay (contour / center walk / zigzag underlay for
    satins, fill underlay for fills); running pieces inside an adjacent fill
-   are its travel and are dropped (the engine routes its own). Lock stitches
+   are its travel and are dropped (the engine routes its own). Before a
+   satin, a running piece is its underlay only when it has the shape the
+   engine sews (fit_satin_underlay, P8-10b), with the inset measured; else
+   it is the digitizer's own run and stays a running element, and so does a
+   satin-like zigzag that later tops cover (a junction patch). A column the
+   file sewed end to end gets start/end_at_nearest_point False. Lock stitches
    are dropped (the engine adds its own ties). A piece that matches nothing
    stays a ``manual_stitch`` path, so the import is always complete.
 
@@ -473,6 +478,10 @@ class Obj:
     split_mm: float | None = None
     pairs: list | None = None       # rungs (side A, side B) when not from rows
                                     # (two satin halves merged, P8-10a)
+    keep: bool = False              # running piece kept as an element although
+                                    # sewn inside a top (P8-10b underlay run)
+    ul_model: list = field(default_factory=list)   # (kind, params) engine underlay
+                                                   # recognized by fit_satin_underlay
 
 
 def _row_pairs(rows):
@@ -814,9 +823,12 @@ def _split_underlay_tails(objs: list[Obj]) -> list[Obj]:
     for i, o in enumerate(objs):
         nxt = next((x for x in objs[i + 1:] if x.kind in ("satin", "fill")
                     and not _is_underlay_density(x)), None)
-        # only before merged halves: elsewhere the cut moved travel into
-        # underlay and ALEXANDER re-sewed more thread (1.129 -> 1.144)
-        if o.kind != "running" or nxt is None or nxt.note != "two halves merged" \
+        # P8-10a cut only before merged halves: elsewhere the cut moved
+        # travel into underlay and ALEXANDER re-sewed more thread (1.129 ->
+        # 1.144). Since P8-10b a tail becomes a column's underlay only when it
+        # has the engine's underlay shape (fit_satin_underlay); otherwise it
+        # stays a running element, so the cut is safe before every satin.
+        if o.kind != "running" or o.keep or nxt is None or nxt.kind != "satin" \
                 or len(o.pts) < 3 or _inside(o.pts, nxt.poly):
             out.append(o)
             continue
@@ -918,6 +930,150 @@ def _drop_short_stitch_dents(pairs: list) -> list:
     return [pr for k, pr in enumerate(pairs) if k not in drop] if drop else pairs
 
 
+# ---- underlay recognition (P8-10b) ------------------------------------------
+# What a satin sews before its top rows, as the engine sews it
+# (lib/elements/satin_column.py _do_underlay_stitch_groups): center walk
+# (do_center_walk: the centre line, down and back, center_walk_underlay_repeats
+# times), then contour (do_contour_underlay: one rail inset by
+# contour_underlay_inset_mm, a running stitch across, the other rail back),
+# then zigzag underlay. A running piece inside the column is that column's
+# underlay only when it has that shape. Anything else a file sews there was
+# put there by its digitizer (a hand-drawn run, a junction patch): the engine
+# would never sew it, so it stays an element of its own, in its place.
+
+# A contour side follows its rail at one inset. The rails here are polylines
+# through the top's needle points, which carry pull compensation and, on a
+# curve, the engine's short-stitch insets; the underlay was planned on the
+# source rails. So the inset measured along a side spreads: up to this, or a
+# fifth of the column's width on a wide one.
+UL_RAIL_SPREAD_MM = 0.3
+UL_RAIL_SPREAD_FRACTION = 0.2
+# Each contour side, and a center walk, runs most of the column's length:
+# 60 %, or on a short column all but its ends (the engine insets the
+# underlay at the ends too, and _shorten_contour_underlay_for_zigzag cuts it
+# back to the first and last zigzag peaks), but never under a quarter.
+UL_COVER = 0.6
+UL_COVER_MIN = 0.25
+# A center walk stays this close to the centre line (fraction of the width,
+# with a floor for narrow columns).
+UL_CENTRE_FRACTION = 0.2
+UL_CENTRE_MIN_MM = 0.3
+
+
+def _column_lines(pairs):
+    from shapely.geometry import LineString
+    A = LineString([p[0] for p in pairs])
+    B = LineString([p[1] for p in pairs])
+    C = LineString([((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in pairs])
+    width = _median([_len(_sub(a, b)) for a, b in pairs])
+    return A, B, C, width
+
+
+def _covers(line, pts, width) -> bool:
+    """The points, projected on the centre line, run most of its length."""
+    from shapely.geometry import Point
+    L = line.length
+    if L < 1e-9 or not pts:
+        return False
+    ds = [line.project(Point(p)) for p in pts]
+    need = min(UL_COVER * L, max(L - 2 * width, UL_COVER_MIN * L))
+    return max(ds) - min(ds) >= need
+
+
+def _fit_contour(pts, A, B, C, width):
+    """(inset_mm, stitch_mm) when pts are one rail then the other at a steady
+    inset, each side running most of the column; else None."""
+    from shapely.geometry import Point
+    if len(pts) < 4:
+        return None
+    side = []
+    dist = []
+    for p in pts:
+        q = Point(p)
+        da, db = A.distance(q), B.distance(q)
+        side.append(0 if da <= db else 1)
+        dist.append(min(da, db))
+    # one change of side (the running stitch across the column's end can
+    # put a point or two on either side of the switch)
+    changes = [i for i in range(1, len(side)) if side[i] != side[i - 1]]
+    if not changes or changes[-1] - changes[0] > 3:
+        return None
+    k0, k1 = changes[0], changes[-1]
+    first, second = pts[:k0], pts[k1:]
+    d1, d2 = dist[:k0], dist[k1:]
+    if len(first) < 2 or len(second) < 2:
+        return None
+    if not (_covers(C, first, width) and _covers(C, second, width)):
+        return None
+    for d in (d1, d2):
+        inner = sorted(d)[1:-1] or d     # an end point may sit on the crossing
+        spread = max(UL_RAIL_SPREAD_MM, UL_RAIL_SPREAD_FRACTION * width)
+        if max(inner) - min(inner) > spread or _median(d) >= 0.45 * width:
+            return None
+    lens = [_len(_sub(b, a)) for a, b in pairwise(first + second)]
+    return _median(d1 + d2), max(lens)
+
+
+def _fit_center_walk(pts, C, width):
+    """repeats when pts walk the centre line end to end (and back); else None."""
+    from shapely.geometry import Point
+    if len(pts) < 3:
+        return None
+    tol = max(UL_CENTRE_MIN_MM, UL_CENTRE_FRACTION * width)
+    if any(C.distance(Point(p)) > tol for p in pts):
+        return None
+    if not _covers(C, pts, width):
+        return None
+    return max(1, round(_path_len(pts) / C.length))
+
+
+def fit_satin_underlay(host: Obj, pts):
+    """The engine underlay `pts` is, for satin `host`: (kind, start, params),
+    `pts[start:]` being that underlay and `pts[:start]` something the file
+    sewed before it; None when no tail of `pts` is an engine underlay."""
+    pairs = host.pairs if host.pairs is not None else _row_pairs(host.rows)
+    pairs = _drop_short_stitch_dents(pairs)
+    if len(pairs) < 2:
+        return None
+    A, B, C, width = _column_lines(pairs)
+    # the piece ends where the top rows start: on a rail, at the first row
+    from shapely.geometry import Point
+    while len(pts) > 4 and min(A.distance(Point(pts[-1])), B.distance(Point(pts[-1]))) < 0.15:
+        pts = pts[:-1]
+    for k in range(max(1, len(pts) - 3)):
+        tail = pts[k:]
+        if _path_len(tail) < UL_COVER_MIN * C.length:
+            break
+        c = _fit_contour(tail, A, B, C, width)
+        if c is not None:
+            return "contour", k, {"inset": c[0], "stitch": c[1]}
+        w = _fit_center_walk(tail, C, width)
+        if w is not None:
+            return "center", k, {"repeats": w}
+    return None
+
+
+def _covered_satins(seq: list[Obj]) -> list[Obj]:
+    """A satin-like zigzag the file sews under later top stitching cannot be a
+    top: nothing of it shows. It is a digitizer's underlay patch (Barstitch's
+    junction zigzags are running-stitch elements drawn as a zigzag), and as a
+    satin column it re-sews as a twisted column with rails from a hook. Keep
+    it as running stitch through its needle points, where the file sewed it."""
+    from shapely.ops import unary_union
+    tops = [i for i, o in enumerate(seq) if o.kind in ("satin", "fill")
+            and not _is_underlay_density(o)]
+    for n, i in enumerate(tops):
+        o = seq[i]
+        later = [seq[t].poly for t in tops[n + 1:]]
+        if o.kind != "satin" or not later:
+            continue
+        if _inside(o.pts, unary_union(later)):
+            o.kind = "running"
+            o.keep = True
+            o.note = "underlay run (covered zigzag)"
+    return seq
+
+
 def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list[Obj]:
     """All objects of one colour block, in sewing order."""
     from shapely.geometry import LineString
@@ -930,6 +1086,8 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
         seq.extend(objs)
 
     seq = _merge_fills(seq)
+    # before the halves: a covered patch next to a column is not its half
+    seq = _covered_satins(seq)
     seq = _merge_satin_halves(seq)
     seq = _split_underlay_tails(seq)
 
@@ -944,7 +1102,7 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
     for i, o in enumerate(seq):
         if o.kind in ("satin", "fill") and not _is_underlay_density(o):
             continue
-        if o.kind not in ("running", "satin", "fill"):
+        if o.kind not in ("running", "satin", "fill") or o.keep:
             continue
         host = _find_host(seq, o, [t for t in tops if t > i])
         after = host is not None
@@ -957,7 +1115,25 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
                 o.note = "travel"
             continue
         h = seq[host]
-        if o.kind == "running":
+        if o.kind == "running" and h.kind == "satin" and after \
+                and h.note != "two halves merged":
+            # P8-10b: the engine's own underlay only if it has its shape
+            fit = fit_satin_underlay(h, o.pts)
+            if fit is None:
+                o.keep = True
+                o.note = "underlay run"
+                continue
+            kind, k, params = fit
+            h.ul_model.append((kind, params))
+            if k > 0:
+                # what the file sewed before the underlay stays (a hand run)
+                o.pts = o.pts[:k + 1]
+                o.keep = True
+                o.note = "underlay run"
+                continue
+            o.kind = "drop"
+            o.note = f"{kind} underlay of satin"
+        elif o.kind == "running":
             if h.kind == "satin" and after:
                 h.underlay = getattr(h, "underlay", []) + [("run", o)]
             o.kind = "drop"
@@ -1054,6 +1230,31 @@ def satin_attrs(o: Obj) -> tuple[str, dict]:
                 attrs["center_walk_underlay"] = "True"
             else:
                 attrs["contour_underlay"] = "True"
+    for kind, prm in o.ul_model:
+        # P8-10b, fit_satin_underlay. lib/elements/satin_column.py:
+        # contour_underlay_inset_mm (each side, from the rails; the rails here
+        # are the needle points, so the inset measured from them is the one
+        # that puts the underlay where the file had it),
+        # contour_underlay_stitch_length_mm, center_walk_underlay_repeats.
+        if kind == "contour":
+            attrs["contour_underlay"] = "True"
+            attrs["contour_underlay_inset_mm"] = _fmt(_round(prm["inset"], 0.05))
+            # the longest stitch, less one DST step (0.1 mm: a 3 mm stitch
+            # reads back as up to 3.1), rounded up to 0.1 mm -- even_running_
+            # stitch then cuts each side into as many stitches as the file
+            attrs["contour_underlay_stitch_length_mm"] = _fmt(
+                max(0.1, math.ceil((prm["stitch"] - 0.1) * 10 - 1e-6) / 10))
+        elif kind == "center":
+            attrs["center_walk_underlay"] = "True"
+            attrs["center_walk_underlay_repeats"] = str(prm["repeats"])
+    if o.note != "two halves merged":
+        # The file sewed this column from one end to the other. With the
+        # engine's defaults (satin_column.py start_at_nearest_point /
+        # end_at_nearest_point, both True) it would cut the column at the
+        # point nearest its neighbours and stitch a travel run inside it
+        # (to_stitch_groups, _split_top_layer): thread the file never sewed.
+        attrs["start_at_nearest_point"] = "False"
+        attrs["end_at_nearest_point"] = "False"
     # widths = needle-point distance; the satin is as wide as its rows
     return d, attrs
 

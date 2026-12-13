@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import pathlib
+from itertools import pairwise
 
 import pytest
 from click.testing import CliRunner
@@ -433,3 +434,129 @@ class TestSatinHalvesEngine:
         # the engine puts its own short stitches back: the smooth rails
         # re-sew closer to the file (measured 1425 -> 1256 mm unmatched)
         assert _unmatched_mm(self.TC, smooth) < 0.93 * _unmatched_mm(self.TC, dented)
+
+
+# ---- P8-10b: underlay recognition -------------------------------------------
+
+ALEXANDER = REPO / "docs" / "evidence" / "P6-1" / "out" / "004-ALEXANDER.dst"
+
+
+def _column(length=20.0, width=3.0):
+    """A satin column along x from 0 to `length`, rails at y = -w/2, +w/2."""
+    seq = [o for o in mi.classify_run(_zig((0, 0), (length, 0), width=width, step=0.2))
+           if o.kind == "satin"]
+    assert len(seq) == 1
+    return seq[0]
+
+
+def _line(a, b, step=2.5):
+    return [a] + _walk(a, b, step)
+
+
+class TestUnderlayFitRule:
+    """lib/elements/satin_column.py _do_underlay_stitch_groups: do_contour_underlay
+    (one rail inset, across, the other rail back), do_center_walk (the centre
+    line down and back, center_walk_underlay_repeats)."""
+
+    def test_contour_is_recognized_with_its_inset(self):
+        host = _column()
+        ul = _line((0.5, -1.0), (19.5, -1.0)) + _line((19.5, 1.0), (0.5, 1.0))
+        kind, k, prm = mi.fit_satin_underlay(host, ul)
+        assert (kind, k) == ("contour", 0)
+        assert abs(prm["inset"] - 0.5) < 0.05
+
+    def test_hand_run_before_the_contour_is_left_over(self):
+        host = _column()
+        hand = _line((-6.0, 5.0), (0.5, -1.0))           # arrives from outside
+        ul = _line((0.5, -1.0), (19.5, -1.0))[1:] + _line((19.5, 1.0), (0.5, 1.0))
+        kind, k, _prm = mi.fit_satin_underlay(host, hand + ul)
+        assert kind == "contour" and 0 < k <= len(hand)
+
+    def test_center_walk_counts_its_passes(self):
+        host = _column()
+        ul = _line((0.5, 0.0), (19.5, 0.0)) + _line((19.5, 0.0), (0.5, 0.0))[1:]
+        kind, _k, prm = mi.fit_satin_underlay(host, ul)
+        assert kind == "center" and prm["repeats"] == 2
+
+    def test_a_hand_drawn_run_is_not_an_engine_underlay(self):
+        host = _column()
+        # a diagonal walk corner to corner, and a contour on one side only
+        assert mi.fit_satin_underlay(host, _line((0.5, -1.0), (19.5, 1.0))) is None
+        assert mi.fit_satin_underlay(host, _line((0.5, -1.0), (19.5, -1.0))) is None
+
+    def test_unfitted_run_stays_an_element(self):
+        col = _zig((0, 0), (20, 0), width=3.0, step=0.2)
+        hand = _line((0.5, -1.0), (19.5, 1.0)) + _line((19.5, 1.0), col[0])[1:]
+        seq = mi.recognize_block([hand + col], [(False, False)])
+        kept = [o for o in seq if o.kind == "running"]
+        assert kept and kept[0].keep and _len_mm(kept[0].pts) > 19
+
+    def test_covered_zigzag_is_an_underlay_run(self):
+        patch = _zig((2, 0), (5, 0), width=2.0, step=0.3)
+        col = _zig((0, 0), (20, 0), width=3.0, step=0.2)
+        seq = mi.recognize_block([patch + _walk(patch[-1], col[0]) + col], [(False, False)])
+        assert [o.kind for o in seq if o.kind in ("satin", "running")][:1] == ["running"]
+        assert sum(o.kind == "satin" for o in seq) == 1
+        # sewn after the column it shows on top: it stays a satin
+        seq = mi.recognize_block([col + _walk(col[-1], patch[0]) + patch], [(False, False)])
+        assert sum(o.kind == "satin" for o in seq) == 2
+
+
+def _len_mm(pts):
+    return sum(math.dist(a, b) for a, b in pairwise(pts))
+
+
+@needs_binary
+class TestUnderlayEngine:
+    """004-ALEXANDER.dst is Barstitch Bold (shipped font, fonts/src/
+    barstitch_bold): 35 satins, every one with contour underlay and
+    start/end_at_nearest_point False, plus hand-drawn running elements
+    (junction zigzags, runs inside the columns). Before P8-10b the import
+    re-sewed 1.118x the thread (p95 0.33 mm, 893 mm unmatched)."""
+
+    def _imported(self, tmp_path):
+        tree, _p, ref = _import(ALEXANDER)
+        return tree, ref
+
+    def test_alexander_resews_like_the_file(self, tmp_path):
+        tree, ref = self._imported(tmp_path)
+        sats = _paths(tree, "satin")
+        assert 30 <= len(sats) <= 35
+        contour = [p for p in sats if p.get(INK + "contour_underlay") == "True"]
+        assert len(contour) >= 0.6 * len(sats)
+        assert not any(p.get(INK + "center_walk_underlay") == "True" for p in sats)
+        c = _check(tree, ref, tmp_path)
+        # measured 1.036, p95 0.14 mm, 435 mm unmatched
+        assert c["thread_ratio"] < 1.06 and c["outline_p95_mm"] <= 0.2
+        assert _unmatched_mm(ALEXANDER, _resew(tree, tmp_path, "a")) < 600
+
+    def test_nearest_point_flags_reach_the_engine(self, tmp_path):
+        tree, _ref = self._imported(tmp_path)
+        whole = _unmatched_mm(ALEXANDER, _resew(tree, tmp_path, "whole"))
+        for p in _paths(tree, "satin"):
+            for k in ("start_at_nearest_point", "end_at_nearest_point"):
+                p.attrib.pop(INK + k, None)
+        split = _unmatched_mm(ALEXANDER, _resew(tree, tmp_path, "split"))
+        # the engine's defaults cut each column near its neighbours and
+        # travel inside it: thread the file never sewed
+        assert split > whole + 100
+
+    def test_measured_inset_puts_the_underlay_where_the_file_had_it(self, tmp_path):
+        tree, _ref = self._imported(tmp_path)
+
+        def both_ways(name):
+            r = _resew(tree, tmp_path, name)
+            return _unmatched_mm(ALEXANDER, r) + _unmatched_mm(r, ALEXANDER)
+        measured = both_ways("m")
+        n = 0
+        for p in _paths(tree, "satin"):
+            if p.get(INK + "contour_underlay_inset_mm"):
+                p.set(INK + "contour_underlay_inset_mm", "0.1")
+                n += 1
+        assert n >= 15
+        # Both ways: re-sew thread off the file AND file thread the re-sew
+        # missed. One way only rewards an underlay moved onto the rails
+        # (next to the top's needle drops) or left out (measured: inset 0.1
+        # reads 274 mm vs 435, no contour at all 269).
+        # Measured 801 mm (inset as read) vs 905 (0.1) and 912 (0.4).
+        assert both_ways("d") > measured + 50
