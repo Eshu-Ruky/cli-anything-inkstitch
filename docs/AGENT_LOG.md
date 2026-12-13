@@ -1449,7 +1449,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-1r, P9-3e — Ruky's review of the MCP demo; one version
 - Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
-- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
 - Status: done
 - What changed: `embroidery/fabric.py FILL_FABRICS`: standard gets `fill_underlay_row_spacing_mm=1`, `pull_compensation_mm=0.2`, every fabric `running_stitch_length_mm=2` (tatami only). `params set --ids` exits 1 when every element is refused. MCP instructions and the demo run `document_set_fabric`. Version: `__init__` 0.1.3, pyproject reads it.
 - How it was verified: docs/evidence/P9-1-review/measure.py through `mcp serve` (controls: defaults read 0.75 mm underlay rows, 30.0 mm); tests/test_fill_review_defaults.py (engine), test_fabric.py, test_params_bulk.py, test_version.py. Whole-design stitch-sims before/after/underpath-off looked at.
@@ -1459,7 +1459,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-3a, P9-3b, P9-3c, P9-3d — code bugs found by the skills review
 - Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
-- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
 - Status: done
 - What changed: (a) `path_bbox` samples arcs. (b) `sequence.runs` ends a run at an element with `stop_after` or a `stop` command (`stops_after`); `--cap --dry-run` `would_change` counts moves. (c) `tools puff` trims after the first of a column's two caps; `engine_gate.stream_stats` treats TRIM/COLOR_CHANGE/STOP anywhere since the last stitch as a cut; `cap.text_findings` skips `_puff_cap_` ids. (d) font render-test/preview/adjust-advances: engine advance order, null default kept, `_path_polylines` (flatten_path, relative movetos).
 - How it was verified: tests in test_describe.py, test_tools_sequence.py, test_puff.py (engine DST: the cap-to-cap jump trimmed, control untrimmed), test_engine_gate.py (TRIM, STOP, JUMP rows from the engine's own CSV), test_cap_text.py, test_font.py. Looked at: cap_logo describe (44.6 × 44.6, contains), small_font render-test "Hi there" before (scribbles) and after (readable).
@@ -1469,7 +1469,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-2b — `doctor` health check
 - Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread; idea from InkStitchMCP via the P9-2 review)
-- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
 - Status: done
 - What changed: `doctor [--smoke]` (commands/doctor.py, root command; MCP tool `doctor`). SPEC §2.21, skill index and commands reference, MCP instructions start with it.
 - How it was verified: tests/test_doctor.py: a DEBUG.ini beside a fake engine is an error and exit 1 (control: none there is ok), DEBUG.toml one level up is a warning; every non-ok check carries a fix; smoke on the real engine (412 stitches, 20.0 mm on this container); control: an engine that exits 0 and writes nothing fails the smoke.
