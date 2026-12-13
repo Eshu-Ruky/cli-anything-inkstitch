@@ -1479,7 +1479,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-4 — publishing dropped (private use)
 - Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
-- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Branch / PR: `claude/project-thread-ldrybx` / PR #57
 - Status: not needed
 - What changed: ROADMAP marks P9-4 done as not needed. Ruky, 2026-12-13: "this is private use only". No PyPI package, no skill marketplace listing, no public release. Phase 9 is complete with PRs 49-52.
 - How it was verified: n/a (decision, no code)
@@ -1489,7 +1489,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### Sew-outs moved to another project
 - Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
-- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Branch / PR: `claude/project-thread-ldrybx` / PR #57
 - Status: decision recorded
 - What changed: ROADMAP notes under the status key and on each item that the sew-out tasks P3-7, P7-1b, P7-9a, P7-9h, P8-1a, P8-2a, P8-4a and P8-8a are done in another project. Ruky, 2026-12-13: "that will be done in another project", "document it of course".
 - How it was verified: n/a (decision, no code)
@@ -1499,7 +1499,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-1a, P9-1b, P9-1c — MCP tool hints, batch tool, HTTP transport
 - Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
-- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Branch / PR: `claude/project-thread-ldrybx` / PR #57
 - Status: done
 - What changed: (a) `mcp_effects.py` derives `readOnlyHint`/`destructiveHint` from a static walk of each command's call graph; `mcp tools` shows `annotations` and the `effect` that decided it. (b) `batch` tool in `mcp_server.py`: pre-checked calls, byte-for-byte rollback of project JSON + SVG on failure, history folded to one multi entry (`history.fold_new_entries`); `session undo/redo` walk multis with metadata parts; the artifact editor's undo refuses them like a top-level metadata entry. (c) `mcp serve --transport http` (Streamable HTTP, uvicorn), bearer token required on any non-loopback host.
 - How it was verified: tests/test_mcp_effects.py (15 read-only commands change no file, 6 writers change the project, synthetic commands with known answers incl. a positional `mutate`), tests/test_mcp_batch.py (one-by-one control needs 2 undos, the batch 1; failing third call leaves both files identical; refused tools), tests/test_mcp_http.py (real client over HTTP; 401 without/with wrong token, 200 with it; tokenless control 200; 0.0.0.0 without token refuses to start).
@@ -1509,7 +1509,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-3a — bootstrap schema refused underlay params on gradient fills
 - Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
-- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Branch / PR: `claude/project-thread-ldrybx` / PR #57
 - Status: done
 - What changed: `schema/extract.py param_table` mines every param of each bootstrap stitch type, not only the hand-listed ones; `bootstrap._with_engine_params` adds the missing ones with their mined contract; `engine_params.json` regenerated (`schema extract --write-clamp-table`). The bootstrap `schema_warning` and doctor/skill text no longer say it refuses most params.
 - How it was verified: tests/test_engine_param_table.py (bootstrap params ⊇ extracted, per type), tests/test_gradient.py (bootstrap accepts `fill_underlay` on linear_gradient_fill, fails on the old table; engine differential: underlay true vs false via `params set`).
@@ -1539,7 +1539,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-2n — importers' stale version stamp changed designs after engine tools
 - Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread; found by the P9-2l thread)
-- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Branch / PR: `claude/project-thread-ldrybx` / PR #57
 - Status: done
 - What changed: `svg/document.py stamp_current_version` (namespaced, current version) replaces the hand-written plain "3" in trace/image_import.py, lineart.py, photo_stitch.py; `save_svg` normalises to one stamp (the engine's) like `load_svg`; photo_stitch writes `max_stitch_length_mm=3` explicitly.
 - How it was verified: tests/test_svg_version.py: import → export → `tools cleanup` → export sews the same (3459 / 3459; before the fix 3459 / 4273), one stamp left; control: the double-stamped file handed to the engine directly sews > 10 % more. Photo stitch tests unchanged (its longest-thread check caught the 3 mm dependency).
