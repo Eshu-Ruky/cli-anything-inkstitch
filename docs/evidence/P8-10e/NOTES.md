@@ -3,7 +3,7 @@
 For the coordinating thread to fold into docs/AGENT_LOG.md, docs/ROADMAP.md
 and the auto-digitizer lessons (this thread leaves those files alone).
 Branch `claude/project-thread-8u9hlc`, from main de062ae (after PR #67).
-PR: pending.
+PR: #68.
 
 ## Ground truth
 
@@ -162,7 +162,7 @@ the hooks in M, c, e, z, A, n gone).
 ## ROADMAP line
 
 - [x] **P8-10e** Import leftovers after P8-10d. *Needs: P8-10d* — done
-  2026-12-13 (PR #…). The re-sew check aligned by bounding-box corner and one
+  2026-12-13 (PR #68). The re-sew check aligned by bounding-box corner and one
   0.1 mm step there read as 1.4 m; now best of the nine one-step shifts, and
   the P8-10d state measures 36.3 m, not 93.7. Three rules, each cited to the
   engine: a near-square row between two reversing runs is a corner between
@@ -177,7 +177,7 @@ the hooks in M, c, e, z, A, n gone).
 
 ## AGENT_LOG entry
 
-2026-12-13 — P8-10e (PR #…). Found the re-sew measure was aligning by
+2026-12-13 — P8-10e (PR #68). Found the re-sew measure was aligning by
 bounding-box corner: one dropped stitch moved it 0.1 mm and a whole design
 read 1.4 m worse; most of the old 93.7 m total was this. With a best-shift
 alignment, added a corner split, a split-count test for first rows, and an
