@@ -347,3 +347,15 @@ the reference designs (`docs/evidence/P7-9/`):
     reversing rows is a fill, shared row ends a satin; the first and last rows
     of a group are often travel or ties. Use the engine's reading of where the
     design sits.
+
+## Agent integration (Phase 9: MCP server, engine locale)
+
+1. **An agent over MCP runs the same code as a shell.** Each tool call is the
+   CLI with `--json` in a child process; judge it by the payload and the
+   returned preview image, exactly as on the command line (P9-1).
+2. **Pin the engine's language before reading its words.** The engine
+   translates troubleshoot names; under a German locale "Small Fill" became
+   "Kleines Füllobjekt" and every auto-fix was skipped without an error. Any
+   English text read from the engine needs `LANGUAGE=en_US` (P9-2a).
+3. **A server on stdio must close stdin for every child.** Its stdin is the
+   protocol stream; an engine child that inherits it can eat bytes or hang.

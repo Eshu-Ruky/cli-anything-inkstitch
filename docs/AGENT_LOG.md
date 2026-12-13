@@ -1436,3 +1436,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the engine translates the strings we match on; any English text we read from it (troubleshoot names, stderr) depends on the user's locale unless pinned.
 - Follow-up tasks added to ROADMAP: P9-2b health_check part stays open
 - Needs Ruky to test on a machine?: no
+
+### P9-3 — polish and test the skills
+- Date / agent: 2026-12-13 / Claude Code (cloud session, parallel Phase 9 thread; folded in by the Phase 9 thread)
+- Branch / PR: `claude/project-thread-f5gyj7` / PR #50
+- Status: done
+- What changed: skills/ only. Wrong flags and claims fixed (font render-test/set-advance/adjust-advances flags, `--refresh` resync, `fill_start` → `starting_point`, satin width ladder, fill underlay default, per-side `_percent` params, …); missing command rows added; cli skill split into an index body plus `references/commands.md` and `recipes.md`; the auto-digitizer lessons moved to `embroidery-digitization/references/auto-digitizer-lessons.md`; descriptions say when to use each skill; skill-creator evals in `skills/*/evals/`.
+- How it was verified: `docs/evidence/P9-3/audit_skill_commands.py` resolves every command and flag in the skills against the Click tree and the mined param schema (control: planted bad command/flag/param all reported); workflows run on the reference fixtures; 6 eval runs (new vs old skills, all pass). docs/evidence/P9-3/NOTES.md, benchmark.md.
+- Lessons / gotchas for future agents: an audit that does not join `\` continuation lines reports zero problems; check it on a planted error first. Run `tools sequence` before `tools puff`, never after. Evals where both versions pass measure nothing; write cases on the paths the fixes touch.
+- Follow-up tasks added to ROADMAP: P9-3a..e (code bugs found)
+- Needs Ruky to test on a machine?: no

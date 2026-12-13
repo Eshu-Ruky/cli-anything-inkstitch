@@ -446,3 +446,20 @@ The planner regression suite (`regress run` writes a results JSON and contact sh
 | `run` | Run the cases sequentially: `--results FILE`, `--quick` (about six cases), `--only a,b`, `--cases FILE` (private cases kept outside the repo), `--versus` (only the planner-versus-contender cases), `--list`, `--no-sheets`, `--keep-work`. |
 | `compare` | `compare BASE NEW`: regressions are a multi-pass column increase, a new untrimmed move over 3 mm, a longest stitch over 8 mm (when worse), more trims. `--accepted`, `--out`, `--json`. |
 | `versus` | Our planner next to the contender, per case, from a `run --versus` results file: stitches, trims, untrimmed moves over 3 mm, longest stitch, time. |
+
+## MCP server
+
+`mcp serve` runs every command as an MCP tool on stdio (`pip install -e '.[mcp]'`, `mcp>=2.3`). Claude Desktop / Claude Code config:
+
+```json
+{"mcpServers": {"inkstitch": {"command": "cli-anything-inkstitch", "args": ["mcp", "serve"]}}}
+```
+
+| Command | Description |
+|---|---|
+| `serve` | Global `--project` / `--inkstitch-binary` become every call's default. `--groups document,params,export` exposes a subset, `--exclude tools_puff` drops tools, `--timeout` (600 s) kills a hung call, `--no-images` stops attaching images, `--cwd` sets where relative paths resolve. |
+| `tools` | The tools `serve` exposes with their input schemas (`--names-only`; same `--groups` / `--exclude`). |
+
+Tool names are `<group>_<command>` with `-` as `_` (`tools auto-satin` → `tools_auto_satin`, `session checkpoint create` → `session_checkpoint_create`). Arguments are the flags without the dashes (`--width` → `width`, `--id` → `id`; repeatable flags take arrays); a flag that stores a value is keyed by the flag (`no_engine_check: true` passes `--no-engine-check`); positional arguments by name (`validate_decode {"path": ...}`). `project` is the project file for both the global and the command's own `--project`. `params_set` takes engine params as `extra_options: {"row_spacing_mm": 0.3}`. Unknown keys are refused with the accepted list.
+
+A call runs the CLI with `--json` and returns its body (text and structured content). A failing command returns isError with the CLI's error body, stderr and exit code. Image files a successful payload names (`preview stitch-sim`, `--raster` PNGs) come back as images, up to four. Each call is one history entry, so `session_undo` reverts it. `artifact serve` and the `mcp` group are not tools. Resources: each skill as `skill://<name>` and its reference files as `skill://<name>/references/<file>`.

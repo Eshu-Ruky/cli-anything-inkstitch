@@ -191,5 +191,10 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
   - [ ] **P9-2k** Stitch settings from layer names (Illustrator handoff). *Needs: P9-2*
   - [ ] **P9-2l** Simplify-design report. *Needs: P9-2*
   - [ ] **P9-2m** (low) Engraving-style photo stitch. *Needs: P9-2*
-- [ ] **P9-3** Polish and test all skills with skill-creator. *Needs: P8-1*
+- [x] **P9-3** Polish and test all skills with skill-creator. *Needs: P8-1* — done 2026-12-13 (PR #50), branch claude/project-thread-f5gyj7: every command and flag in the skills checked against the Click tree (`docs/evidence/P9-3/audit_skill_commands.py`, control first; 6 wrong flags fixed), prose claims run against the engine (19 fixes), skill-creator evals saved under `skills/*/evals/` (3 cases, new and old skills both pass; they do not discriminate). The cli skill body is now an index (908 → 301 lines) with `references/commands.md` and `recipes.md`; embroidery-digitization §16 and the Phase 6-8 lessons moved to `references/auto-digitizer-lessons.md` (section numbers kept). MCP section folded in by the Phase 9 thread (PR #51).
+  - [ ] **P9-3a** `element describe` measures arc paths by their endpoints (cap_logo and round_patch discs read 44.6 × 0 and 69 × 0 mm). *Needs: P9-3*
+  - [ ] **P9-3b** `tools sequence` moves flat elements past the puff stop; its `--dry-run` says `would_change: false` while listing moves. *Needs: P9-3*
+  - [ ] **P9-3c** `tools puff` leaves 14-20 mm untrimmed moves between end caps and columns (gate error); the gate reports a 14.4 mm move at the stop where the DST has a trim; lint `cap_text_underlay` flags puff caps. *Needs: P9-3*
+  - [ ] **P9-3d** `font render-test` / `font adjust-advances` crash with a traceback on a font.json whose `horiz_adv_x_default` is null (shipped `small_font`). *Needs: P9-3*
+  - [ ] **P9-3e** `--version` prints 0.1.0; pyproject says 0.1.3. *Needs: P9-3*
 - [ ] **P9-4** **(Needs Ruky)** Publish skills and package release. *Needs: P9-1, P9-3*
