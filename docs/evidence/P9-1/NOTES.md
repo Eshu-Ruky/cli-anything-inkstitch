@@ -1,6 +1,6 @@
 # P9-1 — MCP server mode for the CLI
 
-Status: done (Phase 9 thread, branch `claude/project-thread-u9rvhz`, PR pending).
+Status: done (Phase 9 thread, branch `claude/project-thread-u9rvhz`, PR #51).
 
 ## What it is
 
