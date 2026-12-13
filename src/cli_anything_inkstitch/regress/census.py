@@ -15,6 +15,10 @@ judged by eye (docs/evidence/P9-2j/NOTES.md):
   satin zigzag re-done from the plan (matched the engine on 175 of 181 open-column letters, P1-26c).
   Rings are left out: their seam overlaps by design (columns.RING_OVERLAP_MM, P1-26 README), and
   there satin_sim matched the engine on only 4 of 8.
+* ``pinch_clusters``: groups of those crossings (by place) where the later stitches lie over the
+  earlier ones deeper than a joint overlap (satin_sim.PINCH_DEPTH_MM): a rail fanned into a counter
+  corner (a knot), not a seam touch where a column comes back past its own end. P1-26a gates on
+  these, not on raw folds.
 * ``bare_pct``: % of the glyph no column covers (glyph_columns.plan_quality).
 * ``off_pct``: % of the columns' area outside the glyph, against the glyph's area.
 * ``piled``: the widest overlap of two columns, in squares of their widths (plan_quality).
@@ -43,11 +47,11 @@ from typing import Any, Callable
 
 CHARS = string.ascii_uppercase + string.ascii_lowercase + string.digits
 SIZES_MM = (8.0, 15.0)
-FAULTS = ("filled", "folds", "bare_pct", "off_pct", "piled", "seams", "fans", "travel_mm", "micro")
+FAULTS = ("filled", "folds", "pinch_clusters", "bare_pct", "off_pct", "piled", "seams", "fans", "travel_mm", "micro")
 MICRO_MM = 0.5   # a column whose centre line is shorter than this sews a knot of a few stitches, not a satin
 # How much a measure may rise before the letter counts as worse. Counts are strict; the areas and the
 # travel carry float noise from planning one glyph (P1-27: the planner is not translation-invariant).
-SLACK = {"filled": 0, "folds": 0, "seams": 0, "fans": 0, "micro": 0,
+SLACK = {"filled": 0, "folds": 0, "pinch_clusters": 0, "seams": 0, "fans": 0, "micro": 0,
          "bare_pct": 0.5, "off_pct": 0.5, "piled": 0.05, "travel_mm": 0.5}
 
 _REPO_FONTS = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "fonts"
@@ -120,8 +124,15 @@ def letter_faults(lt) -> dict[str, Any]:
     glyph = gc.glyph_polygon(lt.contours)
     cover = unary_union([gc.column_shape(c) for c in lt.columns])
     off = cover.difference(glyph).area / glyph.area * 100 if glyph is not None and glyph.area > 0 else 0.0
+    # folds: every within-column crossing; pinch_clusters: the groups of them where the later
+    # stitches lie deeper over the earlier than a joint overlap (satin_sim.PINCH_DEPTH_MM): a rail
+    # fanned into a counter corner, not a benign seam touch (P1-26a gates on these)
+    clusters = [satin_sim.crossing_clusters(satin_sim.stitches(c.left, c.right))
+                for c in lt.columns if not c.closed]
     return {"filled": 0,
-            "folds": sum(satin_sim.column_crossings(c) for c in lt.columns if not c.closed),
+            "folds": sum(x["n"] for cl in clusters for x in cl),
+            "pinch_clusters": sum(1 for cl in clusters for x in cl
+                                  if x["depth_mm"] > satin_sim.PINCH_DEPTH_MM),
             "bare_pct": round(q["bare_pct"], 1),
             "off_pct": round(off, 1),
             "piled": round(q["overlap_squares"], 2),
@@ -389,6 +400,8 @@ def draw_sheet(doc: dict, out_dir: str | Path, flagged: dict | None = None, cell
                     label += " fill: " + str(m.get("fill_reason", "?"))
                 if not m.get("filled") and m.get("folds"):
                     label += f" folds {m['folds']}"
+                    if m.get("pinch_clusters"):
+                        label += f" pinch {m['pinch_clusters']}"
                 note = flagged.get((fname, size, ch))
                 if note:
                     d.rectangle([ox + 1, oy + 1, ox + cell - 2, oy + cell - 2], outline=(220, 0, 0), width=3)

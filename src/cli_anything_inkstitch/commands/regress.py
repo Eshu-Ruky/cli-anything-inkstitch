@@ -142,7 +142,8 @@ def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, up
     worse than the ratchet file.
 
     Faults per letter (lower is better): filled (fell back to fill), folds (stitches of one column
-    that cross, from the engine's zigzag re-done on the plan), bare_pct, off_pct, piled, seams, fans,
+    that cross, from the engine's zigzag re-done on the plan), pinch_clusters (groups of those
+    crossings deeper than a joint overlap: a knot, not a seam touch), bare_pct, off_pct, piled, seams, fans,
     travel_mm. Plan-level only, so the whole census runs in minutes. Fonts not installed are skipped
     and listed. The planner flips some letters on float noise (a 1e-12 nudge of the outline), so
     the ratchet file holds each letter's worst value over such nudges and a check run is worse only

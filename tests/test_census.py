@@ -40,7 +40,7 @@ class TestFaultControls:
     def test_a_bar_that_covers_its_outline(self):
         from cli_anything_inkstitch.regress.census import letter_faults
         f = letter_faults(_letter([([(0, 0), (0, 5), (0, 10)], [(2, 0), (2, 5), (2, 10)])], self.BAR))
-        assert f == {"filled": 0, "folds": 0, "bare_pct": 0.0, "off_pct": 0.0, "piled": 0.0, "seams": 0,
+        assert f == {"filled": 0, "folds": 0, "pinch_clusters": 0, "bare_pct": 0.0, "off_pct": 0.0, "piled": 0.0, "seams": 0,
                      "fans": 0, "travel_mm": 0.0, "micro": 0, "columns": 1}
 
     def test_half_bare_and_spilling(self):

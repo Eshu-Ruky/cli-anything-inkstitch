@@ -1,0 +1,281 @@
+[
+{
+"tile": 0,
+"font": "C059-Bold.otf",
+"size": 8.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.773,
+"n": 25
+},
+{
+"tile": 1,
+"font": "DejaVuSerif.ttf",
+"size": 15.0,
+"ch": "b",
+"col": 1,
+"depth_mm": 0.799,
+"n": 33
+},
+{
+"tile": 2,
+"font": "Caladea-Regular.ttf",
+"size": 15.0,
+"ch": "9",
+"col": 0,
+"depth_mm": 0.722,
+"n": 44
+},
+{
+"tile": 3,
+"font": "C059-Bold.otf",
+"size": 15.0,
+"ch": "9",
+"col": 1,
+"depth_mm": 1.157,
+"n": 57
+},
+{
+"tile": 4,
+"font": "C059-Bold.otf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 1.619,
+"n": 83
+},
+{
+"tile": 5,
+"font": "DejaVuSerif.ttf",
+"size": 8.0,
+"ch": "b",
+"col": 1,
+"depth_mm": 0.462,
+"n": 16
+},
+{
+"tile": 6,
+"font": "DejaVuSerif.ttf",
+"size": 8.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.464,
+"n": 16
+},
+{
+"tile": 7,
+"font": "Lora[wght].ttf",
+"size": 15.0,
+"ch": "9",
+"col": 0,
+"depth_mm": 0.427,
+"n": 30
+},
+{
+"tile": 8,
+"font": "Lato-Regular.ttf",
+"size": 15.0,
+"ch": "g",
+"col": 0,
+"depth_mm": 0.558,
+"n": 46
+},
+{
+"tile": 9,
+"font": "Lora[wght].ttf",
+"size": 8.0,
+"ch": "g",
+"col": 0,
+"depth_mm": 0.772,
+"n": 26
+},
+{
+"tile": 10,
+"font": "DejaVuSerif.ttf",
+"size": 8.0,
+"ch": "9",
+"col": 0,
+"depth_mm": 0.404,
+"n": 16
+},
+{
+"tile": 11,
+"font": "FreeSans.ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.415,
+"n": 38
+},
+{
+"tile": 12,
+"font": "NimbusSans-Bold.otf",
+"size": 8.0,
+"ch": "8",
+"col": 2,
+"depth_mm": 0.412,
+"n": 10
+},
+{
+"tile": 13,
+"font": "NimbusSans-Bold.otf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.495,
+"n": 52
+},
+{
+"tile": 14,
+"font": "Lora[wght].ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.457,
+"n": 28
+},
+{
+"tile": 15,
+"font": "LiberationSans-Bold.ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.452,
+"n": 38
+},
+{
+"tile": 16,
+"font": "LiberationSerif-Regular.ttf",
+"size": 15.0,
+"ch": "Q",
+"col": 0,
+"depth_mm": 0.522,
+"n": 22
+},
+{
+"tile": 17,
+"font": "C059-Bold.otf",
+"size": 8.0,
+"ch": "d",
+"col": 1,
+"depth_mm": 0.722,
+"n": 14
+},
+{
+"tile": 18,
+"font": "DejaVuSerif.ttf",
+"size": 8.0,
+"ch": "d",
+"col": 1,
+"depth_mm": 0.449,
+"n": 8
+},
+{
+"tile": 19,
+"font": "Caladea-Regular.ttf",
+"size": 8.0,
+"ch": "X",
+"col": 4,
+"depth_mm": 1.056,
+"n": 23
+},
+{
+"tile": 20,
+"font": "C059-Bold.otf",
+"size": 8.0,
+"ch": "Q",
+"col": 1,
+"depth_mm": 0.485,
+"n": 22
+},
+{
+"tile": 21,
+"font": "Caladea-Regular.ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.527,
+"n": 37
+},
+{
+"tile": 22,
+"font": "DejaVuSerif.ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.808,
+"n": 48
+},
+{
+"tile": 23,
+"font": "Lato-Black.ttf",
+"size": 8.0,
+"ch": "Q",
+"col": 0,
+"depth_mm": 1.156,
+"n": 82
+},
+{
+"tile": 24,
+"font": "Caladea-Regular.ttf",
+"size": 15.0,
+"ch": "Q",
+"col": 0,
+"depth_mm": 0.443,
+"n": 42
+},
+{
+"tile": 25,
+"font": "Lato-Regular.ttf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.429,
+"n": 44
+},
+{
+"tile": 26,
+"font": "Lato-Regular.ttf",
+"size": 15.0,
+"ch": "g",
+"col": 1,
+"depth_mm": 0.433,
+"n": 20
+},
+{
+"tile": 27,
+"font": "Inter-Regular.otf",
+"size": 15.0,
+"ch": "6",
+"col": 0,
+"depth_mm": 0.417,
+"n": 34
+},
+{
+"tile": 28,
+"font": "DejaVuSerif.ttf",
+"size": 15.0,
+"ch": "9",
+"col": 0,
+"depth_mm": 0.974,
+"n": 59
+},
+{
+"tile": 29,
+"font": "Lato-Black.ttf",
+"size": 15.0,
+"ch": "Q",
+"col": 0,
+"depth_mm": 1.298,
+"n": 199
+},
+{
+"tile": 30,
+"font": "DejaVuSerif.ttf",
+"size": 15.0,
+"ch": "d",
+"col": 1,
+"depth_mm": 0.799,
+"n": 32
+}
+]
