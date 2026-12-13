@@ -702,11 +702,54 @@ def _new_canvas(W: int, H: int, color=(255, 255, 255)):
     return img, ImageDraw.Draw(img)
 
 
-def _parse_path_points_simple(d: str) -> list[tuple[float, float]]:
-    """Extract (x,y) sequence from an 'M x,y L x1,y1 ...' path (our generated format)."""
-    nums = [float(n) for n in re.findall(
-        r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?', d)]
-    return [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+def _glyph_advance(horiz_adv: dict, char: str, default_adv, glyph_xs) -> float:
+    """The engine's advance for one glyph (`lib/lettering/font.py`
+    `_render_glyph`): the glyph's own horiz_adv_x, else horiz_adv_x_default,
+    else -- a font.json that leaves the default null, like the shipped
+    small_font -- the glyph's width + min_x, i.e. its right edge. (P9-3d: a
+    null default crashed render-test and adjust-advances.)"""
+    if horiz_adv.get(char) is not None:
+        return float(horiz_adv[char])
+    if default_adv is not None:
+        return float(default_adv)
+    return float(max(glyph_xs)) if glyph_xs else 0.0
+
+
+def _space_advance(font_data: dict) -> float:
+    # lib/lettering/font.py: word_spacing = font_metadata('horiz_adv_x_space', 20)
+    v = font_data.get("horiz_adv_x_space")
+    return float(v) if v is not None else 20.0
+
+
+def _path_polylines(d: str) -> list[list[tuple[float, float]]]:
+    """Each subpath of `d` as a polyline: relative commands, curves and arcs
+    (artifact/gate.py flatten_path). The old reader paired up every number in
+    `d`, which only fit our own absolute `M x,y L ...` glyphs; the shipped
+    fonts' relative curves came out as scribbles (P9-3d, small_font)."""
+    from cli_anything_inkstitch.artifact.gate import flatten_path
+    out = []
+    cur = (0.0, 0.0)
+    num = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
+    for chunk in re.split(r"(?=[Mm])", (d or "").strip()):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        m = re.match(rf"m\s*({num})\s*,?\s*({num})\s*,?\s*(.*)$", chunk, re.S)
+        if m:
+            # a relative moveto starts from the current point (the previous
+            # subpath's end, or its start after a closepath); its implicit
+            # pairs are relative linetos
+            x, y = cur[0] + float(m.group(1)), cur[1] + float(m.group(2))
+            rest = m.group(3)
+            if rest and not rest[0].isalpha():
+                rest = "l " + rest
+            chunk = f"M {x},{y} {rest}"
+        pts = flatten_path(chunk)
+        if pts:
+            cur = pts[0] if chunk.rstrip()[-1:] in ("z", "Z") else pts[-1]
+        if len(pts) > 1:
+            out.append(pts)
+    return out
 
 
 def _generate_preview_png(
@@ -754,7 +797,7 @@ def _generate_preview_png(
 
     font_root = font_tree.getroot()
     horiz_adv = font_data.get("horiz_adv_x", {})
-    default_adv = font_data.get("horiz_adv_x_default", 60.0)
+    default_adv = font_data.get("horiz_adv_x_default")
 
     # Collect line segments laid out side by side with advance-width spacing
     segments: list[tuple[float, float, float, float]] = []
@@ -777,12 +820,12 @@ def _generate_preview_png(
 
         char_segs: list[tuple[float, float, float, float]] = []
         for path_el in layer.iter(f"{{{SVG_NS}}}path"):
-            pts = _parse_path_points_simple(path_el.get("d", ""))
-            for i in range(len(pts) - 1):
-                char_segs.append((
-                    pts[i][0] + tdx, pts[i][1] + tdy,
-                    pts[i + 1][0] + tdx, pts[i + 1][1] + tdy,
-                ))
+            for pts in _path_polylines(path_el.get("d", "")):
+                for i in range(len(pts) - 1):
+                    char_segs.append((
+                        pts[i][0] + tdx, pts[i][1] + tdy,
+                        pts[i + 1][0] + tdx, pts[i + 1][1] + tdy,
+                    ))
 
         if not char_segs:
             continue
@@ -793,7 +836,10 @@ def _generate_preview_png(
         for x0, y0, x1, y1 in char_segs:
             segments.append((x0 + ox, y0, x1 + ox, y1))
 
-        x_cursor += float(horiz_adv.get(char, default_adv))
+        # glyphs here are drawn from their own left edge, so the null-default
+        # advance is the width
+        x_cursor += _glyph_advance(horiz_adv, char, default_adv,
+                                   [x - char_min_x for x in char_xs])
 
     if not segments:
         img.save(font_dir / "preview.png")
@@ -1479,8 +1525,8 @@ def font_render_test(ctx, font_dir, phrase, output, img_width, img_height, show_
 
     font_root = font_tree.getroot()
     horiz_adv = font_data.get("horiz_adv_x", {})
-    default_adv = font_data.get("horiz_adv_x_default", 60.0)
-    space_adv = font_data.get("horiz_adv_x_space", default_adv * 0.5)
+    default_adv = font_data.get("horiz_adv_x_default")
+    space_adv = _space_advance(font_data)
 
     # Collect all stroke segments with x_cursor tracking
     segments: list[tuple[float, float, float, float]] = []
@@ -1500,7 +1546,7 @@ def font_render_test(ctx, font_dir, phrase, output, img_width, img_height, show_
             label=layer_label,
         )
         if not layers:
-            x_cursor += float(horiz_adv.get(char, default_adv))
+            x_cursor += _glyph_advance(horiz_adv, char, default_adv, [])
             advance_xs.append(x_cursor)
             continue
 
@@ -1510,17 +1556,19 @@ def font_render_test(ctx, font_dir, phrase, output, img_width, img_height, show_
         if m:
             tdx, tdy = float(m.group(1)), float(m.group(2))
 
+        glyph_xs: list[float] = []
         for path_el in layer.iter(f"{{{SVG_NS}}}path"):
-            pts = _parse_path_points_simple(path_el.get("d", ""))
-            for i in range(len(pts) - 1):
-                segments.append((
-                    pts[i][0] + tdx + x_cursor,
-                    pts[i][1] + tdy,
-                    pts[i + 1][0] + tdx + x_cursor,
-                    pts[i + 1][1] + tdy,
-                ))
+            for pts in _path_polylines(path_el.get("d", "")):
+                glyph_xs += [p[0] + tdx for p in pts]
+                for i in range(len(pts) - 1):
+                    segments.append((
+                        pts[i][0] + tdx + x_cursor,
+                        pts[i][1] + tdy,
+                        pts[i + 1][0] + tdx + x_cursor,
+                        pts[i + 1][1] + tdy,
+                    ))
 
-        x_cursor += float(horiz_adv.get(char, default_adv))
+        x_cursor += _glyph_advance(horiz_adv, char, default_adv, glyph_xs)
         advance_xs.append(x_cursor)
 
     img, draw = _new_canvas(W, H)
@@ -1786,13 +1834,18 @@ def font_adjust_advances(ctx, font_dir, padding, scale, chars_csv, dry_run):
         new_horiz_adv[char] = after_val
 
     # Also adjust defaults when no specific chars selected
-    new_default = font_data.get("horiz_adv_x_default", 0.0)
-    new_space = font_data.get("horiz_adv_x_space", 0.0)
+    new_default = font_data.get("horiz_adv_x_default")
+    new_space = font_data.get("horiz_adv_x_space")
     if target_chars is None:
-        before_default = font_data.get("horiz_adv_x_default", 0.0)
-        before_space = font_data.get("horiz_adv_x_space", 0.0)
-        new_default = round(float(before_default) * scale + padding, 1)
-        new_space = round(float(before_space) * scale + padding, 1)
+        before_default = font_data.get("horiz_adv_x_default")
+        before_space = font_data.get("horiz_adv_x_space")
+        # a null default stays null: the engine then advances each glyph by its
+        # own width (lib/lettering/font.py _render_glyph), which already scales
+        # with the glyph; there is no number to pad (P9-3d)
+        new_default = (None if before_default is None
+                       else round(float(before_default) * scale + padding, 1))
+        new_space = (None if before_space is None
+                     else round(float(before_space) * scale + padding, 1))
         if new_default != before_default:
             adjusted["__default__"] = {"before": before_default, "after": new_default}
         if new_space != before_space:

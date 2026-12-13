@@ -47,8 +47,8 @@ def _tokenize_d(d: str):
 def path_bbox(d: str) -> Bbox | None:
     """Compute approximate bbox of a path's `d` attribute.
 
-    Uses endpoints + Bezier control points (safe over-estimate). Ignores arc
-    curvature (uses endpoints only). Returns None for an empty `d`.
+    Uses endpoints + Bezier control points (safe over-estimate); arcs are
+    sampled along their curve. Returns None for an empty `d`.
     """
     if not d or not d.strip():
         return None
@@ -148,10 +148,22 @@ def path_bbox(d: str) -> Bbox | None:
             cur_x, cur_y = x, y
         elif upper == 'A':
             # arc: rx ry x-axis-rotation large-arc sweep x y
-            x, y = params[5], params[6]
+            rx, ry, phi, large, sweep, x, y = params
             if relative:
                 x += cur_x; y += cur_y
-            # Conservative: just include endpoint, ignore arc bulge.
+            # The arc's bulge, not just its endpoint (P9-3a: a circle drawn
+            # as two arcs between (cx-r, cy) and (cx+r, cy) measured 2r x 0,
+            # and `element describe` reported the cap logo's disc as
+            # 44.6 x 0 mm). Sampled on the cubics arc_to_cubics returns.
+            x0, y0 = cur_x, cur_y
+            for (c1x, c1y), (c2x, c2y), (ex, ey) in arc_to_cubics(
+                    x0, y0, rx, ry, phi, bool(large), bool(sweep), x, y):
+                for k in range(1, 17):
+                    t = k / 16.0
+                    u = 1 - t
+                    xs.append(u**3 * x0 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t**3 * ex)
+                    ys.append(u**3 * y0 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t**3 * ey)
+                x0, y0 = ex, ey
             xs.append(x); ys.append(y)
             cur_x, cur_y = x, y
 

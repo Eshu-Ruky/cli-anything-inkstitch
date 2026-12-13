@@ -1466,3 +1466,50 @@ def test_custom_fonts_dir_by_name(runner, tmp_path, monkeypatch):
     monkeypatch.setenv("INKSTITCH_CUSTOM_FONTS", str(lib))
     assert resolve_font("libfont") == lib / "libfont"
     assert any(f["font"] == "libfont" and f["source"] == "custom" for f in list_fonts(None))
+
+
+# ---------------------------------------------------------------------------
+# P9-3d: a null horiz_adv_x_default (the shipped small_font) and relative
+# glyph paths
+# ---------------------------------------------------------------------------
+
+class TestNullDefaultAdvance:
+    def _null_default(self, font_dir):
+        fd = json.loads((font_dir / "font.json").read_text())
+        fd["horiz_adv_x_default"] = None
+        fd["horiz_adv_x"] = {}
+        (font_dir / "font.json").write_text(json.dumps(fd))
+        return fd
+
+    def test_render_test_follows_the_engine_fallback(self, runner, minimal_font_dir, tmp_path):
+        self._null_default(minimal_font_dir)
+        out = tmp_path / "rt.png"
+        data = jrun(runner, "font", "render-test", "--font-dir", str(minimal_font_dir),
+                    "--phrase", "ab a", "--output", str(out))
+        assert Path(data["render_test"]).is_file()
+
+    def test_adjust_advances_leaves_a_null_default_null(self, runner, minimal_font_dir):
+        self._null_default(minimal_font_dir)
+        data = jrun(runner, "font", "adjust-advances", "--font-dir", str(minimal_font_dir),
+                    "--padding", "2")
+        assert "__default__" not in data["adjusted"]
+        fd = json.loads((minimal_font_dir / "font.json").read_text())
+        assert fd["horiz_adv_x_default"] is None
+
+    def test_glyph_advance_matches_the_engine_order(self):
+        from cli_anything_inkstitch.commands.font import _glyph_advance, _space_advance
+        # lib/lettering/font.py: own advance, else default, else width + min_x
+        assert _glyph_advance({"a": 12}, "a", 30, [0, 5]) == 12
+        assert _glyph_advance({}, "a", 30, [0, 5]) == 30
+        assert _glyph_advance({}, "a", None, [2, 9]) == 9
+        assert _space_advance({"horiz_adv_x_space": None}) == 20
+        assert _space_advance({"horiz_adv_x_space": 17}) == 17
+
+    def test_relative_glyph_paths_are_read_as_drawn(self):
+        from cli_anything_inkstitch.commands.font import _path_polylines
+        # control: an absolute path reads the same either way
+        assert _path_polylines("M 0,0 L 10,10") == [[(0.0, 0.0), (10.0, 10.0)]]
+        # relative moves: the old reader paired raw numbers -> (0,0),(10,0),(0,5)
+        polys = _path_polylines("m 0,0 l 10,0 l 0,5 m 20,0 h 3")
+        assert polys[0] == [(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]
+        assert polys[1] == [(30.0, 5.0), (33.0, 5.0)]
