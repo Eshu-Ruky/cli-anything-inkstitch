@@ -405,10 +405,13 @@ class TestSatinHalvesEngine:
         assert _unmatched_mm(self.TC, self.TC, (0.3, 0.0)) < 100
 
     def test_tight_curves_comes_back_as_one_column(self, tmp_path, monkeypatch):
+        # the join is off by default since P8-10d (wrong 43 of 45 times on
+        # the labelled corpus); this pins what it does when switched on
+        monkeypatch.setattr(mi, "MERGE_SATIN_HALVES", True)
         tree, _p, ref = _import(self.TC)
         merged = _paths(tree, "satin")
         c_merged = _check(tree, ref, tmp_path, "m.svg")
-        monkeypatch.setattr(mi, "_merge_satin_halves", lambda s: s)
+        monkeypatch.setattr(mi, "MERGE_SATIN_HALVES", False)
         tree2, _p2, ref2 = _import(self.TC)
         halves = _paths(tree2, "satin")
         c_halves = _check(tree2, ref2, tmp_path, "h.svg")
@@ -432,8 +435,9 @@ class TestSatinHalvesEngine:
         assert max(_dent_count(raw, 0), _dent_count(raw, 1)) >= 20
         assert max(_dent_count(sat, 0), _dent_count(sat, 1)) <= 2
         # the engine puts its own short stitches back: the smooth rails
-        # re-sew closer to the file (measured 1425 -> 1256 mm unmatched)
-        assert _unmatched_mm(self.TC, smooth) < 0.93 * _unmatched_mm(self.TC, dented)
+        # re-sew closer to the file (measured 1425 -> 1256 mm unmatched with
+        # the halves joined; 1358 -> 1272 as two satins, P8-10d)
+        assert _unmatched_mm(self.TC, smooth) < 0.95 * _unmatched_mm(self.TC, dented)
 
 
 # ---- P8-10b: underlay recognition -------------------------------------------
@@ -685,8 +689,81 @@ class TestP810cEngine:
         assert off > on + 50
 
     def test_travel_split_reaches_the_engine(self, tmp_path, monkeypatch):
+        # P8-10d's turn split cuts ALEXANDER at the same places: judge the
+        # travel rule alone
+        monkeypatch.setattr(mi, "_split_at_turns", lambda rows, turns: [rows])
         on, _t = self._both_ways(ALEXANDER, tmp_path, "on")
         monkeypatch.setattr(mi, "BREAK_STEP_SPACINGS", 1e9)
         off, _t = self._both_ways(ALEXANDER, tmp_path, "off")
         # measured 840 mm with the rule, 917 without
         assert off > on + 40
+
+
+# ---- P8-10d: a column sewn back over the previous one's end; satin halves ----
+
+class TestTurnSplitRule:
+    """lib/elements/satin_column.py do_satin: every row of an engine satin
+    shares its end point with the next, so a separate turn stitch between two
+    rows is where the file went from one column to another. A short column
+    sewn back over the previous one's end (Barstitch A feet) reverses against
+    it and was read as one zigzag."""
+
+    def _run(self, turn=True):
+        a = _zig((0, 0), (10, 0))
+        b = _zig((11.6, 0), (8.0, 0))       # back over a's last 2 mm
+        step = [(a[-1][0] + 0.6, a[-1][1])] if turn else []
+        return a, b, a + step + b
+
+    def test_column_sewn_back_over_the_end_is_its_own(self):
+        a, b, run = self._run()
+        sats = [o for o in mi.classify_run(run) if o.kind == "satin"]
+        assert len(sats) == 2
+        assert sats[0].rows[0].a == a[0] and sats[1].rows[-1].b == b[-1]
+
+    def test_control_without_the_rule_merges_them(self, monkeypatch):
+        monkeypatch.setattr(mi, "_split_at_turns", lambda rows, turns: [rows])
+        _a, _b, run = self._run()
+        assert sum(o.kind == "satin" for o in mi.classify_run(run)) == 1
+
+    def test_one_column_is_not_cut(self):
+        sats = [o for o in mi.classify_run(_zig((0, 0), (20, 0))) if o.kind == "satin"]
+        assert len(sats) == 1 and len(sats[0].rows) == 100
+
+    def test_tatami_rows_keep_their_turns(self):
+        # rows joined by a turn stitch every time: a fill, not cut
+        rows = []
+        for k in range(12):
+            y = 0.4 * k
+            xs = (0.0, 10.0) if k % 2 == 0 else (10.0, 0.0)
+            rows += [(xs[0], y), (xs[1], y)]
+        objs = [o for o in mi.classify_run(rows) if o.kind in ("satin", "fill")]
+        assert len(objs) == 1 and objs[0].kind == "fill"
+
+
+CHRISTOPHER = REPO / "docs" / "evidence" / "P6-1" / "out" / "005-Christopher.dst"
+
+
+@needs_binary
+class TestP810dEngine:
+    """Barstitch Bold batch output, source counted from the font: ALEXANDER
+    35 satins, Christopher 31."""
+
+    _both_ways = TestP810cEngine._both_ways
+
+    def test_turn_split_reaches_the_engine(self, tmp_path, monkeypatch):
+        on, tree_on = self._both_ways(ALEXANDER, tmp_path, "on")
+        monkeypatch.setattr(mi, "_split_at_turns", lambda rows, turns: [rows])
+        off, tree_off = self._both_ways(ALEXANDER, tmp_path, "off")
+        assert len(_paths(tree_on, "satin")) == 35
+        assert len(_paths(tree_off, "satin")) == 31
+        # measured 775 mm with the rule, 840 without
+        assert off > on + 40
+
+    def test_halves_join_off_resews_closer(self, tmp_path, monkeypatch):
+        off, tree_off = self._both_ways(CHRISTOPHER, tmp_path, "off")
+        monkeypatch.setattr(mi, "MERGE_SATIN_HALVES", True)
+        on, tree_on = self._both_ways(CHRISTOPHER, tmp_path, "on")
+        # three pairs of different columns were joined (labelled corpus)
+        assert len(_paths(tree_off, "satin")) == len(_paths(tree_on, "satin")) + 3
+        # measured 696 mm off, 879 on
+        assert on > off + 100
