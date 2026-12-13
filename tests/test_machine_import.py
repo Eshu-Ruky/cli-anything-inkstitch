@@ -278,3 +278,158 @@ def test_cli_import_machine(tmp_path):
     r2 = CliRunner().invoke(root, ["--json", "document", "import-machine", "--project",
                                    str(proj), "--file", str(BO_PES)])
     assert r2.exit_code != 0     # exists without --force
+
+
+# ---- P8-10a: satin halves, short-stitch dents --------------------------------
+
+def _zig(start, end, width=3.0, step=0.2):
+    """Satin zigzag needle points from `start` to `end` (centre line, mm):
+    one row every `step` along, alternately on each rail."""
+    (x0, y0), (x1, y1) = start, end
+    L = math.dist(start, end)
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    nx, ny = -uy, ux
+    pts = []
+    for k in range(int(L / step) + 1):
+        s = 1 if k % 2 else -1
+        cx, cy = x0 + ux * k * step, y0 + uy * k * step
+        pts.append((cx + nx * s * width / 2, cy + ny * s * width / 2))
+    return pts
+
+
+def _walk(a, b, step=2.0):
+    n = max(1, int(math.dist(a, b) / step))
+    return [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1)]
+
+
+def _satins(run):
+    seq = mi._merge_satin_halves(mi.classify_run(run))
+    return [o for o in seq if o.kind == "satin"]
+
+
+class TestSatinHalvesRule:
+    """lib/elements/satin_column.py to_stitch_groups / _split_top_layer: a
+    column left in the middle is sewn start -> cut, travel to the far end,
+    far end -> cut."""
+
+    def test_halves_merge_into_one_column(self):
+        a = _zig((0, 0), (10, 0))
+        b = _zig((20, 0), (10.2, 0))
+        satins = _satins(a + _walk(a[-1], b[0]) + b)
+        assert len(satins) == 1
+        mids = [((p[0][0] + p[1][0]) / 2) for p in satins[0].pairs]
+        # one column from 0 to 20, its rungs in order along it
+        assert mids[0] < 1 and mids[-1] > 19
+        assert all(m2 > m1 - 0.3 for m1, m2 in zip(mids, mids[1:]))
+
+    def test_corner_is_not_two_halves(self):
+        # an L: the second column comes back to the first one's end, square to it
+        a = _zig((0, 0), (10, 0))
+        b = _zig((10, 12), (10, 1.6))
+        assert len(_satins(a + _walk(a[-1], b[0]) + b)) == 2
+
+    def test_column_sewn_on_is_not_two_halves(self):
+        # the second column carries on from the first: no travel back
+        a = _zig((0, 0), (10, 0))
+        b = _zig((10.6, 0.5), (20, 6))
+        assert len(_satins(a + _walk(a[-1], b[0]) + b)) == 2
+
+
+def _dent_count(pairs, s):
+    """Rail points inward of their neighbours' chord by 6-50 % of the row,
+    with neighbours that are not: the short-stitch sawtooth (control for
+    _drop_short_stitch_dents, counted independently)."""
+    pts = []
+    for p in pairs:
+        if not pts or math.dist(p[s], pts[-1][0]) > 1e-6:
+            pts.append((p[s], p[1 - s]))
+    dev = [0.0] * len(pts)
+    for j in range(1, len(pts) - 1):
+        dev[j] = mi._inward(pts[j][0], pts[j - 1][0], pts[j + 1][0], pts[j][1])
+    n = 0
+    for j in range(1, len(pts) - 1):
+        w = math.dist(*pts[j])
+        if 0.06 * w < dev[j] <= 0.5 * w and dev[j - 1] < dev[j] / 2 > dev[j + 1]:
+            n += 1
+    return n
+
+
+def _rail_pairs(path):
+    import re
+    subs = [[tuple(map(float, q.split(","))) for q in re.findall(r"[-\d.]+,[-\d.]+", sp)]
+            for sp in re.split(r"(?=M)", path.get("d")) if sp.strip()]
+    return list(zip(subs[0], subs[1]))
+
+
+def _unmatched_mm(file_path, resew_path, shift=(0.0, 0.0)):
+    """Thread of the re-sew whose stitch ends lie > 0.35 mm from every needle
+    drop of the file (frames aligned by bounding box)."""
+    import pyembroidery as pe
+    from scipy.spatial import cKDTree
+
+    def load(p):
+        return [(x / 10, y / 10, c) for x, y, c in pe.read(str(p)).stitches]
+
+    def low(s):
+        return (min(p[0] for p in s if p[2] == pe.STITCH),
+                min(p[1] for p in s if p[2] == pe.STITCH))
+    f, r = load(file_path), load(resew_path)
+    (fx, fy), (rx, ry) = low(f), low(r)
+    r = [(x + fx - rx + shift[0], y + fy - ry + shift[1], c) for x, y, c in r]
+    tree = cKDTree([p[:2] for p in f if p[2] == pe.STITCH])
+    return sum(math.dist(a[:2], b[:2]) for a, b in zip(r, r[1:]) if b[2] == pe.STITCH
+               and max(tree.query(a[:2])[0], tree.query(b[:2])[0]) > 0.35)
+
+
+def _resew(tree, tmp_path, name):
+    from cli_anything_inkstitch.binary import run_extension_full
+    svg = tmp_path / f"{name}.svg"
+    tree.write(str(svg))
+    data, _err = run_extension_full(discover(), "output", str(svg), args={"format": "dst"},
+                                    capture_stdout=True)
+    out = tmp_path / f"{name}.dst"
+    out.write_bytes(data)
+    return out
+
+
+@needs_binary
+class TestSatinHalvesEngine:
+    TC = BASE / "tight_curves" / "tight_curves.dst"
+
+    def test_unmatched_measure_controls(self):
+        assert _unmatched_mm(self.TC, self.TC) == 0
+        # 1 mm off: nearly all the thread (measured 3239 mm); 0.3 mm (inside
+        # the tolerance) still matches
+        assert _unmatched_mm(self.TC, self.TC, (1.0, 0.0)) > 2500
+        assert _unmatched_mm(self.TC, self.TC, (0.3, 0.0)) < 100
+
+    def test_tight_curves_comes_back_as_one_column(self, tmp_path, monkeypatch):
+        tree, _p, ref = _import(self.TC)
+        merged = _paths(tree, "satin")
+        c_merged = _check(tree, ref, tmp_path, "m.svg")
+        monkeypatch.setattr(mi, "_merge_satin_halves", lambda s: s)
+        tree2, _p2, ref2 = _import(self.TC)
+        halves = _paths(tree2, "satin")
+        c_halves = _check(tree2, ref2, tmp_path, "h.svg")
+        # the source (fixtures/reference/tight_curves.svg) is one satin
+        assert len(halves) == 2 and len(merged) == 1
+        # it re-sews as the halves did (the engine splits it again from its
+        # neighbours) and closes the gap at the cut
+        assert c_merged["outline_p95_mm"] <= c_halves["outline_p95_mm"] + 0.02
+        assert c_merged["holes_mm2"] <= c_halves["holes_mm2"]
+
+    def test_short_stitch_dents_leave_the_rails(self, tmp_path, monkeypatch):
+        tree, _p, _r = _import(self.TC)
+        sat = _rail_pairs(_paths(tree, "satin")[0])
+        smooth = _resew(tree, tmp_path, "smooth")
+        monkeypatch.setattr(mi, "_drop_short_stitch_dents", lambda p: p)
+        tree2, _p2, _r2 = _import(self.TC)
+        raw = _rail_pairs(_paths(tree2, "satin")[0])
+        dented = _resew(tree2, tmp_path, "dented")
+        # the control: drawn through the needle points, the inner rail of
+        # each curve is a sawtooth
+        assert max(_dent_count(raw, 0), _dent_count(raw, 1)) >= 20
+        assert max(_dent_count(sat, 0), _dent_count(sat, 1)) <= 2
+        # the engine puts its own short stitches back: the smooth rails
+        # re-sew closer to the file (measured 1425 -> 1256 mm unmatched)
+        assert _unmatched_mm(self.TC, smooth) < 0.93 * _unmatched_mm(self.TC, dented)

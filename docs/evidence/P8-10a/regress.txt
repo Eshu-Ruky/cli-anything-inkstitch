@@ -1,0 +1,16 @@
+cap_logo.dst - - 9 {'outline_p95_mm': 0.22, 'thread_ratio': 1.016, 'holes_mm2': 1, 'excess_mm2': 6}
+cap_logo.dst merge dents 9 {'outline_p95_mm': 0.22, 'thread_ratio': 1.016, 'holes_mm2': 1, 'excess_mm2': 6}
+round_patch.dst - - 1 {'outline_p95_mm': 0.28, 'thread_ratio': 1.014, 'holes_mm2': 0, 'excess_mm2': 19}
+round_patch.dst merge dents 1 {'outline_p95_mm': 0.28, 'thread_ratio': 1.014, 'holes_mm2': 0, 'excess_mm2': 19}
+small_lettering.dst - - 30 {'outline_p95_mm': 0.14, 'thread_ratio': 1.091, 'holes_mm2': 5, 'excess_mm2': 4}
+small_lettering.dst merge dents 30 {'outline_p95_mm': 0.14, 'thread_ratio': 1.096, 'holes_mm2': 4, 'excess_mm2': 4}
+wide_shape.dst - - 4 {'outline_p95_mm': 0.22, 'thread_ratio': 1.009, 'holes_mm2': 0, 'excess_mm2': 4}
+wide_shape.dst merge dents 4 {'outline_p95_mm': 0.22, 'thread_ratio': 1.009, 'holes_mm2': 0, 'excess_mm2': 4}
+tc.dst - - 2 {'outline_p95_mm': 0.3, 'thread_ratio': 1.04, 'holes_mm2': 2, 'excess_mm2': 12}
+tc.dst merge dents 1 {'outline_p95_mm': 0.3, 'thread_ratio': 0.991, 'holes_mm2': 0, 'excess_mm2': 12}
+summit.dst - - 14 {'outline_p95_mm': 0.32, 'thread_ratio': 1.066, 'holes_mm2': 3, 'excess_mm2': 74}
+summit.dst merge dents 14 {'outline_p95_mm': 0.32, 'thread_ratio': 1.066, 'holes_mm2': 2, 'excess_mm2': 74}
+001-Bo_on_navy_cap.pes - - 18 {'outline_p95_mm': 0.3, 'thread_ratio': 1.103, 'holes_mm2': 2, 'excess_mm2': 26}
+001-Bo_on_navy_cap.pes merge dents 18 {'outline_p95_mm': 0.3, 'thread_ratio': 1.096, 'holes_mm2': 2, 'excess_mm2': 26}
+004-ALEXANDER.dst - - 50 {'outline_p95_mm': 0.3, 'thread_ratio': 1.129, 'holes_mm2': 8, 'excess_mm2': 10}
+004-ALEXANDER.dst merge dents 47 {'outline_p95_mm': 0.33, 'thread_ratio': 1.118, 'holes_mm2': 8, 'excess_mm2': 10}

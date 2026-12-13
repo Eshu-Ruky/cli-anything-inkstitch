@@ -605,6 +605,24 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "stitch_position_method": {
+        "default": "flexible",
+        "enum": [
+          "flexible",
+          "flexible_stagger"
+        ],
+        "gui_text": "Stitch position method",
+        "option_labels": [
+          "Flexible",
+          "Flexible (stagger)"
+        ],
+        "options": [
+          "flexible",
+          "flexible_stagger"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
