@@ -116,8 +116,9 @@ def _project(tmp_path):
 
 def _tts(proj, *extra, json_mode=True):
     args = (["--json"] if json_mode else []) + [
-        # "G": still stacked after the junction search (P1-26 re-cuts the "B" these tests used)
-        "tools", "text-to-satin", "--project", proj, "--font", FONT, "--text", "Gr",
+        # "Q": still stacked after the junction search (P1-26 re-cut the "B" these tests used; P1-27a's
+        # geometric junction order plans the "G" that replaced it cleanly)
+        "tools", "text-to-satin", "--project", proj, "--font", FONT, "--text", "Qr",
         "--height-mm", "6", "--no-route", *extra]
     return CliRunner().invoke(root, args, catch_exceptions=False)
 
@@ -128,8 +129,8 @@ class TestTextToSatin:
         r = _tts(_project(tmp_path))
         assert r.exit_code == 0, r.output
         p = json.loads(r.stdout)
-        assert p["failed_plans"] == ["G"]
-        (b,) = [x for x in p["letters"] if x["letter"] == "G"]
+        assert p["failed_plans"] == ["Q"]
+        (b,) = [x for x in p["letters"] if x["letter"] == "Q"]
         assert b["stitch"] == "fill" and "on top of column" in b["error"]
         assert b["stacked_share"] > STACKED_SHARE_MAX
         (rr,) = [x for x in p["letters"] if x["letter"] == "r"]
@@ -139,11 +140,11 @@ class TestTextToSatin:
     def test_human_mode_warns_and_points_at_shipped_fonts(self, tmp_path):
         r = _tts(_project(tmp_path), json_mode=False)
         assert r.exit_code == 0
-        assert "'G' sewn as fill" in r.stderr and "font compose" in r.stderr
+        assert "'Q' sewn as fill" in r.stderr and "font compose" in r.stderr
 
     def test_fallback_satin_keeps_the_columns(self, tmp_path):
         p = json.loads(_tts(_project(tmp_path), "--fallback", "satin").stdout)
-        (b,) = [x for x in p["letters"] if x["letter"] == "G"]
+        (b,) = [x for x in p["letters"] if x["letter"] == "Q"]
         assert b["stitch"] == "satin" and b["plan_ok"] is False
 
 
@@ -151,7 +152,7 @@ class TestTextToSatin:
 @pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
 class TestEngineSewsTheFallback:
     def test_fill_and_satin_fallbacks_sew_different_plans(self, tmp_path):
-        """Differential: the flagged G goes to the engine as a fill, not as
+        """Differential: the flagged Q goes to the engine as a fill, not as
         the stacked satin columns (--fallback satin is the old behaviour)."""
         import io
 

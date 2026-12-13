@@ -71,6 +71,16 @@ whose crossings dropped (12 -> 9) although the joined column itself folded. The 
 review of P9-2j) is that a joined column sews no fold at all; the join gate now says the same
 (`_join_text_seams`), so this letter stays split (0 + 12).
 
+Tests moved with it: `tests/test_join_passing_letters.py` used DejaVu Sans Bold "3" 4 mm, whose
+joined column sews 1 fold (now refused); it uses DejaVu Serif "f" 15 mm instead (engine: within 0,
+between columns 74 -> 66). `tests/test_stacked_columns.py` used DejaVu Sans Bold "G" 6 mm as the
+letter still stacked after the junction search; with P1-27a's order the G plans cleanly, so it uses
+"Q" (76 % stacked).
+
+Full suite: all passed apart from those, and `test_puff.py::TestEngine::test_puff_column_is_dense_with_a_clean_edge`
+failed once with an Ink/Stitch "unexpected error" (no SVG written) and passed on two reruns: the
+engine's intermittent failure under load (P1-19), not this change (puff doesn't use the planner).
+
 ## Census (all 13 fonts, 8 and 15 mm, one plan per letter)
 
 Against main's own plan (`../P1-27a/check.py`, eps 0), this branch: filled 93 -> 92, folds 1998 ->

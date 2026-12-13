@@ -81,8 +81,10 @@ class TestJoinPassing:
 
     def test_a_passing_letter_is_joined(self):
         from cli_anything_inkstitch.trace.glyph_columns import plan_text, seam_report
-        (split,) = plan_text(SANS, "3", 4.0, join_seams=False)
-        (joined,) = plan_text(SANS, "3", 4.0)
+        # DejaVu Serif "f" 15 mm (was DejaVu Sans Bold "3" 4 mm, whose joined column sews one fold:
+        # since P1-26d the join gate refuses a joined column that folds at all, as the census does)
+        (split,) = plan_text(SERIF, "f", 15.0, join_seams=False)
+        (joined,) = plan_text(SERIF, "f", 15.0)
         assert split.ok and joined.ok and "junction_choices" not in joined.check
         assert seam_report(joined)["hard_seams"] < seam_report(split)["hard_seams"]
         before, after = joined.check["join_sewn_crossings"]
@@ -180,8 +182,8 @@ class TestEngineAgrees:
         assert sum(column_crossings(c) for c in fold.columns) == fold_w
 
     def test_a_joined_letter_sews_fewer_crossings(self, tmp_path):
-        sw, sb, split_plan = _sew(tmp_path, "split", SANS, "3", 4.0, join=False)
-        jw, jb, joined_plan = _sew(tmp_path, "joined", SANS, "3", 4.0)
+        sw, sb, split_plan = _sew(tmp_path, "split", SERIF, "f", 15.0, join=False)
+        jw, jb, joined_plan = _sew(tmp_path, "joined", SERIF, "f", 15.0)
         assert split_plan != joined_plan
         assert jw <= sw
-        assert jw + jb < sw + sb                    # measured 28 -> 12
+        assert jw + jb < sw + sb                    # measured 0 + 74 -> 0 + 66 (within + between columns)
