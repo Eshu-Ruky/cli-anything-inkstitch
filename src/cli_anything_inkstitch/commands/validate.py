@@ -123,21 +123,33 @@ def decode_cmd(ctx, path, fmt):
 
 @validate.command("lint")
 @click.option("--project", "project_path", type=click.Path(), default=None)
-@click.option("--strict", is_flag=True, help="Exit non-zero on any error finding.")
+@click.option("--limits", "limits_path", type=click.Path(exists=True, dir_okay=False),
+              default=None,
+              help="Shop limits file (zigzag's \"stitch-limits\" JSON, v1). Overrides "
+                   "the one stored with `document set-limits`.")
+@click.option("--strict", is_flag=True,
+              help="Exit non-zero on any error finding; with a limits file, on any "
+                   "warning too (a shop's limits are its pass line).")
 @click.pass_context
-def lint_cmd(ctx, project_path, strict):
+def lint_cmd(ctx, project_path, limits_path, strict):
     """Physical-constraint checks: satin width, stitch length (long and
-    hammering short runs), tiny objects, small lettering, hoop fit.
+    hammering short runs), tiny objects, small lettering, hoop fit, narrow and
+    tiny fills, gaps that close, hidden objects, untrimmed jumps, short thread
+    pieces and travel in sight.
 
-    Judged on the vectors and the engine's stitch plan (lint.py). Requires
-    the Ink/Stitch binary.
+    Judged on the vectors and the engine's stitch plan (lint.py,
+    plan_audit.py). Every finding carries `fix` (a CLI command, or null) and
+    `by_hand`. Requires the Ink/Stitch binary.
     """
     from cli_anything_inkstitch.commands._helpers import get_project_path
     from cli_anything_inkstitch.lint import lint
-    result = lint(get_project_path(ctx, project_path))
+    result = lint(get_project_path(ctx, project_path), limits_path=limits_path)
     emit(ctx, result)
     if strict and not result["ok"]:
         raise ValidationError(f"{len(result['errors'])} lint error(s)")
+    shop = limits_path or (result.get("limits") or {}).get("source")
+    if strict and shop and result["warnings"]:
+        raise ValidationError(f"{len(result['warnings'])} finding(s) outside the shop limits")
 
 
 @validate.command("run")

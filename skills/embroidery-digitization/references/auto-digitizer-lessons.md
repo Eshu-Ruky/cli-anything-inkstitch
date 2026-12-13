@@ -371,3 +371,13 @@ the reference designs (`docs/evidence/P7-9/`):
    in the SVG (or that the call failed) before judging a plan: an all-refused
    bulk `params set` used to exit 0, and the plan quietly used the defaults.
    Run `schema extract` before setting non-core params.
+6. **Ask the engine why a trim is there before removing it** (`preview
+   trims`, P9-2g): a trim whose gap is within collapse_len can go (the engine
+   stitches through), a longer one becomes an untrimmed jump unless a
+   stitched travel replaces it.
+7. **Merging threads can make visible travel** (P9-2l): where two merged
+   colours met, the colour change becomes a short travel the engine sews
+   through. It shows in the plan, not in any jump count.
+8. **A new document carries exactly one version stamp, the engine's**
+   (P9-2n): a stale plain "3" next to the engine's own "4" made it upgrade an
+   imported design on every run, 3459 → 4273 stitches, with no error.

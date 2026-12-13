@@ -1,0 +1,3739 @@
+[
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:3:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:c:10",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:M:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:e:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:y:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:c:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:F:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:m:6",
+"engine": 2,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:p:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:p:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:A:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:D:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:4:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:B:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:c:10",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:h:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:f:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:d:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:a:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:t:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:w:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:S:4",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:k:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:G:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:E:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:N:4",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:e:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:a:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:o:4",
+"engine": 4,
+"plan": [
+4
+],
+"svg": [
+4
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:V:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:V:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:w:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:P:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:A:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:z:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:r:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:c:10",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:u:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:p:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:Z:6",
+"engine": 1,
+"plan": [
+1,
+0,
+0,
+0
+],
+"svg": [
+1,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:A:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:T:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:L:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:p:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:C:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:c:6",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:x:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:1:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:E:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:N:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:A:10",
+"engine": 19,
+"plan": [
+1,
+1,
+0,
+0,
+0
+],
+"svg": [
+1,
+1,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:X:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:I:10",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:1:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:3:6",
+"engine": 1,
+"plan": [
+0,
+0,
+1,
+0
+],
+"svg": [
+0,
+0,
+1,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:o:4",
+"engine": 3,
+"plan": [
+3
+],
+"svg": [
+3
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:6:4",
+"engine": 8,
+"plan": [
+8
+],
+"svg": [
+8
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:P:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:K:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:M:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:4:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:F:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:G:4",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:g:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:v:10",
+"engine": 5,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:Q:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:f:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:L:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:I:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:j:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:n:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:N:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:E:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:c:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:C:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:X:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:I:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:I:6",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:q:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:l:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:C:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:6:6",
+"engine": 12,
+"plan": [
+12
+],
+"svg": [
+12
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:9:4",
+"engine": 15,
+"plan": [
+15
+],
+"svg": [
+15
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:m:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:e:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:U:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:E:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:X:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:5:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:y:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:F:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:5:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:8:4",
+"engine": 2,
+"plan": [
+3,
+0
+],
+"svg": [
+2,
+0
+],
+"closed": [
+true,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:k:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:q:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:l:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:E:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:o:4",
+"engine": 9,
+"plan": [
+2
+],
+"svg": [
+9
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:4:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:Y:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:d:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:1:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:h:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:T:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:e:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:9:10",
+"engine": 28,
+"plan": [
+28
+],
+"svg": [
+28
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:f:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:Q:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:T:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:M:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:w:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:f:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:Z:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:M:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:z:4",
+"engine": 3,
+"plan": [
+3,
+0,
+0
+],
+"svg": [
+3,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:Y:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:6:6",
+"engine": 16,
+"plan": [
+16
+],
+"svg": [
+16
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:I:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:W:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:8:6",
+"engine": 4,
+"plan": [
+4
+],
+"svg": [
+4
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:H:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:R:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:Y:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:f:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:t:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:U:4",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:R:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:r:10",
+"engine": 1,
+"plan": [
+0,
+0,
+0,
+0,
+1
+],
+"svg": [
+0,
+0,
+0,
+0,
+1
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:k:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:p:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:p:4",
+"engine": 12,
+"plan": [
+12,
+0,
+0
+],
+"svg": [
+12,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:d:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:x:6",
+"engine": 1,
+"plan": [
+0,
+0,
+0,
+8,
+0
+],
+"svg": [
+0,
+0,
+0,
+1,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:x:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:o:4",
+"engine": 5,
+"plan": [
+33
+],
+"svg": [
+2
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:G:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:p:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:9:4",
+"engine": 16,
+"plan": [
+16
+],
+"svg": [
+16
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:M:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:L:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:w:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:t:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:O:6",
+"engine": 4,
+"plan": [
+2
+],
+"svg": [
+4
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:i:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:g:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:Z:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:F:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:I:6",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:M:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:Y:10",
+"engine": 1,
+"plan": [
+0,
+0,
+1,
+0,
+0
+],
+"svg": [
+0,
+0,
+1,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:p:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:d:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:G:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:N:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:F:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:y:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:6:10",
+"engine": 16,
+"plan": [
+16
+],
+"svg": [
+16
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:W:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:C:6",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:j:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:f:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:z:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:z:4",
+"engine": 3,
+"plan": [
+3,
+0,
+0
+],
+"svg": [
+3,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:i:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:e:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:5:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:1:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:8:6",
+"engine": 4,
+"plan": [
+4,
+0
+],
+"svg": [
+2,
+0
+],
+"closed": [
+true,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:8:10",
+"engine": 9,
+"plan": [
+0,
+0,
+9
+],
+"svg": [
+0,
+0,
+9
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:w:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:h:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:1:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:o:4",
+"engine": 2,
+"plan": [
+2
+],
+"svg": [
+2
+],
+"closed": [
+true
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:g:10",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:T:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:9:10",
+"engine": 14,
+"plan": [
+14
+],
+"svg": [
+14
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:T:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:h:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:f:4",
+"engine": 1,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:i:4",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:A:10",
+"engine": 2,
+"plan": [
+0,
+2,
+0,
+0,
+0
+],
+"svg": [
+0,
+22,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:B:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:h:6",
+"engine": 3,
+"plan": [
+0,
+0,
+0,
+3,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+3,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:z:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:f:4",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:E:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:a:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:P:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:I:6",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Regular.otf:5:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:U:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:a:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:7:6",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:s:4",
+"fallback": true
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/C059-Bold.otf:M:4",
+"engine": 0,
+"plan": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:A:10",
+"engine": 19,
+"plan": [
+1,
+1,
+0,
+0,
+0
+],
+"svg": [
+1,
+1,
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false,
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:U:10",
+"engine": 0,
+"plan": [
+0
+],
+"svg": [
+0
+],
+"closed": [
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:P:10",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:G:6",
+"engine": 0,
+"plan": [
+0,
+0
+],
+"svg": [
+0,
+0
+],
+"closed": [
+false,
+false
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:H:10",
+"engine": 0,
+"plan": [
+0,
+0,
+0
+],
+"svg": [
+0,
+0,
+0
+],
+"closed": [
+false,
+false,
+false
+]
+}
+]

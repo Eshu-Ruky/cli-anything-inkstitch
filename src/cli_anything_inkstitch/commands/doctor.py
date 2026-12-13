@@ -4,8 +4,8 @@ One call an agent (or the MCP server's client) can make first. Each check is
 `ok`, `warning` or `error` with a fix:
 
 * engine binary found, and its version (binary.discover, detect_binary_version);
-* param schema: extracted for that version, or the built-in bootstrap that
-  refuses most params (schema/cache.py schema_warning);
+* param schema: extracted for that version, or the built-in bootstrap (params
+  mined at packaging time, no extension schemas) (schema/cache.py schema_warning);
 * debug files left next to the engine's `inkstitch.py`: the engine reads
   `DEBUG.toml` (debugger/profiler hooks that can wait for a debugger on a
   headless run) and exits with an error when an old `DEBUG.ini` is there
@@ -144,6 +144,14 @@ def doctor(ctx, smoke):
     add("mcp", "ok" if has_mcp else "warning",
         "mcp package installed" if has_mcp else "mcp package missing (only `mcp serve` needs it)",
         fix=None if has_mcp else "pip install 'cli-anything-inkstitch[mcp]'")
+
+    from cli_anything_inkstitch.binary import trace_available
+    has_trace = trace_available()
+    add("trace_engine", "ok" if has_trace else "warning",
+        "Ink/Stitch source runtime configured" if has_trace else
+        "no Ink/Stitch source runtime (only `preview trims` and `export stitch-map` need it)",
+        fix=None if has_trace else "scripts/setup_engine_source.sh, then set INKSTITCH_SRC_PYTHON "
+                                   "(and INKSTITCH_SRC to a v3.3.0 checkout)")
 
     if smoke:
         if not binary:

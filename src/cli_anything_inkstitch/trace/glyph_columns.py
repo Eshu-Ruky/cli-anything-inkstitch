@@ -225,11 +225,11 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     search_junctions: a letter that fails as planned is re-planned with its
     junctions cut other ways (_search_junctions, P1-26); False plans each
     letter by the planner's own rule only.
-    join_seams: in a letter the junction search re-cut, where the planner split
-    one stroke into two columns that meet end to end with no drawn corner (a
-    hard seam: a "B" bowl cut at its right side), they are joined into one
-    column with rails on the outline, kept only if the letter still passes
-    (_join_text_seams, P1-26b).
+    join_seams: where the planner split one stroke into two columns that meet
+    end to end with no drawn corner (a hard seam: a "B" bowl cut at its right
+    side), they are joined into one column with rails on the outline, kept only
+    if the letter still passes and the engine's zigzag would not cross itself
+    more (_join_text_seams, P1-26b/c).
     """
     ac, col = require_planner()
     font_path = with_cap_height(font_path)
@@ -308,7 +308,7 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
         planned = flag_stacked(_from_letter(lt, bool(check["ok"]), check))
         if search_junctions and not planned.ok and options:
             planned = _search_junctions(native, nbox, sh.char, height_mm, spacing, ac, col, options) or planned
-        if join_seams and planned.ok and "junction_choices" in planned.check:
+        if join_seams and planned.ok:
             planned = _join_text_seams(native, nbox, sh.char, height_mm, spacing, ac, col, planned) or planned
         out.append(_shifted(planned, shift))
     return out
@@ -338,12 +338,22 @@ def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, o
 # seam are chained into one, the letter is re-planned, and each joined column's rails are laid on the
 # outline (follow_outline). The joined plan is kept only if it passes every check a plan must pass
 # (flat_check, flag_stacked, the search gate), has fewer hard seams and no more fans.
-# Only re-cut letters (the junction search's) are joined, so no letter that passes as planned changes.
-# Measured on all 19 survey and 10 mm letters it would join: whole-letter top-layer crossings (within
-# and between columns, underlay and ties off) went down for 18 (DejaVu Sans Bold "B" 6 mm 79 -> 41,
-# Inter Bold "B" 6 mm 144 -> 53) and up for Caladea "c" 6 mm (4 -> 19: its ball terminal folds into
-# the joined column). No plan-level measure separated that one (docs/evidence/P1-26/README.md, P1-26b),
-# so letters that pass as planned are left alone until one does.
+# P1-26b joined only re-cut letters (the junction search's). Measured on the 19 survey and 10 mm
+# letters it would have joined: whole-letter top-layer crossings went down for 18 (DejaVu Sans Bold
+# "B" 6 mm 79 -> 41) and up for Caladea "c" 6 mm.
+# P1-26c: every letter is tried, not only re-cut ones, with one more test: the joined plan must not
+# sew more top-layer self-crossings than the plan it replaces, counted on the engine's own satin
+# zigzag re-done from the plan (satin_sim; within-column, underlay and ties off). Allowed everywhere
+# without it, the join raised the engine's count on 7 of the 18 letters it changes, Caladea "c" 6 mm
+# 0 -> 21 (the ball terminal folds into the joined column) and Nimbus Sans Bold "u" 6 mm 0 -> 11;
+# satin_sim predicted all 36 counts exactly. The 10 joins it keeps lower whole-letter crossings or
+# leave them (FreeSans "5" 6 mm 27 -> 7, Inter Bold "B" 10 mm 154 -> 101). Caladea "E" 6 mm is
+# rejected on one borderline crossing that the engine, with the letter in place, does not sew. Plan-level geometry measures (rung
+# turn, tilt, quad convexity, fan ratio) and a cruder zigzag estimate could not tell those letters
+# apart (docs/evidence/P1-26c/NOTES.md).
+JOIN_SEWN_GATE = True     # False only to measure what the gate rejects (docs/evidence/P1-26c)
+
+
 def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -> PlannedLetter | None:
     from cli_anything_inkstitch.trace import column_checks as cc
 
@@ -401,8 +411,16 @@ def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -
     before, after = seam_report(planned), seam_report(new)
     if not (after["hard_seams"] < before["hard_seams"] and after["fans"] <= before["fans"]):
         return None
+    # P1-26c: the joined column must not fold where the engine sews it. Counted on the engine's own
+    # zigzag re-done from the plan (satin_sim), every column, before and after.
+    from cli_anything_inkstitch.trace import satin_sim
+    sewn_before = sum(satin_sim.column_crossings(c) for c in planned.columns)
+    sewn_after = sum(satin_sim.column_crossings(c) for c in new.columns)
+    if JOIN_SEWN_GATE and sewn_after > sewn_before:
+        return None
     new.check["joined_strokes"] = [list(grp) for grp in groups if len(grp) > 1]
     new.check["join_quality"] = q
+    new.check["join_sewn_crossings"] = [sewn_before, sewn_after]
     if choices:
         new.check["junction_choices"] = planned.check["junction_choices"]
     return new

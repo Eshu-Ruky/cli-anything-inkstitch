@@ -807,12 +807,19 @@ def write_clamp_table(schema: dict, path: Path | None = None) -> Path:
 # bootstrap_schema() lets it win over the hand-written values.
 
 def param_table(schema: dict) -> dict:
-    """The mined read contract of each param the bootstrap schema lists."""
+    """The mined read contract of every param of each bootstrap stitch type.
+
+    Every param the extraction finds for the type, not only the ones the
+    hand-written bootstrap lists: a bootstrap-only install (no engine source)
+    otherwise refused params the engine reads — `fill_underlay` on
+    `linear_gradient_fill` (P8-3a; lib/elements/fill_stitch.py FillStitch
+    .fill_underlay is read for every fill method but the bootstrap listed 5
+    of the 34 gradient params)."""
     types: dict[str, dict] = {}
     mined = schema.get("stitch_types") or {}
-    for st, boot in sorted(BOOTSTRAP_TYPES.items()):
+    for st in sorted(BOOTSTRAP_TYPES):
         params = (mined.get(st) or {}).get("params") or {}
-        for name in sorted(boot["params"]):
+        for name in sorted(params):
             spec = params.get(name)
             if not spec or "type" not in spec:
                 continue

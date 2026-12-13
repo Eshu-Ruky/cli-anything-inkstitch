@@ -41,6 +41,8 @@ by ``lib/elements/fill_stitch.py FillStitch``:
   0 = horizontal; ``math.radians(get_float_param('angle', 0))``);
 * ``inkstitch:fill_underlay`` -> ``FillStitch.fill_underlay``
   (``get_boolean_param``: 'true'/'false' strings);
+* ``inkstitch:max_stitch_length_mm`` -> ``FillStitch.max_stitch_length``
+  (``get_float_param('max_stitch_length_mm', 4)``), 3 mm;
 * ``inkstitch:underpath`` -> ``FillStitch.underpath``
   (``get_boolean_param('underpath', True)``), off for sparse levels;
 * the thread colour is the path's ``fill`` style
@@ -55,8 +57,12 @@ from dataclasses import dataclass, field
 
 from lxml import etree
 
+from cli_anything_inkstitch.svg.document import stamp_current_version
 from cli_anything_inkstitch.embroidery.coverage import THREAD_WIDTH_MM
 from cli_anything_inkstitch.trace.lineart import INKSTITCH_NS, PX_PER_MM, SVG_NS
+
+# Fill stitch length of every tone region (see the region writer).
+PHOTO_STITCH_LEN_MM = 3.0
 
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 
@@ -674,7 +680,7 @@ def build_document(result: PhotoResult, simplify_mm: float = 0.1):
     out.set("height", f"{height_mm:g}mm")
     out.set("viewBox", f"0 0 {width_mm * PX_PER_MM:.3f} {height_mm * PX_PER_MM:.3f}")
     meta = etree.SubElement(out, f"{{{SVG_NS}}}metadata")
-    etree.SubElement(meta, "inkstitch_svg_version").text = "3"
+    stamp_current_version(meta)
     groups = {}
     n = 0
     tol = max(simplify_mm * PX_PER_MM, QUANT_PX * k)
@@ -719,6 +725,13 @@ def _fill_path(g, n, d, hexc, r):
     el.set(f"{{{INKSTITCH_NS}}}row_spacing_mm", f"{r.spacing_mm:g}")
     el.set(f"{{{INKSTITCH_NS}}}angle", f"{r.angle:g}")
     el.set(f"{{{INKSTITCH_NS}}}fill_underlay", "false")
+    # FillStitch.max_stitch_length (get_float_param('max_stitch_length_mm',
+    # 4)). Written out since the document is stamped as current (version
+    # 4): before, its stale "3" stamp made the engine upgrade every run
+    # (lib/update.py _update_to_four), which set 3 mm on each fill. The
+    # reviewed photo stitches and paintings (P8-8, P8-9) sewed at 3 mm;
+    # keep that, now on purpose.
+    el.set(f"{{{INKSTITCH_NS}}}max_stitch_length_mm", f"{PHOTO_STITCH_LEN_MM:g}")
     if r.coverage < UNDERPATH_MIN_COVERAGE:
         # FillStitch.underpath (get_boolean_param('underpath', True)):
         # travel inside the shape is hidden under the rows of a dense fill

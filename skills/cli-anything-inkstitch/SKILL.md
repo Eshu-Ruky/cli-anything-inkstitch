@@ -51,8 +51,9 @@ cli-anything-inkstitch --help
 - If payloads carry a `schema_warning` about the "built-in bootstrap schema",
   run `cli-anything-inkstitch schema extract` once: it mines all stitch types
   and params from the engine source (`./inkstitch` in the repository, or
-  `INKSTITCH_SOURCE`). The bootstrap knows only the core params, so
-  `params set` would refuse valid ones.
+  `INKSTITCH_SOURCE`). The bootstrap carries the params mined
+  when the package was built (all params of its 16 core stitch types), but no
+  extension schemas, and it can lag a newer engine.
 
 ## How it works
 

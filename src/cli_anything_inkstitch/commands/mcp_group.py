@@ -44,16 +44,33 @@ _exclude_opt = click.option(
               help="Do not attach preview images named in a result's payload.")
 @click.option("--cwd", type=click.Path(file_okay=False), default=None,
               help="Working directory for tool calls (relative paths resolve here).")
+@click.option("--transport", type=click.Choice(["stdio", "http"]), default="stdio",
+              show_default=True,
+              help="stdio for a local client; http (Streamable HTTP) for remote agents.")
+@click.option("--host", default="127.0.0.1", show_default=True,
+              help="http: address to bind. Anything but loopback needs --token.")
+@click.option("--port", type=click.IntRange(1, 65535), default=8765, show_default=True,
+              help="http: port.")
+@click.option("--path", "http_path", default="/mcp", show_default=True,
+              help="http: endpoint path.")
+@click.option("--token", envvar="INKSTITCH_MCP_TOKEN", default=None,
+              help="http: require `Authorization: Bearer TOKEN` on every request "
+                   "(env INKSTITCH_MCP_TOKEN).")
 @click.pass_context
-def serve_cmd(ctx, groups, exclude, timeout_s, no_images, cwd):
-    """Run the MCP server on stdio. The global --project and --inkstitch-binary
-    become the default for every tool call; a call may pass its own `project`.
+def serve_cmd(ctx, groups, exclude, timeout_s, no_images, cwd, transport, host, port,
+              http_path, token):
+    """Run the MCP server on stdio (default) or Streamable HTTP. The global
+    --project and --inkstitch-binary become the default for every tool call;
+    a call may pass its own `project`.
 
     Claude Desktop / Claude Code config:
 
     \b
       {"mcpServers": {"inkstitch": {"command": "cli-anything-inkstitch",
                                     "args": ["mcp", "serve"]}}}
+
+    Remote: `mcp serve --transport http --host 0.0.0.0 --token SECRET`
+    serves http://HOST:8765/mcp; clients send `Authorization: Bearer SECRET`.
     """
     try:
         from cli_anything_inkstitch.mcp_server import make_server, serve_stdio
@@ -65,6 +82,18 @@ def serve_cmd(ctx, groups, exclude, timeout_s, no_images, cwd):
         raise CLIError(
             f"the MCP server needs the 'mcp' package ({e}); "
             "install with: pip install 'cli-anything-inkstitch[mcp]'") from e
+    if transport == "http":
+        from cli_anything_inkstitch.mcp_server import HTTPSetupError, serve_http
+        try:
+            import uvicorn  # noqa: F401
+        except ImportError as e:
+            raise CLIError(f"--transport http needs uvicorn ({e}); "
+                           "install with: pip install 'cli-anything-inkstitch[mcp]'") from e
+        try:
+            serve_http(server, host=host, port=port, path=http_path, token=token)
+        except HTTPSetupError as e:
+            raise CLIError(str(e)) from e
+        return
     serve_stdio(server)
 
 
@@ -84,6 +113,8 @@ def tools_cmd(ctx, groups, exclude, names_only):
                    "excluded": EXCLUDED,
                    "tools": [{"name": s.name, "command": " ".join(s.path),
                               "description": s.description,
+                              "annotations": s.annotations(),
+                              "effect": s.effect_reason,
                               "inputSchema": s.input_schema()} for s in specs]}
 
     def human(console):

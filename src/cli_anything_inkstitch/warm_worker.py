@@ -19,7 +19,14 @@ import io, json, os, socket, struct, sys, threading, time, traceback
 SRC = os.environ.get('INKSTITCH_SRC', os.path.expanduser('~/code/ext/inkstitch'))
 os.environ['INKSTITCH_OFFLINE_SCRIPT'] = 'true'
 os.environ['LANGUAGE'] = 'en_US'  # English engine messages; see binary.engine_env (P9-2a)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_CWD = os.getcwd()
 sys.path.insert(0, SRC)
+try:
+    import wx  # noqa: F401
+except ImportError:
+    # no wxPython: use the headless stand-in shipped beside this file (Ink/Stitch imports its GUI at load)
+    sys.path.append(os.path.join(_HERE, '_headless'))
 os.chdir(SRC)
 _argv = sys.argv
 sys.argv = [os.path.join(SRC, 'inkstitch.py'), '--extension=noop']
@@ -276,6 +283,12 @@ def _command_lines(plan, svg, metadata):
 
 
 def run(extension, args, svg):
+    if extension == 'element_map':
+        # P9-2h: export + which element each stitch came from (engine_trace.py); args: --format=FMT, --id=ID
+        fmt = next((a.split('=', 1)[1] for a in args if a.startswith('--format=')), 'dst')
+        ids = [a.split('=', 1)[1] for a in args if a.startswith('--id=')]
+        with LOCK:
+            return json.dumps(_trace(svg, fmt, ids)).encode()
     if extension == 'editor_plan':
         cls = _editor_plan_class()
         out = io.BytesIO()
@@ -371,8 +384,19 @@ def handle(conn):
         conn.close()
 
 
+def _trace(svg, fmt, ids):
+    sys.path.insert(1, _HERE)
+    import engine_trace
+    return engine_trace.trace(os.path.join(_CWD, svg), fmt, ids)
+
+
 if __name__ == '__main__':
-    if sys.argv[1] == 'serve':
+    if sys.argv[1] == 'trace':
+        # one-shot P9-2h trace: python warm_worker.py trace SVG [FMT] [ID ...]  -> JSON on stdout
+        result = _trace(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else 'dst', sys.argv[4:])
+        sys.__stdout__.write(json.dumps(result))
+        sys.__stdout__.flush()
+    elif sys.argv[1] == 'serve':
         serve(sys.argv[2])
     elif sys.argv[1] == 'bench':
         svg = sys.argv[2]; n = int(sys.argv[3]) if len(sys.argv) > 3 else 3

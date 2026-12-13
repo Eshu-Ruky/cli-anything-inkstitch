@@ -9,6 +9,7 @@ from cli_anything_inkstitch.commands._helpers import open_project
 from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import (
     apply_patch,
+    has_metadata,
     can_redo,
     can_undo,
     peek_redo,
@@ -50,13 +51,7 @@ def undo(ctx, project_path, steps):
             entry = peek_undo(proj.history)
             if entry is None:
                 break
-            patch = entry["patch"]
-            if patch["type"] == "metadata_diff":
-                _reverse_metadata(proj, patch, tree)
-            else:
-                if tree is None:
-                    raise UserError("project has no SVG to undo against")
-                apply_patch(tree, patch, reverse=True)
+            _step(proj, tree, entry["patch"], reverse=True)
             proj.history["cursor"] -= 1
             applied.append(entry["id"])
         emit(ctx, {"undone": applied, "cursor": proj.history["cursor"]})
@@ -73,13 +68,7 @@ def redo(ctx, project_path, steps):
             entry = peek_redo(proj.history)
             if entry is None:
                 break
-            patch = entry["patch"]
-            if patch["type"] == "metadata_diff":
-                _apply_metadata(proj, patch, tree)
-            else:
-                if tree is None:
-                    raise UserError("project has no SVG to redo against")
-                apply_patch(tree, patch, reverse=False)
+            _step(proj, tree, entry["patch"], reverse=False)
             proj.history["cursor"] += 1
             applied.append(entry["id"])
         emit(ctx, {"redone": applied, "cursor": proj.history["cursor"]})
@@ -191,6 +180,24 @@ def checkpoint_delete(ctx, project_path, checkpoint_id):
                                 checkpoint_id))
 
 
+def _step(proj, tree, patch: dict, *, reverse: bool) -> None:
+    """Apply or reverse one history patch. A multi (an MCP batch, P9-1b) may
+    hold metadata parts; each part goes to the session or the SVG tree, in
+    order (reverse order when undoing)."""
+    ptype = patch["type"]
+    if ptype == "metadata_diff":
+        (_reverse_metadata if reverse else _apply_metadata)(proj, patch, tree)
+        return
+    if ptype == "multi" and has_metadata(patch):
+        subs = patch["patches"]
+        for sub in (reversed(subs) if reverse else subs):
+            _step(proj, tree, sub, reverse=reverse)
+        return
+    if tree is None:
+        raise UserError(f"project has no SVG to {'undo' if reverse else 'redo'} against")
+    apply_patch(tree, patch, reverse=reverse)
+
+
 def _apply_metadata(proj, patch, tree=None):
     _set_session_keys(proj, patch.get("after", {}), tree)
 
@@ -211,3 +218,10 @@ def _set_session_keys(proj, desired: dict, tree=None) -> None:
             # keep them in sync through undo/redo (None removes the metadata key).
             from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
             set_inkstitch_metadata(tree, "thread-palette", v)
+        if k in ("collapse_len_mm", "min_stitch_len_mm") and tree is not None:
+            # the engine reads these from <metadata> (lib/extensions/output.py
+            # self.metadata[...]); undo must take them out of the SVG too,
+            # not only the session (set-collapse-len, set-min-stitch-len,
+            # set-machine record them as session diffs)
+            from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
+            set_inkstitch_metadata(tree, k, v)
