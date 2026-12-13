@@ -294,6 +294,9 @@ context): `brand` `create`, `list`, `show`, `apply`; thread schemes per design:
 `set|info|clear|blocks` · **motif** `list|run|fill` · **fishbone** `apply` ·
 **photo** `stitch|paint` · **regress** `run|compare|versus`.
 
+**doctor** (`--smoke`): engine, schema, engine debug files, Inkscape and
+`mcp` checks with a fix for each; run it first on a new machine.
+
 **mcp**: `serve` (every command above as an MCP tool, stdio; `[mcp]` extra),
 `tools` (the tool list and schemas). See "MCP server" in
 `references/commands.md`.

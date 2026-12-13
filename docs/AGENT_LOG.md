@@ -1466,3 +1466,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the engine writes a stop as TRIM then STOP then JUMP; any "row before the jump" test misses the trim. Two puff caps sit at opposite ends of their column, so the move between them is the column's length. A relative `m` after the first subpath is relative to the previous subpath's end (its start after `z`); splitting `d` at M loses that.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### P9-2b — `doctor` health check
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread; idea from InkStitchMCP via the P9-2 review)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Status: done
+- What changed: `doctor [--smoke]` (commands/doctor.py, root command; MCP tool `doctor`). SPEC §2.21, skill index and commands reference, MCP instructions start with it.
+- How it was verified: tests/test_doctor.py: a DEBUG.ini beside a fake engine is an error and exit 1 (control: none there is ok), DEBUG.toml one level up is a warning; every non-ok check carries a fix; smoke on the real engine (412 stitches, 20.0 mm on this container); control: an engine that exits 0 and writes nothing fails the smoke.
+- Lessons / gotchas for future agents: under the global `--json`, Click runs with standalone_mode=False, so `ctx.exit(1)` returns 1 instead of exiting and the process exits 0; use `sys.exit` or raise a CLIError for a non-zero exit.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional: `cli-anything-inkstitch doctor --smoke` on your own computer

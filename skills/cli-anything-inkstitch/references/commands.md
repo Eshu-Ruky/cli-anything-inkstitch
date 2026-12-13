@@ -463,3 +463,9 @@ The planner regression suite (`regress run` writes a results JSON and contact sh
 Tool names are `<group>_<command>` with `-` as `_` (`tools auto-satin` → `tools_auto_satin`, `session checkpoint create` → `session_checkpoint_create`). Arguments are the flags without the dashes (`--width` → `width`, `--id` → `id`; repeatable flags take arrays); a flag that stores a value is keyed by the flag (`no_engine_check: true` passes `--no-engine-check`); positional arguments by name (`validate_decode {"path": ...}`). `project` is the project file for both the global and the command's own `--project`. `params_set` takes engine params as `extra_options: {"row_spacing_mm": 0.3}`. Unknown keys are refused with the accepted list.
 
 A call runs the CLI with `--json` and returns its body (text and structured content). A failing command returns isError with the CLI's error body, stderr and exit code. Image files a successful payload names (`preview stitch-sim`, `--raster` PNGs) come back as images, up to four. Each call is one history entry, so `session_undo` reverts it. `artifact serve` and the `mcp` group are not tools. Resources: each skill as `skill://<name>` and its reference files as `skill://<name>/references/<file>`.
+
+## Doctor
+
+| Command | Description |
+|---|---|
+| `doctor` | One check list, each `ok` / `warning` / `error` with a `fix`: engine binary and version; param schema (a "bootstrap" warning means `params set` refuses most params: run `schema extract`); `DEBUG.toml` / `DEBUG.ini` left beside the engine (the engine exits on a DEBUG.ini; a DEBUG.toml can stall a headless run); Inkscape (only realistic renders and `--raster` need it); the `mcp` package. `--smoke` exports a 20 × 10 mm fill and checks the DST really holds it. Exit 1 on any error. |
