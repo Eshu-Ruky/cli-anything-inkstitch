@@ -39,7 +39,13 @@ satin = [
     "fonttools>=4.40",
     "svgelements>=1.9",
 ]
+mcp = [
+    # `mcp serve` (P9-1): the MCP server mode; 2.x API (lowlevel Server(on_*=...))
+    "mcp>=2.3",
+]
 dev = [
+    # tests/test_mcp_server.py drives the server with the real MCP client
+    "mcp>=2.3",
     "pytest>=7.4",
     "pytest-cov>=4.1",
     # the engine's color library: tests/test_thread_match.py checks our
@@ -60,6 +66,11 @@ inkstitch-cli = "cli_anything_inkstitch.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cli_anything_inkstitch"]
+
+# the agent skills ship in the wheel so `mcp serve` can offer them as
+# skill:// resources (mcp_server.skills_dir) outside a repo checkout
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "cli_anything_inkstitch/_skills"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

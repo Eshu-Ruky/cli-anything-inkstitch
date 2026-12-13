@@ -69,6 +69,21 @@ cli-anything-inkstitch preview generate --project $PROJ \
 cli-anything-inkstitch export file --project $PROJ --format dst --out /tmp/logo.dst
 ```
 
+## MCP server
+
+```bash
+pip install -e '.[mcp]'
+cli-anything-inkstitch mcp tools --names-only     # the 160-odd tools it exposes
+```
+
+Claude Desktop / Claude Code config:
+
+```json
+{"mcpServers": {"inkstitch": {"command": "cli-anything-inkstitch", "args": ["mcp", "serve"]}}}
+```
+
+Each tool is one CLI command (`tools auto-satin` → `tools_auto_satin`) and returns its `--json` body; previews come back as images and the skills as `skill://` resources. Details: SPEC.md §2.20.
+
 ## What's in here
 
 **Core CLI** (Python):
@@ -83,6 +98,7 @@ cli-anything-inkstitch export file --project $PROJ --format dst --out /tmp/logo.
 - `schema` — introspect the inkstitch param schema (extracted from inkstitch source)
 - `session` — undo / redo / history (50 levels)
 - `font` — create, import, calibrate, and validate Inkstitch-compatible embroidery fonts from per-letter DST/PES files, with optional Embrilliance BX file for precise baseline calibration
+- `mcp` — `mcp serve` runs every command above as an MCP tool for Claude Desktop, Claude Code or any MCP client (see "MCP server" below)
 - `artifact` — the digitizing-artifact correction loop: a browser editor for human correction of satin rails, rungs, and fill start/end handles, bidirectional with the agent (long-poll feedback, chat, live reload, stitchability gate) — see [docs/digitizing-artifact-spec.md](docs/digitizing-artifact-spec.md)
 
 **Two skills**:

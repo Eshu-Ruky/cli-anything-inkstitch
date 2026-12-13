@@ -103,6 +103,19 @@ def require(explicit: str | None = None, project_session: dict | None = None) ->
     return found
 
 
+def engine_env() -> dict:
+    """Environment for an engine child.
+
+    LANGUAGE=en_US (P9-2a): the engine translates its messages, troubleshoot
+    problem names included (`lib/i18n.py get_languages` reads LANGUAGE first,
+    then LC_ALL, LC_MESSAGES, LANG; `lib/elements/fill_stitch.py
+    SmallFillWarning.name = _("Small Fill")`), and we match English names
+    (`commands/validate.py AUTO_FIX_NAMES`). Under a German locale every
+    auto-fixable issue was sorted as manual, silently.
+    """
+    return {**os.environ, "INKSTITCH_OFFLINE_SCRIPT": "true", "LANGUAGE": "en_US"}
+
+
 def run_extension(
     binary: str,
     extension: str,
@@ -160,10 +173,13 @@ def run_extension_full(
     for ident in ids or []:
         cmd.append(f"--id={ident}")
     cmd.append(svg_path)
-    env = {**os.environ, "INKSTITCH_OFFLINE_SCRIPT": "true"}
+    env = engine_env()
     try:
         result = subprocess.run(
-            cmd, env=env, capture_output=True, check=False, timeout=timeout
+            cmd, env=env, capture_output=True, check=False, timeout=timeout,
+            # never inherit our stdin: under `mcp serve` (stdio) it is the
+            # JSON-RPC stream, and a child reading it eats protocol bytes
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired as e:
         raise BinaryError(extension, 124, f"timeout after {timeout}s") from e
