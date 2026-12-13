@@ -1586,3 +1586,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the excess thread was mostly the font's junction zigzags read as satin columns and the engine's nearest-point cuts on columns the file sewed whole, more than underlay. P8-10a's one-way "unmatched" measure rewarded missing underlay.
 - Follow-up tasks added to ROADMAP: P8-10c
 - Needs Ruky to test on a machine?: no
+
+### P8-10c — import edge cases (connector hooks, reversing travel, end rows)
+- Date / agent: 2026-12-13 / Claude Code (thread for P8-10c; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-lhces2` / PR #63
+- Status: done
+- What changed: the engine's underlay-to-top connector (`connect_and_add`) is dropped from a satin's first row when the run before is a fitted underlay; a reversing travel stitch cuts a satin in two (two stitches each moving their side by > 3x the local spacing); end rows ≤ 1.35x the row two on.
+- How it was verified: a 19-design labelled corpus from shipped fonts and reference sources (plus underlay-off copies), every row of every imported satin labelled. 21 files: thread ratio error 1.29 → 0.99, excess + missing 97.3 → 95.4 m, holes 72 → 47 mm²; first-row hooks 263 → 84, merged satins 83 → 60. Evidence docs/evidence/P8-10c.
+- Lessons / gotchas for future agents: a turn-back split looked clean on a filtered sample and was wrong 295 of 416 times on the full one; dropped.
+- Follow-up tasks added to ROADMAP: P8-10d
+- Needs Ruky to test on a machine?: no
