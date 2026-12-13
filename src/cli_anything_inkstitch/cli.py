@@ -154,3 +154,6 @@ from cli_anything_inkstitch.commands import mcp_group as _mcp_group  # noqa: E40
 root.add_command(_mcp_group.mcp_group, "mcp")
 from cli_anything_inkstitch.commands import doctor as _doctor  # noqa: E402
 root.add_command(_doctor.doctor, "doctor")
+from cli_anything_inkstitch.commands import machine as _machine  # noqa: E402
+_document.document.add_command(_machine.set_machine, "set-machine")
+_document.document.add_command(_machine.list_machines, "list-machines")
