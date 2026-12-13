@@ -112,7 +112,9 @@ cli-anything-inkstitch tools sequence --project $P --branch --dry-run
 cli-anything-inkstitch tools optimize-trims --project $P --dry-run
 
 # 5. Check
-cli-anything-inkstitch --json validate lint --project $P            # widths, long/short stitches, small text, hoop
+cli-anything-inkstitch --json validate lint --project $P            # widths, stitches, small text, hoop, narrow/small fills, gaps, hidden objects, untrimmed jumps, short pieces, travel in sight
+cli-anything-inkstitch --json validate lint --project $P --limits shop.json --strict   # a shop's stitch-limits file (zigzag format); --strict fails on any finding
+cli-anything-inkstitch document set-limits --project $P --file shop.json              # keep the shop's limits with the project (--clear to drop)
 cli-anything-inkstitch --json validate run --project $P --strict    # the engine's troubleshoot
 cli-anything-inkstitch --json artifact gate --project $P --engine   # satin pairing, self-crossing, ignored options
 cli-anything-inkstitch --json preview density --project $P --out /abs/density.png
@@ -122,6 +124,8 @@ cli-anything-inkstitch --json export file --project $P --format dst --out /abs/l
 cli-anything-inkstitch --json validate decode /abs/logo.dst          # stitches, trims, colour changes, longest thread
 cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/logo-sim.png
 ```
+
+Every lint and gate finding has `fix` (a command to run), or `fix: null` with `by_hand: true`, and a `fix_note`. Read the fix before running it: `element delete` and `document resize` change the design.
 
 Read the stitch-sim PNG, the whole design and not a crop:
 

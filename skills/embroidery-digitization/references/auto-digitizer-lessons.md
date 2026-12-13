@@ -381,3 +381,32 @@ the reference designs (`docs/evidence/P7-9/`):
 8. **A new document carries exactly one version stamp, the engine's**
    (P9-2n): a stale plain "3" next to the engine's own "4" made it upgrade an
    imported design on every run, 3459 → 4273 stitches, with no error.
+9. **When a geometry rule can't tell good plans from bad ones, re-do the
+   engine's own algorithm on the plan and measure its output** (P1-26c);
+   calibrate it against the engine on letters with known answers first.
+10. **Judge a fault measure blind** (P9-2j): mix the highest-scoring letters
+    with ordinary ones, hide the scores, decide by eye, then read the key.
+    Two of five measures that looked right failed that test.
+11. **Stitched-through travel is invisible in jump/trim counts** (P9-2e).
+    Render twice, the second time with trim_after on every element and ties
+    off: each element's stitches are then alone between needle-up moves, and
+    every boundary that is two consecutive needle drops in the real plan is
+    travel laid on the fabric.
+12. **To judge whether later stitching hides a thread, grow the covering
+    shape by half a thread width** (P9-2e): a satin's first zigzag lands on
+    its end line, so a connector along that line is covered. A 0.5 mm inset
+    called it exposed on cap_logo.
+13. **Measure a thread piece between trims by its span** (P9-2d), not its
+    thread length: lock stitches go out and back and add 2-3 mm to a 1 mm dot.
+14. **Guided fills need `stitch_position_method=flexible_stagger`** (P7-9f):
+    the engine's default, "flexible", stretches each row's stitches to fit
+    and lines the penetrations up. Judge stagger by the nearest-penetration
+    distance, checked on tatami controls first (4 mm × 0.25 mm: staggers 4
+    gives 1.0 mm, staggers 1 gives 0.25 mm).
+15. **Two satin halves meeting end to end, the second sewn back towards the
+    first, are one column** (P8-10a): the engine split it because its
+    neighbour left it in the middle. Rails go through full-width needle
+    points only; the engine adds the inner-curve short-stitch insets itself.
+16. **Map a re-sew's excess thread before blaming one cause** (P8-10a): mark
+    the re-sew stitches with no file needle drop near them and look where
+    they are. ALEXANDER's excess was underlay, not the halves first named.
