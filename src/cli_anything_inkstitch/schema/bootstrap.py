@@ -262,6 +262,10 @@ STITCH_TYPES: dict[str, dict] = {
             "row_spacing_mm":        {"type": _FLOAT, "default": 0.25, "unit": "mm"},
             "max_stitch_length_mm":  {"type": _FLOAT, "default": 3.0, "unit": "mm"},
             "guided_fill_strategy":  {"type": _STR,   "default": "copy", "enum": ["copy", "parallel_offset"]},
+            # P7-9f: tools guide-fill / wide-satins write flexible_stagger
+            # (lib/elements/fill_stitch.py FillStitch.stitch_position_method ->
+            # lib/stitches/guided_fill.py _apply_stagger adapt_to_length)
+            "stitch_position_method": {"type": _STR,  "default": "flexible"},
         },
     },
     "meander_fill": {

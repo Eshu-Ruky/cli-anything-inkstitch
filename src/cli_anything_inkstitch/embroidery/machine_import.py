@@ -471,6 +471,8 @@ class Obj:
     stop_after: bool = False
     stitch_lengths: list = field(default_factory=list)
     split_mm: float | None = None
+    pairs: list | None = None       # rungs (side A, side B) when not from rows
+                                    # (two satin halves merged, P8-10a)
 
 
 def _row_pairs(rows):
@@ -693,6 +695,229 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
     return [o for o in out if o.kind != "merged"]
 
 
+# ---- satin halves (P8-10a) --------------------------------------------------
+# A satin the engine enters or leaves in the middle is sewn in two halves:
+# lib/elements/satin_column.py to_stitch_groups splits the top layer at the
+# end point (_split_top_layer: start -> cut, then the far end -> cut,
+# reversed), with start_at_nearest_point / end_at_nearest_point on by
+# default. Read back, that is two satins meeting at the cut, the second sewn
+# back towards the first, with travel between them. One column re-sews the
+# way the file did: the engine splits it again from its neighbours.
+
+HALF_MEET_WIDTHS = 1.0    # cut ends within one column width of each other
+HALF_FAR_WIDTHS = 1.5     # ...and the second half's far end well away
+HALF_BACK_DEG = 35.0      # the second half advances back along the first
+HALF_SPACING_RATIO = 0.3  # same zigzag spacing (+-30 %)
+HALF_TAIL_PAIRS = 2       # rows at the cut: a half row, the end-path stitch
+
+
+def _pair_mid(p):
+    return ((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2)
+
+
+def _advance_dir(pairs, at_end: bool, n: int = 8, tail: int = HALF_TAIL_PAIRS):
+    """Direction the column advances in over its last (or first) rungs, the
+    rows at the cut left out."""
+    seg = (pairs[-(n + tail):len(pairs) - tail] if at_end else pairs[:n])
+    a, b = _pair_mid(seg[0]), _pair_mid(seg[-1])
+    return _unit(_sub(b, a))
+
+
+def _tail_cut(pairs):
+    t = HALF_TAIL_PAIRS
+    return pairs[:-t] if len(pairs) > t + 2 else pairs
+
+
+def _halves(a: Obj, b: Obj) -> bool:
+    if a.kind != "satin" or b.kind != "satin" or _is_underlay_density(a) \
+            or _is_underlay_density(b) or a.trim_after or a.stop_after:
+        return False
+    if len(a.rows) < MIN_ROWS or len(b.rows) < MIN_ROWS:
+        return False
+    if abs(a.spacing - b.spacing) > HALF_SPACING_RATIO * max(a.spacing, b.spacing):
+        return False
+    # the rows at the cut (a half row, the stitch out to the end point) left
+    # out: they can reach across the column
+    pa, pb = _tail_cut(_row_pairs(a.rows)), _tail_cut(_row_pairs(b.rows))
+    width = _median([_len(_sub(x, y)) for x, y in pa[-6:] + pb[-6:]])
+    cut_a, cut_b, far_b = _pair_mid(pa[-1]), _pair_mid(pb[-1]), _pair_mid(pb[0])
+    if _len(_sub(cut_a, cut_b)) > HALF_MEET_WIDTHS * width:
+        return False
+    # b's far end is away from the cut: it was reached by travel
+    if _len(_sub(far_b, cut_a)) < HALF_FAR_WIDTHS * width:
+        return False
+    # b runs back along a: both advance towards the cut, from either side
+    back = _unit(_sub(cut_b, far_b))
+    if len(pa) >= 8:
+        return _dot(_advance_dir(pa, True, tail=0), back) < -math.cos(math.radians(HALF_BACK_DEG))
+    # a is a stub (the cut next to its start): it lies on b's line, past b
+    from shapely.geometry import LineString, Point
+    line = LineString([far_b, (cut_b[0] + back[0] * 3 * width, cut_b[1] + back[1] * 3 * width)])
+    return all(line.distance(Point(_pair_mid(p))) < 0.5 * width for p in pa)
+
+
+def _join_halves(a: Obj, b: Obj) -> list:
+    """Rungs of the whole column: a's from its start up to where b's (cut
+    rows dropped) end, then b's reversed out to the far end."""
+    pa = _row_pairs(a.rows)
+    pb = _row_pairs(b.rows)
+    # b's sides named the way a's are, by the rung each sewed at the cut
+    (a0, a1), (b0, b1) = pa[-1], pb[-1]
+    if _len(_sub(b1, a0)) + _len(_sub(b0, a1)) < _len(_sub(b0, a0)) + _len(_sub(b1, a1)):
+        pb = [(y, x) for x, y in pb]
+    tail = HALF_TAIL_PAIRS
+    pa_k = pa[:-tail] if len(pa) > tail + 2 else pa
+    pb_k = pb[:-tail] if len(pb) > tail + 2 else pb
+    end_b = _pair_mid(pb_k[-1])
+    cut = min(range(len(pa_k)), key=lambda i: _len(_sub(_pair_mid(pa_k[i]), end_b)))
+    return pa_k[:cut] + pb_k[::-1]
+
+
+def _merge_satin_halves(objs: list[Obj]) -> list[Obj]:
+    """Merge each pair of satin halves (see above). The pair is two top
+    satins with no other top object between them (running pieces and sparse
+    zigzags there are travel and underlay). The merged column takes the
+    second half's place, so the underlay sewn before either half is still
+    sewn before it."""
+    from shapely.ops import unary_union
+    out = list(objs)
+    tops = [i for i, o in enumerate(out)
+            if o.kind in ("satin", "fill") and not _is_underlay_density(o)]
+    for i, j in pairwise(tops):
+        a, b = out[i], out[j]
+        if a.kind == "merged" or not _halves(a, b):
+            continue
+        b.pairs = _join_halves(a, b)
+        b.rows = a.rows + b.rows
+        b.poly = unary_union([a.poly, b.poly])
+        b.pts = a.pts + b.pts
+        b.stitch_lengths = a.stitch_lengths + b.stitch_lengths
+        b.spacing = _median([a.spacing, b.spacing])
+        if a.split_mm or b.split_mm:
+            b.split_mm = max(x for x in (a.split_mm, b.split_mm) if x)
+        b.note = "two halves merged"
+        a.kind = "merged"
+    return [o for o in out if o.kind != "merged"]
+
+
+def _split_underlay_tails(objs: list[Obj]) -> list[Obj]:
+    """A running piece that walks up to a satin and then runs its underlay
+    (the engine connects the previous element's end to the column's start
+    and sews the underlay with no break) is one running piece in the file.
+    Cut it where it enters the next top satin for good: the part inside
+    becomes a piece of its own, which the underlay pass then gives to the
+    satin. Only before a merged column (P8-10a): the merged column's
+    underlay is sewn by the engine along its whole length, so a half's
+    underlay left in a running piece is sewn twice."""
+    from shapely.geometry import Point
+    out: list[Obj] = []
+    for i, o in enumerate(objs):
+        nxt = next((x for x in objs[i + 1:] if x.kind in ("satin", "fill")
+                    and not _is_underlay_density(x)), None)
+        # only before merged halves: elsewhere the cut moved travel into
+        # underlay and ALEXANDER re-sewed more thread (1.129 -> 1.144)
+        if o.kind != "running" or nxt is None or nxt.note != "two halves merged" \
+                or len(o.pts) < 3 or _inside(o.pts, nxt.poly):
+            out.append(o)
+            continue
+        area = nxt.poly.buffer(INSIDE_TOL_MM)
+        k = len(o.pts) - 1
+        while k > 0 and area.contains(Point(o.pts[k - 1])):
+            k -= 1
+        tail, head = o.pts[k:], o.pts[:k + 1]
+        if k == 0 or len(tail) < 2 or _path_len(tail) < MIN_RUN_MM:
+            out.append(o)
+            continue
+        out.append(Obj("running", head))
+        t = Obj("running", tail, trim_after=o.trim_after, stop_after=o.stop_after)
+        out.append(t)
+    return out
+
+# ---- short-stitch dents (P8-10a) --------------------------------------------
+# Where rail points crowd (the inside of a tight curve), the engine insets
+# every other one by short_stitch_inset (15 % of the row) along its row
+# (lib/elements/satin_column.py inset_short_stitches_sawtooth /
+# _get_offset_px: a point nearer than short_stitch_distance_mm to the last
+# full one). Rails drawn through the needle points then carry those insets
+# as a sawtooth. The engine adds them again when it sews, so they are
+# dropped: a rail point is a dent when it sits inward of the line through
+# its neighbours (toward the other rail) and its neighbours do not.
+
+DENT_MIN_MM = 0.05
+DENT_MIN_WIDTH = 0.06     # well under the 15 % default inset
+DENT_MAX_WIDTH = 0.5      # _get_offset_px caps the inset at half the row
+DENT_CROWD_MM = 1.0       # neighbours this close: points crowd, as inside a curve
+DENT_ROW_SIN = 0.8        # the row meets the rail within ~37 deg of square
+DENT_MIN_COUNT = 3        # one dent is a corner; the engine's come in series
+
+
+def _inward(p, q0, q1, other) -> float:
+    """How far p lies from the line q0-q1 toward `other` (negative: away)."""
+    d = _sub(q1, q0)
+    L = _len(d)
+    if L < 1e-9:
+        return 0.0
+    t = _dot(_sub(p, q0), d) / (L * L)
+    foot = (q0[0] + d[0] * t, q0[1] + d[1] * t)
+    off = _sub(p, foot)
+    dist = _len(off)
+    return dist if _dot(off, _sub(other, foot)) > 0 else -dist
+
+
+def _dent_run(pts, users, pairs, s, j0, j1) -> bool:
+    """Points j0..j1 of rail s sit inward of the line from j0-1 to j1+1 the
+    way the engine's inset puts them: deep enough to be one and no deeper
+    than it can be, along their own rows, where the rail points crowd."""
+    q0, q1 = pts[j0 - 1], pts[j1 + 1]
+    span = _sub(q1, q0)
+    if _len(span) > DENT_CROWD_MM * (j1 - j0 + 1) or _len(span) < 1e-9:
+        return False
+    for j in range(j0, j1 + 1):
+        k = users[j][0]
+        width = _len(_sub(pairs[k][0], pairs[k][1]))
+        dev = _inward(pts[j], q0, q1, pairs[k][1 - s])
+        if not max(DENT_MIN_MM, DENT_MIN_WIDTH * width) < dev <= DENT_MAX_WIDTH * width:
+            return False
+        # p - foot is square to the chord; the inset runs along the row, so
+        # the row must cross the chord steeply
+        row = _unit(_sub(pairs[k][1 - s], pairs[k][s]))
+        if abs(_cross(_unit(span), row)) < DENT_ROW_SIN:
+            return False
+    return True
+
+
+def _drop_short_stitch_dents(pairs: list) -> list:
+    if len(pairs) < 5:
+        return pairs
+    drop: set[int] = set()
+    for s in (0, 1):
+        # distinct points of this rail (consecutive rows share one) and the
+        # rungs that use each
+        pts: list = []
+        users: list[list[int]] = []
+        for k, pr in enumerate(pairs):
+            if pts and _len(_sub(pr[s], pts[-1])) < 1e-6:
+                users[-1].append(k)
+            else:
+                pts.append(pr[s])
+                users.append([k])
+        n = len(pts)
+        dents = [j for j in range(1, n - 1) if _dent_run(pts, users, pairs, s, j, j)]
+        # a sawtooth: the engine insets every other point along a curve; one
+        # dent alone is a corner
+        if len(dents) < DENT_MIN_COUNT:
+            continue
+        # where two halves of a column were joined (or the stitch count's
+        # parity flips) two insets can sit side by side
+        marked = set(dents)
+        for j in range(1, n - 2):
+            if not marked & {j - 1, j, j + 1, j + 2} and _dent_run(pts, users, pairs, s, j, j + 1):
+                marked.update((j, j + 1))
+        for j in marked:
+            drop.update(users[j])
+    return [pr for k, pr in enumerate(pairs) if k not in drop] if drop else pairs
+
+
 def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list[Obj]:
     """All objects of one colour block, in sewing order."""
     from shapely.geometry import LineString
@@ -705,6 +930,8 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
         seq.extend(objs)
 
     seq = _merge_fills(seq)
+    seq = _merge_satin_halves(seq)
+    seq = _split_underlay_tails(seq)
 
     # underlay and travel: running pieces and sparse zigzags sewn inside the
     # top stitching. The host is the next top object that contains the piece,
@@ -792,7 +1019,8 @@ def _is_underlay_density(o: Obj) -> bool:
 # ---------------------------------------------------------------------------
 
 def satin_attrs(o: Obj) -> tuple[str, dict]:
-    pairs = _keep_rungs(_row_pairs(o.rows), RAIL_TOL_MM)
+    pairs = o.pairs if o.pairs is not None else _row_pairs(o.rows)
+    pairs = _keep_rungs(_drop_short_stitch_dents(pairs), RAIL_TOL_MM)
     A = [p[0] for p in pairs]
     B = [p[1] for p in pairs]
     d = _d_px(A) + " " + _d_px(B)
