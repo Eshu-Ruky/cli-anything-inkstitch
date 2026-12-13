@@ -321,7 +321,8 @@ def segment(pts) -> list[Piece]:
             else:
                 break
         found = False
-        for part in _split_column_breaks(rows, turns):
+        for part in (q for p in _split_at_turns(rows, turns)
+                     for q in _split_column_breaks(p, _count_turns(p))):
             part = _trim_ends(part)
             pt = turns if len(part) == len(rows) else _count_turns(part)
             if _short_tatami(part, pt) or \
@@ -447,6 +448,34 @@ def _split_column_breaks(rows, turns) -> list[list]:
         if step[k] > lim and step[k + 1] > lim:
             return [rows[:k]] + _split_column_breaks(rows[k + 1:], _count_turns(rows[k + 1:]))
     return [rows]
+
+
+# P8-10d: the engine sews a satin with every row sharing its end point with
+# the next: do_satin adds a, the split points to b, b, then the split points
+# back to the next a (lib/elements/satin_column.py do_satin), and the zigzag
+# underlay walks its points the same way (do_zigzag_underlay). So inside one
+# column there is never a separate turn stitch between rows; one in a
+# satin-like zigzag (one that is not mostly tatami turns) is where the file
+# went from one place to another: a column's end, the next column's
+# underlay and ties, then that column. Where the next column is sewn back
+# over the previous one's end (Barstitch A feet, X and R ends), the rows
+# either side reverse and segment() takes them as one zigzag. Measured on 19
+# designs labelled stitch by stitch, sewn with and without underlay: 225 of
+# 227 turn joints inside imported satins were at a column boundary or end,
+# 2 inside one column (tight_curves, a cusp).
+def _split_at_turns(rows, turns) -> list[list]:
+    """Cut a satin-like zigzag at every row joined to the one before through a
+    separate turn stitch. Tatami rows (joined by turn stitches) are left
+    alone."""
+    if len(rows) < 3 or turns == 0 or turns >= 0.5 * (len(rows) - 1):
+        return [rows]
+    out = [[rows[0]]]
+    for a, b in pairwise(rows):
+        if b.i0 > a.i1:
+            out.append([b])
+        else:
+            out[-1].append(b)
+    return out
 
 
 def _count_turns(rows) -> int:
@@ -767,6 +796,21 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
 # default. Read back, that is two satins meeting at the cut, the second sewn
 # back towards the first, with travel between them. One column re-sews the
 # way the file did: the engine splits it again from its neighbours.
+
+# P8-10d: off. On 19 designs labelled stitch by stitch (font batches and the
+# reference designs, each also sewn without underlay), _halves accepted 45
+# pairs and 43 of them were two different source columns (serifs either side
+# of a stem, a stroke split at a junction, a short column sewn back to the
+# previous one), joined into one satin that bridges the gap between them.
+# The 2 real pairs were both tight_curves. Nothing in the file tells them
+# apart: the engine adds ties only at a jump (lib/stitch_plan/stitch_plan.py
+# stitch_groups_to_stitch_plan), so two columns closer than collapse_len are
+# stitched through like one column's halves; both halves and two columns
+# meet at a shared rung; the travel between is the next column's underlay
+# either way (satin_column.py _sort_stitch_groups). Off, 21 files re-sew
+# closer (excess + missing 95.0 -> 93.7 m, thread ratio error 0.92 -> 0.86)
+# and tight_curves comes back as two satins (+1 %).
+MERGE_SATIN_HALVES = False
 
 HALF_MEET_WIDTHS = 1.0    # cut ends within one column width of each other
 HALF_FAR_WIDTHS = 1.5     # ...and the second half's far end well away
@@ -1178,7 +1222,8 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
     seq = _merge_fills(seq)
     # before the halves: a covered patch next to a column is not its half
     seq = _covered_satins(seq)
-    seq = _merge_satin_halves(seq)
+    if MERGE_SATIN_HALVES:
+        seq = _merge_satin_halves(seq)
     seq = _split_underlay_tails(seq)
 
     # underlay and travel: running pieces and sparse zigzags sewn inside the

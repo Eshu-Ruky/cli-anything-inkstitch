@@ -1,0 +1,233 @@
+{
+ "bar/001-BO.dst": {
+  "satin": 5,
+  "fill": 0,
+  "running": 9,
+  "manual": 0,
+  "outline_p95_mm": 0.14,
+  "thread_ratio": 1.023,
+  "holes_mm2": 2,
+  "excess": 167,
+  "missing": 333
+ },
+ "bar/002-Jo_Ann.dst": {
+  "satin": 15,
+  "fill": 0,
+  "running": 24,
+  "manual": 0,
+  "outline_p95_mm": 0.14,
+  "thread_ratio": 1.021,
+  "holes_mm2": 5,
+  "excess": 301,
+  "missing": 247
+ },
+ "bar/003-McKenzie.dst": {
+  "satin": 25,
+  "fill": 0,
+  "running": 37,
+  "manual": 0,
+  "outline_p95_mm": 0.22,
+  "thread_ratio": 1.057,
+  "holes_mm2": 2,
+  "excess": 679,
+  "missing": 439
+ },
+ "bar/004-ALEXANDER.dst": {
+  "satin": 35,
+  "fill": 0,
+  "running": 64,
+  "manual": 0,
+  "outline_p95_mm": 0.1,
+  "thread_ratio": 1.009,
+  "holes_mm2": 4,
+  "excess": 401,
+  "missing": 374
+ },
+ "bar/005-Christopher.dst": {
+  "satin": 28,
+  "fill": 0,
+  "running": 31,
+  "manual": 0,
+  "outline_p95_mm": 0.4,
+  "thread_ratio": 1.035,
+  "holes_mm2": 3,
+  "excess": 515,
+  "missing": 364
+ },
+ "bar/006-QUICK_BROWN.dst": {
+  "satin": 32,
+  "fill": 0,
+  "running": 49,
+  "manual": 0,
+  "outline_p95_mm": 0.14,
+  "thread_ratio": 1.03,
+  "holes_mm2": 0,
+  "excess": 469,
+  "missing": 539
+ },
+ "bar/007-FOX_JUMPS.dst": {
+  "satin": 22,
+  "fill": 0,
+  "running": 33,
+  "manual": 0,
+  "outline_p95_mm": 0.1,
+  "thread_ratio": 1.019,
+  "holes_mm2": 0,
+  "excess": 409,
+  "missing": 414
+ },
+ "bar/008-VELVETY_WHIZ.dst": {
+  "satin": 35,
+  "fill": 0,
+  "running": 55,
+  "manual": 0,
+  "outline_p95_mm": 0.2,
+  "thread_ratio": 1.012,
+  "holes_mm2": 0,
+  "excess": 482,
+  "missing": 404
+ },
+ "dejavufont/001-ALEXANDER.dst": {
+  "satin": 55,
+  "fill": 0,
+  "running": 38,
+  "manual": 0,
+  "outline_p95_mm": 0.5,
+  "thread_ratio": 0.999,
+  "holes_mm2": 6,
+  "excess": 458,
+  "missing": 330
+ },
+ "dejavufont/002-QUICK_BROWN.dst": {
+  "satin": 54,
+  "fill": 0,
+  "running": 37,
+  "manual": 0,
+  "outline_p95_mm": 0.2,
+  "thread_ratio": 1.01,
+  "holes_mm2": 3,
+  "excess": 501,
+  "missing": 268
+ },
+ "dejavufont/003-Velvety_whiz.dst": {
+  "satin": 60,
+  "fill": 0,
+  "running": 47,
+  "manual": 0,
+  "outline_p95_mm": 0.67,
+  "thread_ratio": 0.983,
+  "holes_mm2": 9,
+  "excess": 358,
+  "missing": 254
+ },
+ "excalibur_KOR/001-ALEXANDER.dst": {
+  "satin": 30,
+  "fill": 0,
+  "running": 41,
+  "manual": 0,
+  "outline_p95_mm": 0.22,
+  "thread_ratio": 1.173,
+  "holes_mm2": 0,
+  "excess": 726,
+  "missing": 1141
+ },
+ "excalibur_KOR/002-QUICK_BROWN.dst": {
+  "satin": 25,
+  "fill": 0,
+  "running": 36,
+  "manual": 0,
+  "outline_p95_mm": 0.6,
+  "thread_ratio": 1.18,
+  "holes_mm2": 1,
+  "excess": 752,
+  "missing": 1012
+ },
+ "excalibur_KOR/003-Velvety_whiz.dst": {
+  "satin": 29,
+  "fill": 0,
+  "running": 34,
+  "manual": 0,
+  "outline_p95_mm": 0.33,
+  "thread_ratio": 1.204,
+  "holes_mm2": 2,
+  "excess": 799,
+  "missing": 805
+ },
+ "ref/cap_logo.dst": {
+  "satin": 9,
+  "fill": 1,
+  "running": 4,
+  "manual": 0,
+  "outline_p95_mm": 0.22,
+  "thread_ratio": 1.005,
+  "holes_mm2": 0,
+  "excess": 8172,
+  "missing": 8116
+ },
+ "ref/round_patch.dst": {
+  "satin": 1,
+  "fill": 1,
+  "running": 1,
+  "manual": 0,
+  "outline_p95_mm": 0.28,
+  "thread_ratio": 1.006,
+  "holes_mm2": 0,
+  "excess": 19705,
+  "missing": 19668
+ },
+ "ref/small_lettering.dst": {
+  "satin": 31,
+  "fill": 1,
+  "running": 2,
+  "manual": 0,
+  "outline_p95_mm": 0.14,
+  "thread_ratio": 0.99,
+  "holes_mm2": 6,
+  "excess": 90,
+  "missing": 107
+ },
+ "ref/tight_curves.dst": {
+  "satin": 1,
+  "fill": 1,
+  "running": 0,
+  "manual": 0,
+  "outline_p95_mm": 0.3,
+  "thread_ratio": 0.991,
+  "holes_mm2": 0,
+  "excess": 1256,
+  "missing": 1257
+ },
+ "ref/wide_shape.dst": {
+  "satin": 4,
+  "fill": 1,
+  "running": 5,
+  "manual": 0,
+  "outline_p95_mm": 0.22,
+  "thread_ratio": 1.009,
+  "holes_mm2": 0,
+  "excess": 2374,
+  "missing": 3020
+ },
+ "summit.dst": {
+  "satin": 14,
+  "fill": 5,
+  "running": 6,
+  "manual": 0,
+  "outline_p95_mm": 0.32,
+  "thread_ratio": 1.034,
+  "holes_mm2": 3,
+  "excess": 5599,
+  "missing": 5459
+ },
+ "001-Bo_on_navy_cap.pes": {
+  "satin": 18,
+  "fill": 6,
+  "running": 20,
+  "manual": 0,
+  "outline_p95_mm": 0.3,
+  "thread_ratio": 1.056,
+  "holes_mm2": 0,
+  "excess": 3160,
+  "missing": 3054
+ }
+}
