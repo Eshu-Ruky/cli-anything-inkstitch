@@ -116,3 +116,59 @@ def versus_cmd(ctx, results, out_dir, no_images, as_json):
     doc = json.loads(Path(results).read_text())
     res = V.versus(doc, Path(results).resolve().parent, out_dir, images=not no_images)
     click.echo(json.dumps(res, indent=1) if as_json or (ctx.obj or {}).get("json") else V.format_table(res))
+
+
+@regress.command("census")
+@click.option("--fonts", default=None, help="Comma-separated font file names (default: the census list).")
+@click.option("--sizes", default=None, help="Comma-separated heights in mm (default 8,15).")
+@click.option("--chars", default=None, help="Letters to plan (default A-Z a-z 0-9).")
+@click.option("--baseline", "baseline_path", type=click.Path(dir_okay=False), default=None,
+              help="Ratchet file (default: the repo's regress/census_baseline.json).")
+@click.option("--out", "out_path", type=click.Path(dir_okay=False), default=None,
+              help="Write this run's per-letter faults here.")
+@click.option("--sheets", "sheets_dir", type=click.Path(file_okay=False), default=None,
+              help="Draw a contact sheet per font and size here (letters worse than the ratchet framed red).")
+@click.option("--update", is_flag=True,
+              help="Ratchet: move the baseline to this run wherever a letter got better or is new.")
+@click.option("--accept-worse", is_flag=True,
+              help="With --update, also take the letters that got worse (a deliberate re-baseline).")
+@click.pass_context
+def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, update, accept_worse):
+    """Letter census: plan every letter of a fixed font list as satin and fail any letter that got
+    worse than the ratchet file.
+
+    Faults per letter (lower is better): filled (fell back to fill), folds (stitches of one column
+    that cross, from the engine's zigzag re-done on the plan), bare_pct, off_pct, piled, seams, fans,
+    travel_mm. Plan-level only, so the whole census runs in minutes. Fonts not installed are skipped
+    and listed. Exit 1 when a letter got worse (after --update without --accept-worse, too).
+    """
+    from cli_anything_inkstitch.regress import census as K
+    kw = {}
+    if fonts:
+        kw["fonts"] = tuple(f.strip() for f in fonts.split(",") if f.strip())
+    if sizes:
+        kw["sizes"] = tuple(float(s) for s in sizes.split(","))
+    if chars:
+        kw["chars"] = chars
+    base_path = Path(baseline_path) if baseline_path else K.BASELINE
+    as_json = (ctx.obj or {}).get("json")
+    log = None if as_json else (lambda s: click.echo(s, err=True))
+    doc = K.run_census(log=log, keep_plans=bool(sheets_dir), **kw)
+    base = K.load(base_path)
+    res = K.compare(base, doc)
+    res["missing"] = doc["missing"]
+    if out_path:
+        Path(out_path).write_text(json.dumps(K.strip_plans(doc), indent=0))
+    if sheets_dir:
+        flagged = {(r["font"], r["size"], r["char"]): "WORSE " + ",".join(r["faults"]) for r in res["worse"]}
+        res["sheets"] = K.draw_sheet(doc, sheets_dir, flagged)
+    if update:
+        K.save(K.ratchet(base, doc, accept_worse=accept_worse), base_path)
+        res["updated"] = str(base_path)
+    if as_json:
+        click.echo(json.dumps(res, indent=1))
+    else:
+        click.echo(K.format_report(res))
+        if doc["missing"]:
+            click.echo("  fonts not installed: " + ", ".join(doc["missing"]))
+    sys.exit(0 if res["ok"] or (update and accept_worse) else 1)

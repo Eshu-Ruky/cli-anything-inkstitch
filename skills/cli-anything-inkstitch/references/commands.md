@@ -453,6 +453,7 @@ The planner regression suite (`regress run` writes a results JSON and contact sh
 | `run` | Run the cases sequentially: `--results FILE`, `--quick` (about six cases), `--only a,b`, `--cases FILE` (private cases kept outside the repo), `--versus` (only the planner-versus-contender cases), `--list`, `--no-sheets`, `--keep-work`. |
 | `compare` | `compare BASE NEW`: regressions are a multi-pass column increase, a new untrimmed move over 3 mm, a longest stitch over 8 mm (when worse), more trims. `--accepted`, `--out`, `--json`. |
 | `versus` | Our planner next to the contender, per case, from a `run --versus` results file: stitches, trims, untrimmed moves over 3 mm, longest stitch, time. |
+| `census` | Letter census: every letter and digit of a fixed font list planned as satin at 8 and 15 mm (plan-level, minutes), per-letter faults (`filled`, `folds`, `bare_pct`, `off_pct`, `piled`, `seams`, `fans`, `travel_mm`) checked against the ratchet file `regress/census_baseline.json`; exits 1 and names each letter that got worse. `--fonts`, `--sizes`, `--chars`, `--sheets DIR` (contact sheets, worse letters framed red), `--out`, `--update` (take improvements and new letters), `--accept-worse` (re-baseline), `--baseline`. |
 
 ## MCP server
 

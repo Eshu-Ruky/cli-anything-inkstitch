@@ -1,0 +1,272 @@
+[
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:E:6",
+"off": [
+0,
+61,
+61,
+6
+],
+"on": [
+0,
+44,
+44,
+5
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:L:6",
+"off": [
+0,
+21,
+21,
+4
+],
+"on": [
+0,
+10,
+10,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:c:6",
+"off": [
+0,
+2,
+2,
+2
+],
+"on": [
+21,
+0,
+21,
+1
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/crosextra/Caladea-Regular.ttf:n:6",
+"off": [
+0,
+41,
+41,
+5
+],
+"on": [
+0,
+28,
+28,
+4
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:3:4",
+"off": [
+1,
+27,
+28,
+4
+],
+"on": [
+1,
+11,
+12,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:i:4",
+"off": [
+0,
+12,
+12,
+4
+],
+"on": [
+3,
+8,
+11,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:l:4",
+"off": [
+0,
+12,
+12,
+3
+],
+"on": [
+0,
+8,
+8,
+2
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/freefont/FreeSans.ttf:5:6",
+"off": [
+0,
+27,
+27,
+3
+],
+"on": [
+0,
+7,
+7,
+2
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:B:6",
+"off": [
+0,
+70,
+70,
+4
+],
+"on": [
+0,
+55,
+55,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:m:6",
+"off": [
+0,
+57,
+57,
+5
+],
+"on": [
+3,
+22,
+25,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:1:4",
+"off": [
+0,
+12,
+12,
+2
+],
+"on": [
+3,
+0,
+3,
+1
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:m:4",
+"off": [
+0,
+26,
+26,
+5
+],
+"on": [
+1,
+12,
+13,
+4
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:m:6",
+"off": [
+0,
+25,
+25,
+8
+],
+"on": [
+0,
+10,
+10,
+7
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf:l:4",
+"off": [
+0,
+11,
+11,
+3
+],
+"on": [
+0,
+6,
+6,
+2
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/urw-base35/NimbusSans-Bold.otf:u:6",
+"off": [
+0,
+30,
+30,
+3
+],
+"on": [
+11,
+16,
+27,
+2
+]
+},
+{
+"spec": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf:m:10",
+"off": [
+0,
+77,
+77,
+5
+],
+"on": [
+1,
+59,
+60,
+4
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:B:10",
+"off": [
+0,
+154,
+154,
+4
+],
+"on": [
+0,
+101,
+101,
+3
+]
+},
+{
+"spec": "/usr/share/fonts/opentype/inter/Inter-Bold.otf:f:10",
+"off": [
+0,
+74,
+74,
+4
+],
+"on": [
+0,
+74,
+74,
+3
+]
+}
+]
