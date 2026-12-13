@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkstitch="http://inkstitch.org/namespace" width="378" height="378" viewBox="0 0 378 378">
+  <metadata><inkstitch:inkstitch_svg_version>3</inkstitch:inkstitch_svg_version></metadata>
+  <g id="layer1">
+    <path id="sqA" d="M 20 20 L 80 20 L 80 80 L 20 80 Z" fill="#ff0000" inkstitch:trim_after="true"/>
+    <path id="runB" d="M 200 30 L 300 30" fill="none" stroke="#ff0000" stroke-width="1"/>
+    <path id="runC" d="M 305 30 L 340 30" fill="none" stroke="#ff0000" stroke-width="1"/>
+    <path id="sqD" d="M 200 200 L 260 200 L 260 260 L 200 260 Z" fill="#0000ff"/>
+  </g>
+</svg>

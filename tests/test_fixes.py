@@ -20,7 +20,8 @@ from cli_anything_inkstitch import fixes as F
 from cli_anything_inkstitch.cli import root
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "cli_anything_inkstitch"
-EMITTERS = ["lint.py", "artifact/gate.py", "artifact/engine_gate.py", "cap.py"]
+EMITTERS = ["lint.py", "artifact/gate.py", "artifact/engine_gate.py", "cap.py",
+            "embroidery/machines.py"]
 
 
 def _emitted_checks() -> set[str]:
@@ -34,7 +35,7 @@ def _emitted_checks() -> set[str]:
                 continue
             fn = node.func
             name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-            if name not in ("_finding", "make"):
+            if name not in ("_finding", "make", "finding"):
                 continue
             a = node.args[2]
             if isinstance(a, ast.Constant) and isinstance(a.value, str):
@@ -64,6 +65,7 @@ SAMPLE = {
     "cap_text_underlay": {"ids": ["c1", "c2"]},
     "cap_text_narrow": {"columns": [{"id": "c1", "suggest_pull_compensation_mm": 0.35}]},
     "jump_untrimmed": {"after": "left"},
+    "machine_hoop": {"largest_hoop_mm": [130.0, 180.0]},
     "travel_in_sight": {"after": "A"},
 }
 

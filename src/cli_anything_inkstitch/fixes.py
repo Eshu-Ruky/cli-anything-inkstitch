@@ -17,7 +17,7 @@ tests/test_fixes.py resolves each one through the Click tree, and the
 controls in tests/test_lint_p92.py run the fixes and lint again.
 
 `FIXES` must name every check any of lint.py, artifact/gate.py,
-artifact/engine_gate.py and cap.py can emit; tests/test_fixes.py reads the
+artifact/engine_gate.py, cap.py and embroidery/machines.py can emit; tests/test_fixes.py reads the
 check names out of their source and fails on one that is missing.
 """
 
@@ -204,6 +204,15 @@ FIXES: dict[str, Builder] = {
                         "--height-mm), or use a font made for small text"),
     "hoop": _hoop_fix,
     "hoop_machine": _hoop_machine_fix,
+    # -- machine profile (embroidery/machines.py lint_findings, P9-2i)
+    "machine_hoop": lambda f, c: (
+        c.cmd("document resize", "--fit {:g}x{:g}".format(*f["largest_hoop_mm"]))
+        if f.get("largest_hoop_mm")
+        else None,
+        "scale the design into the machine's largest hoop, or split it (multihoop)"),
+    "machine_stitch_record": _hand("nothing to change if the machine sews split records; "
+                                   "else split the long stitches (params auto-split) or "
+                                   "export another format"),
     "fill_small": _cmd("element delete", "--id {id}",
                        note="delete it, or redraw it as a satin or a run"),
     "fill_narrow": _cmd("tools shapes-to-satin", "--ids {id}",
