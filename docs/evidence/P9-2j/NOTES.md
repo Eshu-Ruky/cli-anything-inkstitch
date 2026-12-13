@@ -78,3 +78,61 @@ in two, (d) a hand-judged letter set from Ruky.
 Lesson for the auto-digitizer file: *Judge a fault measure blind: mix the
 highest-scoring letters with ordinary ones, hide the scores, decide by eye,
 then read the key. Two of five measures that looked right failed that test.*
+
+## CI: the census was red on main after PR #55 (fixed in the follow-up PR)
+
+`TestCensusOfOwnFonts` failed on all four CI jobs: "Lora 15 mm W folds 5 → 9"
+(plus X 9 → 1 and u 8 mm travel 6.0 → 2.6 better). The baseline was recorded
+after P1-26c on the same commit, and the same packages pass here. Cause:
+**the planner flips some letters on float noise.** `nudge.py` scales the glyph
+outline by (1 + ε) before planning: ε = 1e-12 alone gives exactly CI's values
+(W 9, X 1, u 2.6), and ε = 0 gives this machine's. CI's runners compute the
+same plan with different last bits (other CPUs), so one plan per letter is not
+reproducible across machines.
+
+Fix, without loosening the ratchet's thresholds: the ratchet file now holds
+each letter's **noise envelope**, the worst value of each fault over nine
+nudges (ε = 0, ±1e-12, ±1e-10, ±1e-9, ±1e-8; `census.JITTERS`), plus
+`unstable`: the faults that moved. A check run plans each letter once and is
+worse only past the envelope. `--update` (and `--envelope`) plan all nine
+(`rebase.py` builds it with 4 processes). Unstable letters are marked `~` on
+the contact sheet; they are planner instability worth fixing in their own
+right (P1-27's translation sensitivity, at a much smaller scale).
+
+## Ruky's review (2026-12-13 08:12 UTC) — what was done
+
+1. **"6" and "9" folds (C059 Bold 15 mm, 83 and 57):** dumped
+   (`folds69.py`, `folds69.json`, `images/folds69.png`). Every crossing is
+   between stitches 133–148 apart in sewing order, all in one patch: the stem
+   (end of the column) is laid back over the bowl's own start. No
+   micro-chords. A real overlap of one column on itself, the P1-26 README
+   "6" case. Fix would be in the planner: cut a self-closing column at the
+   closure into bowl + stem.
+2. **Post-join fold gate in the harness:** the circled folds on Caladea c,
+   Nimbus u and Inter m in `rejected_folds_engine.png` were the joins the
+   P1-26c gate **rejected**; those letters ship split, with 0 folds
+   (checked). The census now also fails any letter that was joined and folds
+   (`joined_folds`), whatever the baseline says.
+3. **Fallbacks tagged:** every filled letter carries `fill_reason` from
+   plan_text's own checks (stacked, bare, outside, crossed, overlap, error);
+   the report lists them per font and size, the sheet labels each. C059 Bold
+   15 mm: bare C S Z g k m q s v x y z 1 3 8 (ball terminals and wedge
+   serifs the columns don't reach), stacked B K M T l, outside f j. A newly
+   filled letter still fails by name.
+4. **Liberation Serif m 6 mm feet:** the "micro zig-zags" are three foot-serif
+   columns 0.3 × 0.3 mm (and one 1.9 × 0.2 mm), present with and without the
+   join. The engine sews each as ~15 stitches, mostly lock stitches, on one
+   spot: a knot. New census fault `micro` (open columns shorter than 0.5 mm
+   along their centre) counts them: 23 letters at 8 mm (Liberation Serif 15,
+   Lora 7, C059 1). Planner fix proposed, not made.
+
+### How unstable the planner is (from the envelope baseline)
+
+Of 1,612 letters, **467 move on some nudge** of at most 1e-8 relative
+(`unstable` in the baseline). Most move only in rounded areas, but 152 change
+their **column count**, 118 their folds, 45 flip between satin and fill
+(Lato Regular X 15 mm, Lora T and a 15 mm). A planner decision taken on a
+float tie is the root cause (P1-27 found the same at translation scale); the
+envelope keeps the ratchet honest across machines, and fixing the ties is
+follow-up work (rounding the outline would not help: CI's input is identical,
+its arithmetic differs).

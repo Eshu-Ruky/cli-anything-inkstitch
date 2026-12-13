@@ -129,18 +129,24 @@ def versus_cmd(ctx, results, out_dir, no_images, as_json):
 @click.option("--sheets", "sheets_dir", type=click.Path(file_okay=False), default=None,
               help="Draw a contact sheet per font and size here (letters worse than the ratchet framed red).")
 @click.option("--update", is_flag=True,
-              help="Ratchet: move the baseline to this run wherever a letter got better or is new.")
+              help="Ratchet: move the baseline to this run wherever a letter got better or is new. Plans each "
+                   "letter at every input nudge (as --envelope), so it takes several times as long.")
+@click.option("--envelope", is_flag=True,
+              help="Record each letter's worst value over tiny input nudges (what the ratchet file holds); "
+                   "without it each letter is planned once.")
 @click.option("--accept-worse", is_flag=True,
               help="With --update, also take the letters that got worse (a deliberate re-baseline).")
 @click.pass_context
-def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, update, accept_worse):
+def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, update, envelope, accept_worse):
     """Letter census: plan every letter of a fixed font list as satin and fail any letter that got
     worse than the ratchet file.
 
     Faults per letter (lower is better): filled (fell back to fill), folds (stitches of one column
     that cross, from the engine's zigzag re-done on the plan), bare_pct, off_pct, piled, seams, fans,
     travel_mm. Plan-level only, so the whole census runs in minutes. Fonts not installed are skipped
-    and listed. Exit 1 when a letter got worse (after --update without --accept-worse, too).
+    and listed. The planner flips some letters on float noise (a 1e-12 nudge of the outline), so
+    the ratchet file holds each letter's worst value over such nudges and a check run is worse only
+    past it. Exit 1 when a letter got worse (after --update without --accept-worse, too).
     """
     from cli_anything_inkstitch.regress import census as K
     kw = {}
@@ -153,7 +159,7 @@ def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, up
     base_path = Path(baseline_path) if baseline_path else K.BASELINE
     as_json = (ctx.obj or {}).get("json")
     log = None if as_json else (lambda s: click.echo(s, err=True))
-    doc = K.run_census(log=log, keep_plans=bool(sheets_dir), **kw)
+    doc = K.run_census(log=log, keep_plans=bool(sheets_dir), jitter=update or envelope, **kw)
     base = K.load(base_path)
     res = K.compare(base, doc)
     res["missing"] = doc["missing"]

@@ -41,7 +41,7 @@ class TestFaultControls:
         from cli_anything_inkstitch.regress.census import letter_faults
         f = letter_faults(_letter([([(0, 0), (0, 5), (0, 10)], [(2, 0), (2, 5), (2, 10)])], self.BAR))
         assert f == {"filled": 0, "folds": 0, "bare_pct": 0.0, "off_pct": 0.0, "piled": 0.0, "seams": 0,
-                     "fans": 0, "travel_mm": 0.0, "columns": 1}
+                     "fans": 0, "travel_mm": 0.0, "micro": 0, "columns": 1}
 
     def test_half_bare_and_spilling(self):
         from cli_anything_inkstitch.regress.census import letter_faults
@@ -58,7 +58,7 @@ class TestFaultControls:
     def test_a_fill_fallback(self):
         from cli_anything_inkstitch.regress.census import letter_faults
         f = letter_faults(_letter([], self.BAR, ok=False))
-        assert f["filled"] == 1 and f["folds"] is None
+        assert f["filled"] == 1 and f["folds"] is None and f["fill_reason"] == "error"
 
 
 def _doc(**faults):
@@ -101,6 +101,68 @@ class TestRatchet:
         save(_doc(), p)
         assert load(p)["fonts"] == _doc()["fonts"]
         assert any(line.strip().startswith('"A": {') for line in p.read_text().splitlines())
+
+
+class TestMicro:
+    def test_a_short_stub_counts(self):
+        from cli_anything_inkstitch.regress.census import letter_faults
+        bar = ([(0, 0), (0, 10)], [(2, 0), (2, 10)])
+        stub = ([(3, 0), (3, 0.3)], [(3.3, 0), (3.3, 0.3)])
+        outline = [[(0, 0), (2, 0), (2, 10), (0, 10)], [(3, 0), (3.3, 0), (3.3, 0.3), (3, 0.3)]]
+        assert letter_faults(_letter([bar, stub], outline))["micro"] == 1
+        assert letter_faults(_letter([bar], outline[:1]))["micro"] == 0
+
+
+class TestJoinedFoldGate:
+    def test_a_joined_letter_that_folds_fails_whatever_the_baseline(self):
+        from cli_anything_inkstitch.regress.census import compare
+        base = _doc(folds=3)
+        assert compare(base, _doc(folds=3))["ok"]
+        res = compare(base, _doc(folds=3, joined=1))
+        assert not res["ok"] and res["worse"][0]["faults"] == ["joined_folds"]
+        assert compare(base, _doc(folds=0, joined=1))["ok"]
+
+
+class TestEnvelope:
+    def test_worst_of_each_and_what_moved(self):
+        from cli_anything_inkstitch.regress.census import envelope
+        a = _doc(folds=1)["fonts"]["F.ttf"]["8"]["A"]
+        b = _doc(folds=9, travel_mm=2.0)["fonts"]["F.ttf"]["8"]["A"]
+        e = envelope([a, b, a])
+        assert e["folds"] == 9 and e["travel_mm"] == 2.0 and e["bare_pct"] == 1.0
+        assert e["unstable"] == ["folds", "travel_mm"]
+        assert "unstable" not in envelope([a, a])
+
+    def test_a_run_inside_the_envelope_is_not_worse(self):
+        """CI planned Lora "X" 15 mm with 1 fold where this machine plans 9; both are in its envelope."""
+        from cli_anything_inkstitch.regress.census import compare
+        base = _doc(folds=9)
+        base["fonts"]["F.ttf"]["8"]["A"]["unstable"] = ["folds"]
+        assert compare(base, _doc(folds=1))["ok"] and compare(base, _doc(folds=9))["ok"]
+        assert not compare(base, _doc(folds=10))["ok"]
+
+    def test_one_jittered_plan_fills_the_envelope_keeps_satin_measures(self):
+        from cli_anything_inkstitch.regress.census import compare, envelope
+        filled = {"filled": 1, "folds": None, "bare_pct": None, "off_pct": None, "piled": None, "seams": None,
+                  "fans": None, "travel_mm": None, "columns": 0}
+        sat = _doc(folds=2)["fonts"]["F.ttf"]["8"]["A"]
+        e = envelope([sat, filled])
+        assert e["filled"] == 1 and e["folds"] == 2
+        base = {"fonts": {"F.ttf": {"8": {"A": e}}}}
+        assert compare(base, _doc(folds=2))["ok"]
+        assert not compare(base, _doc(folds=3))["ok"]
+
+    @needs_planner
+    def test_the_nudge_scales_the_outline_and_is_undone(self):
+        from cli_anything_inkstitch.planner import columns as col
+        from cli_anything_inkstitch.regress.census import _nudged, find_font
+        font = find_font("Lato-Regular.ttf")
+        before = col.glyph_outline(font, "H", 8.0)[0]
+        with _nudged(1e-3):
+            during = col.glyph_outline(font, "H", 8.0)[0]
+        after = col.glyph_outline(font, "H", 8.0)[0]
+        assert (during[0] == before[0] * (1 + 1e-3)).all()
+        assert (after[0] == before[0]).all()
 
 
 @needs_planner

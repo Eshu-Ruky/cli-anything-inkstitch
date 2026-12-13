@@ -8,7 +8,9 @@ Everything here is plan-level (glyph_columns.plan_text, no engine run), so the w
 minutes, not hours. Each fault is a measure already checked against the engine or against letters
 judged by eye (docs/evidence/P9-2j/NOTES.md):
 
-* ``filled``: the letter falls back to fill (plan_text says it can't be satin).
+* ``filled``: the letter falls back to fill (plan_text says it can't be satin). ``fill_reason`` says
+  which check sent it there (fill_reason), so a fallback the ratchet expects reads apart from a new
+  one: a newly filled letter fails the run by name whatever its reason.
 * ``folds``: top-layer stitches of one open column that cross, from trace/satin_sim.py, the engine's
   satin zigzag re-done from the plan (matched the engine on 175 of 181 open-column letters, P1-26c).
   Rings are left out: their seam overlaps by design (columns.RING_OVERLAP_MM, P1-26 README), and
@@ -19,8 +21,17 @@ judged by eye (docs/evidence/P9-2j/NOTES.md):
 * ``seams``: hard seams, one stroke sewn as two columns (column_checks.seams).
 * ``fans``: stitches radiating from a point (column_checks.fans).
 * ``travel_mm``: straight travel between columns that lies on bare cloth (exposed_travel_mm).
+* ``micro``: columns shorter than MICRO_MM along their centre: serif fragments at small sizes
+  (Liberation Serif "m" 6 mm: three 0.3 x 0.3 mm foot pieces), each sewn as a few stitches plus its
+  locks. Geometric by definition; counted, not judged.
+
+Gate outside the ratchet: a letter whose split strokes were joined (``joined``) must sew no folds; any
+that does fails the run as ``joined_folds``, whatever the baseline says.
 
 A filled letter has no satin measures (None). Lower is better for every fault.
+
+The ratchet file holds each letter's noise envelope (JITTERS, run_census(jitter=True)): the planner
+flips some letters on a 1e-12 nudge of the outline, which differs between machines.
 """
 
 from __future__ import annotations
@@ -32,10 +43,11 @@ from typing import Any, Callable
 
 CHARS = string.ascii_uppercase + string.ascii_lowercase + string.digits
 SIZES_MM = (8.0, 15.0)
-FAULTS = ("filled", "folds", "bare_pct", "off_pct", "piled", "seams", "fans", "travel_mm")
+FAULTS = ("filled", "folds", "bare_pct", "off_pct", "piled", "seams", "fans", "travel_mm", "micro")
+MICRO_MM = 0.5   # a column whose centre line is shorter than this sews a knot of a few stitches, not a satin
 # How much a measure may rise before the letter counts as worse. Counts are strict; the areas and the
 # travel carry float noise from planning one glyph (P1-27: the planner is not translation-invariant).
-SLACK = {"filled": 0, "folds": 0, "seams": 0, "fans": 0,
+SLACK = {"filled": 0, "folds": 0, "seams": 0, "fans": 0, "micro": 0,
          "bare_pct": 0.5, "off_pct": 0.5, "piled": 0.05, "travel_mm": 0.5}
 
 _REPO_FONTS = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "fonts"
@@ -49,6 +61,13 @@ FONTS = ("Lato-Regular.ttf", "Lato-Black.ttf", "Lora[wght].ttf",
          "LiberationSerif-Regular.ttf", "FreeSans.ttf", "Caladea-Regular.ttf",
          "Inter-Bold.otf", "Inter-Regular.otf", "C059-Bold.otf", "NimbusSans-Bold.otf")
 BASELINE = Path(__file__).with_name("census_baseline.json")
+# Input nudges for the noise envelope. The planner is not stable at the last bits of a float: scaling
+# a Lora "X" outline by (1 + 1e-12) took it from 9 folds to 1, and CI's runners (same packages, other
+# CPUs) sewed exactly those nudged values, so one plan per letter is not reproducible across machines.
+# The ratchet therefore records, per letter, the worst value over these relative scalings of the
+# outline (and which measures moved: "unstable"); a run plans each letter once and is worse only past
+# that envelope (docs/evidence/P9-2j/NOTES.md, "CI").
+JITTERS = (0.0, 1e-12, -1e-12, 1e-10, -1e-10, 1e-9, -1e-9, 1e-8, -1e-8)
 
 
 def find_font(name: str) -> Path | None:
@@ -63,13 +82,37 @@ def find_font(name: str) -> Path | None:
     return None
 
 
+def fill_reason(lt) -> str:
+    """Why plan_text sent a letter to fill, from its own checks: "stacked" (glyph_columns.flag_stacked:
+    two columns lie on each other), else the first art_columns.flat_check rule it broke: "bare" (the
+    columns leave too much of the sewable glyph bare: ball terminals, wedge serifs, wide bowls),
+    "outside", "crossed" (rungs of two columns cross), "overlap"; "error" when it could not be planned."""
+    from cli_anything_inkstitch.planner import art_columns as ac
+    c = lt.check if isinstance(lt.check, dict) else {}
+    if not c or "sewable_bare_pct" not in c:
+        return "error"
+    if lt.error and "lies" in lt.error and "on top of" in lt.error:
+        return "stacked"
+    bare, bare_mm2 = c["sewable_bare_pct"], c["sewable_bare_mm2"]
+    if not (bare <= ac.FLAT_UNCOVERED_PCT or (bare_mm2 <= ac.FLAT_SMALL_ARTIFACT_MM2
+                                              and bare <= ac.FLAT_SMALL_ARTIFACT_MAX_PCT)):
+        return "bare"
+    if not (c["outside_pct"] <= ac.FLAT_OUTSIDE_PCT or c["outside_mm2"] <= ac.FLAT_SMALL_ARTIFACT_MM2):
+        return "outside"
+    if c.get("crossed_pairs"):
+        return "crossed"
+    if c.get("overlap_mm2", 0) > c.get("overlap_allowed_mm2", 0):
+        return "overlap"
+    return "stacked" if c.get("stacked_share") is not None else "other"
+
+
 def letter_faults(lt) -> dict[str, Any]:
     """The census faults of one planned letter (glyph_columns.PlannedLetter, after plan_text)."""
     from cli_anything_inkstitch.trace import glyph_columns as gc
     from cli_anything_inkstitch.trace import satin_sim
 
     if not lt.ok or not lt.columns:
-        return {"filled": 1, **{k: None for k in FAULTS[1:]}, "columns": 0}
+        return {"filled": 1, **{k: None for k in FAULTS[1:]}, "columns": 0, "fill_reason": fill_reason(lt)}
     from shapely.ops import unary_union
 
     q = gc.plan_quality(lt)
@@ -85,13 +128,58 @@ def letter_faults(lt) -> dict[str, Any]:
             "seams": sr["hard_seams"],
             "fans": sr["fans"],
             "travel_mm": round(gc.exposed_travel_mm(lt), 1),
-            "columns": len(lt.columns)}
+            "micro": sum(1 for c in lt.columns if not c.closed and gc._centre_length(c) < MICRO_MM),
+            "columns": len(lt.columns),
+            **({"joined": len(lt.check["joined_strokes"])} if lt.check.get("joined_strokes") else {})}
+
+
+def envelope(runs: list[dict]) -> dict:
+    """One letter's faults over several nudged plans: the worst of each, and which ones moved."""
+    if all("error" in r for r in runs):
+        return runs[0]
+    runs = [r for r in runs if "error" not in r]
+    out: dict[str, Any] = {}
+    for k in FAULTS + ("columns",):
+        vals = [r[k] for r in runs if r.get(k) is not None]
+        out[k] = max(vals) if vals else None
+    reasons = sorted({r["fill_reason"] for r in runs if r.get("fill_reason")})
+    if reasons:
+        out["fill_reason"] = "/".join(reasons)
+    moved = [k for k in FAULTS + ("columns",) if len({r.get(k) for r in runs}) > 1]
+    if moved:
+        out["unstable"] = moved
+    return out
+
+
+class _nudged:
+    """Plan with every glyph outline scaled by (1 + eps) (the planner's own glyph_outline, wrapped)."""
+
+    def __init__(self, eps: float):
+        self.eps = eps
+
+    def __enter__(self):
+        from cli_anything_inkstitch.planner import columns as col
+        self.col, self.orig = col, col.glyph_outline
+        if self.eps:
+            eps, orig = self.eps, self.orig
+
+            def nudged(font_path, char, height_mm):
+                contours, adv, k = orig(font_path, char, height_mm)
+                return [c * (1.0 + eps) for c in contours], adv, k
+            col.glyph_outline = nudged
+        return self
+
+    def __exit__(self, *exc):
+        self.col.glyph_outline = self.orig
 
 
 def run_census(fonts=FONTS, sizes=SIZES_MM, chars: str = CHARS,
-               log: Callable[[str], None] | None = None, keep_plans: bool = False) -> dict:
+               log: Callable[[str], None] | None = None, keep_plans: bool = False,
+               jitter: bool = False) -> dict:
     """{"fonts": {font: {size: {char: faults}}}, "missing": [font names not found]}. With
-    keep_plans, each letter's columns and outline ride along under "_plan" for the contact sheet."""
+    keep_plans, each letter's columns and outline ride along under "_plan" for the contact sheet.
+    jitter: each letter's faults are its noise envelope over JITTERS (what the ratchet file holds);
+    without it, one plan per letter (what a check run compares against the envelope)."""
     from cli_anything_inkstitch.trace import glyph_columns as gc
 
     out: dict[str, Any] = {"fonts": {}, "missing": []}
@@ -105,12 +193,19 @@ def run_census(fonts=FONTS, sizes=SIZES_MM, chars: str = CHARS,
         for h in sizes:
             row = per.setdefault(f"{h:g}", {})
             for ch in chars:
-                try:
-                    (lt,) = gc.plan_text(f, ch, h)
-                except Exception as e:  # noqa: BLE001 - a glyph the font lacks, or a planner error
-                    row[ch] = {"error": f"{type(e).__name__}: {str(e)[:80]}"}
+                runs, lt = [], None
+                for eps in (JITTERS if jitter else (0.0,)):
+                    try:
+                        with _nudged(eps):
+                            (one,) = gc.plan_text(f, ch, h)
+                    except Exception as e:  # noqa: BLE001 - a glyph the font lacks, or a planner error
+                        runs.append({"error": f"{type(e).__name__}: {str(e)[:80]}"})
+                        continue
+                    runs.append(letter_faults(one))
+                    lt = lt or one
+                row[ch] = envelope(runs) if jitter else runs[0]
+                if lt is None:
                     continue
-                row[ch] = letter_faults(lt)
                 if keep_plans:
                     row[ch]["_plan"] = {"contours": lt.contours,
                                         "columns": [(c.left, c.right) for c in lt.columns] if lt.ok else []}
@@ -127,14 +222,13 @@ def strip_plans(doc: dict) -> dict:
 
 
 def _worse(old: dict, new: dict) -> list[str]:
-    """The faults on which `new` is worse than `old` for one letter."""
+    """The faults on which `new` is worse than `old` for one letter (`old` may be an envelope)."""
     if "error" in old or "error" in new:
         return [] if ("error" in old) == ("error" in new) else (["error"] if "error" in new else [])
     if new["filled"] > old["filled"]:
         return ["filled"]
-    if new["filled"] or old["filled"]:
-        return []
-    return [k for k in FAULTS[1:] if new[k] is not None and old[k] is not None and new[k] > old[k] + SLACK[k]]
+    return [k for k in FAULTS[1:] if new.get(k) is not None and old.get(k) is not None
+            and new[k] > old[k] + SLACK[k]]
 
 
 def _better(old: dict, new: dict) -> list[str]:
@@ -142,9 +236,8 @@ def _better(old: dict, new: dict) -> list[str]:
         return ["error"] if "error" in old and "error" not in new else []
     if new["filled"] < old["filled"]:
         return ["filled"]
-    if new["filled"] or old["filled"]:
-        return []
-    return [k for k in FAULTS[1:] if new[k] < old[k] - SLACK[k]]
+    return [k for k in FAULTS[1:] if new.get(k) is not None and old.get(k) is not None
+            and new[k] < old[k] - SLACK[k]]
 
 
 def compare(baseline: dict, new: dict) -> dict:
@@ -155,6 +248,11 @@ def compare(baseline: dict, new: dict) -> dict:
         for size, row in per.items():
             base_row = baseline.get("fonts", {}).get(font, {}).get(size, {})
             for ch, m in row.items():
+                if m.get("joined") and m.get("folds"):
+                    # the join gate (glyph_columns._join_text_seams) must never let a joined column fold,
+                    # whatever the ratchet holds
+                    worse.append({"font": font, "size": size, "char": ch, "faults": ["joined_folds"],
+                                  "was": {"joined_folds": 0}, "now": {"joined_folds": m["folds"]}})
                 if ch not in base_row:
                     fresh.append(f"{font}:{size}:{ch}")
                     continue
@@ -165,7 +263,14 @@ def compare(baseline: dict, new: dict) -> dict:
                                        "was": {k: old.get(k) for k in faults},
                                        "now": {k: m.get(k) for k in faults}})
     unmeasured = sorted(set(baseline.get("fonts", {})) - set(new["fonts"]))
-    return {"ok": not worse, "worse": worse, "better": better, "new": fresh, "unmeasured": unmeasured}
+    fills: dict[str, dict[str, list[str]]] = {}
+    for font, per in new["fonts"].items():
+        for size, row in per.items():
+            for ch, m in row.items():
+                if m.get("filled"):
+                    fills.setdefault(f"{font} {size} mm", {}).setdefault(m.get("fill_reason", "?"), []).append(ch)
+    return {"ok": not worse, "worse": worse, "better": better, "new": fresh, "unmeasured": unmeasured,
+            "fills": fills}
 
 
 def ratchet(baseline: dict, new: dict, accept_worse: bool = False) -> dict:
@@ -218,6 +323,8 @@ def format_report(res: dict) -> str:
         for r in rows:
             out.append(f"  {tag:6s} {r['font']} {r['size']} mm '{r['char']}': "
                        + ", ".join(f"{k} {r['was'][k]} -> {r['now'][k]}" for k in r["faults"]))
+    for f, by in sorted(res.get("fills", {}).items()):
+        out.append(f"  fill fallbacks {f}: " + ", ".join(f"{r} {''.join(cs)}" for r, cs in sorted(by.items())))
     if res["unmeasured"]:
         out.append("  not run (font missing here): " + ", ".join(res["unmeasured"]))
     return "\n".join(out)
@@ -246,7 +353,7 @@ def draw_sheet(doc: dict, out_dir: str | Path, flagged: dict | None = None, cell
             im = Image.new("RGB", (cols_n * cell, rows_n * cell + 24), "white")
             d = ImageDraw.Draw(im)
             d.text((6, 5), f"{fname} {size} mm - grey: outline, colour: satin columns, shaded: fill fallback, "
-                           "red frame: worse than the ratchet", fill=(0, 0, 0), font=font)
+                           "red frame: worse than the ratchet, ~: plan flips on float noise", fill=(0, 0, 0), font=font)
             for i, ch in enumerate(chars):
                 m = row[ch]
                 plan = m.get("_plan")
@@ -277,7 +384,9 @@ def draw_sheet(doc: dict, out_dir: str | Path, flagged: dict | None = None, cell
                         d.line([T(a), T(b)], fill=cl)
                     d.line([T(p) for p in L], fill=cl, width=2)
                     d.line([T(p) for p in R], fill=cl, width=2)
-                label = ch
+                label = ch + ("~" if m.get("unstable") else "")
+                if m.get("filled"):
+                    label += " fill: " + str(m.get("fill_reason", "?"))
                 if not m.get("filled") and m.get("folds"):
                     label += f" folds {m['folds']}"
                 note = flagged.get((fname, size, ch))
