@@ -560,3 +560,133 @@ class TestUnderlayEngine:
         # reads 274 mm vs 435, no contour at all 269).
         # Measured 801 mm (inset as read) vs 905 (0.1) and 912 (0.4).
         assert both_ways("d") > measured + 50
+
+
+# ---- P8-10c: underlay connector, travel stitch, end rows -----------------------
+
+def _first_rung(seq):
+    s = [o for o in seq if o.kind == "satin"]
+    assert len(s) == 1
+    return mi._row_pairs(s[0].rows)[0]
+
+
+def _on_rails(pt, width=3.0, tol=0.05):
+    return abs(abs(pt[1]) - width / 2) <= tol
+
+
+class TestUnderlayConnectorRule:
+    """lib/elements/satin_column.py to_stitch_groups: underlay, then
+    connect_and_add -> add_running_stitches from the underlay's last point to
+    the top's first. Contour underlay ends on the second side at the start
+    (do_contour_underlay), so that connector crosses back against the first
+    rung and reads as a row."""
+
+    def _run(self):
+        col = _zig((0, 0), (20, 0), width=3.0, step=0.2)
+        ul = _line((0.5, -1.0), (19.5, -1.0)) + _line((19.5, 1.0), (0.5, 1.0))
+        return ul + col
+
+    def test_first_rung_is_on_the_rails(self):
+        seq = mi.recognize_block([self._run()], [(False, False)])
+        assert any(o.note == "contour underlay of satin" for o in seq)
+        a, b = _first_rung(seq)
+        assert _on_rails(a) and _on_rails(b)
+
+    def test_control_without_the_rule_keeps_the_hook(self, monkeypatch):
+        monkeypatch.setattr(mi, "_drop_underlay_connector", lambda h, e: False)
+        a, b = _first_rung(mi.recognize_block([self._run()], [(False, False)]))
+        # one rail starts at the underlay's end, 0.5 mm inside the column
+        assert not (_on_rails(a) and _on_rails(b))
+        assert (0.5, 1.0) in (a, b)
+
+    def test_column_without_underlay_keeps_its_first_rung(self):
+        col = _zig((0, 0), (20, 0), width=3.0, step=0.2)
+        a, b = _first_rung(mi.recognize_block([col], [(False, False)]))
+        assert (a, b) == (col[0], col[1])
+
+
+class TestTravelStitchRule:
+    """lib/elements/satin_column.py plot_points_on_rails / do_satin: inside a
+    column each stitch moves one side by about the spacing. A stitch to a
+    second column that happens to reverse joins the zigzag."""
+
+    def test_travel_between_columns_splits_them(self, monkeypatch):
+        c1 = _zig((0, 0), (10, 0))
+        c2 = _zig((10.2, -6), (20, -6))
+        sats = [o for o in mi.classify_run(c1 + c2) if o.kind == "satin"]
+        assert len(sats) == 2
+        # no rung of either spans the gap between them
+        for s in sats:
+            assert max(r.length for r in s.rows) < 3.5
+        monkeypatch.setattr(mi, "BREAK_STEP_SPACINGS", 1e9)
+        assert sum(o.kind == "satin" for o in mi.classify_run(c1 + c2)) == 1
+
+    def test_zigzag_underlay_running_into_the_top_is_not_travel(self):
+        """Sparse underlay rows (2.4 mm cycle) run straight on into the top
+        (0.4 mm): the step is judged against the rows around it."""
+        ul = _zig((0, 0), (12, 0), width=2.4, step=1.2)
+        top = _zig((12.2, 0), (0, 0), width=3.0, step=0.2)
+        segs = mi.segment(ul + top)
+        zz = [p for p in segs if p.kind == "zigzag"]
+        assert len(zz) == 2 and len(zz[1].rows) > 50
+
+
+class TestEndRowRule:
+    """An end row of an engine satin is at most ~1.3x the row two on (776
+    labelled column ends); a running line that leaves the column across its
+    rows came in at up to 1.8x and was taken as the last rung."""
+
+    def test_running_line_leaving_across_the_rows_is_not_a_rung(self, monkeypatch):
+        col = _zig((0, 0), (10, 0), width=3.0, step=0.2)
+        end = col[-1]
+        away = (end[0] + 0.1, end[1] - math.copysign(4.4, end[1]))   # 1.47x the width
+        run = col + [away] + _walk(away, (away[0] + 8, away[1]))
+        # the travel-stitch rule cuts this one too: judge the end rule alone
+        monkeypatch.setattr(mi, "BREAK_STEP_SPACINGS", 1e9)
+        s = next(o for o in mi.classify_run(run) if o.kind == "satin")
+        assert s.rows[-1].length < 3.2
+        monkeypatch.setattr(mi, "END_ROW_MAX_RATIO", 1.6)
+        monkeypatch.setattr(mi, "END_ROW_SLACK_MM", 0.3)
+        s = next(o for o in mi.classify_run(run) if o.kind == "satin")
+        assert s.rows[-1].length > 4.0
+
+
+MCKENZIE = REPO / "docs" / "evidence" / "P6-1" / "out" / "003-McKenzie.dst"
+
+
+@needs_binary
+class TestP810cEngine:
+    """Both ways (re-sew thread off the file + file thread the re-sew missed),
+    each rule on and off. Barstitch Bold batch output (P6-1), every satin with
+    contour underlay."""
+
+    def _both_ways(self, path, tmp_path, name):
+        tree, _p, _r = _import(path)
+        r = _resew(tree, tmp_path, name)
+        return _unmatched_mm(path, r) + _unmatched_mm(r, path), tree
+
+    @staticmethod
+    def _short_first_rungs(tree):
+        """Satins whose first rung is under 85 % of the next: a rail that
+        starts inside the column."""
+        n = 0
+        for p in _paths(tree, "satin"):
+            pairs = _rail_pairs(p)
+            if len(pairs) > 2 and math.dist(*pairs[0]) < 0.85 * math.dist(*pairs[1]):
+                n += 1
+        return n
+
+    def test_connector_drop_reaches_the_engine(self, tmp_path, monkeypatch):
+        on, tree_on = self._both_ways(MCKENZIE, tmp_path, "on")
+        monkeypatch.setattr(mi, "_drop_underlay_connector", lambda h, e: False)
+        off, tree_off = self._both_ways(MCKENZIE, tmp_path, "off")
+        assert self._short_first_rungs(tree_on) < self._short_first_rungs(tree_off)
+        # measured 1138 mm with the rule, 1239 without
+        assert off > on + 50
+
+    def test_travel_split_reaches_the_engine(self, tmp_path, monkeypatch):
+        on, _t = self._both_ways(ALEXANDER, tmp_path, "on")
+        monkeypatch.setattr(mi, "BREAK_STEP_SPACINGS", 1e9)
+        off, _t = self._both_ways(ALEXANDER, tmp_path, "off")
+        # measured 840 mm with the rule, 917 without
+        assert off > on + 40

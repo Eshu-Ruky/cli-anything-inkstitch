@@ -1,0 +1,27 @@
+file                           | base regress_after.txt | regress_after_noC.txt | regress_after_oldE.txt | regress_after_noJ.txt
+bar/001-BO.dst                 | s5 r1.044 p0.14 h2 em516 | s5 r1.023 p0.14 h2 em500 | s5 r1.044 p0.14 h2 em516 | s5 r1.023 p0.14 h2 em500 | s5 r1.023 p0.14 h2 em500
+bar/002-Jo_Ann.dst             | s12 r1.061 p0.1 h0 em700 | s13 r1.022 p0.1 h6 em605 | s13 r1.043 p0.14 h5 em655 | s13 r1.022 p0.1 h6 em605 | s12 r1.035 p0.1 h0 em622
+bar/003-McKenzie.dst           | s23 r1.087 p0.2 h1 em1271 | s23 r1.052 p0.14 h3 em1138 | s23 r1.084 p0.2 h1 em1239 | s23 r1.052 p0.14 h3 em1134 | s23 r1.06 p0.14 h2 em1141
+bar/004-ALEXANDER.dst          | s31 r1.036 p0.14 h10 em801 | s31 r1.013 p0.14 h4 em840 | s31 r1.045 p0.14 h2 em763 | s31 r1.013 p0.1 h6 em823 | s31 r1.008 p0.14 h8 em920
+bar/005-Christopher.dst        | s23 r1.071 p0.5 h4 em1044 | s24 r1.04 p0.36 h2 em928 | s24 r1.058 p0.5 h3 em957 | s24 r1.04 p0.36 h2 em932 | s23 r1.049 p0.4 h3 em986
+bar/006-QUICK_BROWN.dst        | s29 r1.085 p0.2 h4 em1265 | s30 r1.053 p0.2 h0 em1119 | s30 r1.067 p0.2 h2 em1172 | s30 r1.052 p0.2 h0 em1124 | s29 r1.074 p0.2 h2 em1223
+bar/007-FOX_JUMPS.dst          | s20 r1.05 p0.2 h3 em935 | s21 r1.016 p0.1 h1 em844 | s21 r1.041 p0.2 h3 em922 | s21 r1.029 p0.1 h1 em870 | s20 r1.018 p0.14 h1 em855
+bar/008-VELVETY_WHIZ.dst       | s32 r1.067 p0.14 h7 em1038 | s32 r1.022 p0.2 h0 em913 | s32 r1.048 p0.2 h0 em915 | s32 r1.026 p0.2 h0 em918 | s32 r1.043 p0.1 h7 em1052
+dejavufont/001-ALEXANDER.dst   | s39 r1.007 p0.51 h17 em1040 | s51 r1.026 p0.5 h7 em852 | s51 r1.026 p0.7 h5 em800 | s51 r1.029 p0.5 h7 em853 | s39 r1.008 p0.6 h15 em1045
+dejavufont/002-QUICK_BROWN.dst | s44 r1.038 p0.2 h9 em1202 | s54 r1.027 p0.22 h3 em780 | s54 r1.024 p0.3 h2 em1019 | s54 r1.036 p0.22 h5 em787 | s44 r1.043 p0.2 h6 em971
+dejavufont/003-Velvety_whiz.ds | s49 r1.045 p0.5 h4 em922 | s60 r1.0 p0.6 h7 em629 | s60 r0.997 p0.61 h4 em760 | s60 r1.007 p0.6 h6 em628 | s49 r1.031 p0.41 h4 em759
+excalibur_KOR/001-ALEXANDER.ds | s28 r1.174 p0.2 h0 em2005 | s30 r1.172 p0.22 h0 em1849 | s30 r1.172 p0.22 h0 em1849 | s30 r1.175 p0.22 h0 em1840 | s28 r1.172 p0.2 h0 em2014
+excalibur_KOR/002-QUICK_BROWN. | s24 r1.179 p0.6 h1 em1757 | s24 r1.178 p0.6 h1 em1770 | s24 r1.178 p0.6 h1 em1770 | s24 r1.178 p0.6 h1 em1770 | s24 r1.18 p0.6 h1 em1755
+excalibur_KOR/003-Velvety_whiz | s28 r1.212 p0.22 h2 em1677 | s28 r1.207 p0.4 h2 em1610 | s28 r1.207 p0.37 h2 em1620 | s28 r1.208 p0.4 h2 em1612 | s28 r1.211 p0.22 h2 em1670
+ref/cap_logo.dst               | s9 r1.005 p0.22 h0 em16338 | s9 r1.006 p0.22 h0 em16311 | s9 r1.005 p0.22 h0 em16338 | s9 r1.006 p0.22 h0 em16311 | s9 r1.006 p0.22 h0 em16311
+ref/round_patch.dst            | s1 r1.006 p0.28 h0 em39373 | s1 r1.006 p0.28 h0 em39373 | s1 r1.006 p0.28 h0 em39373 | s1 r1.006 p0.28 h0 em39373 | s1 r1.006 p0.28 h0 em39373
+ref/small_lettering.dst        | s30 r0.999 p0.14 h5 em228 | s31 r0.983 p0.14 h6 em181 | s31 r0.993 p0.14 h5 em223 | s31 r0.982 p0.14 h6 em181 | s30 r0.992 p0.14 h6 em185
+ref/tight_curves.dst           | s1 r0.991 p0.3 h0 em2513 | s1 r0.991 p0.3 h0 em2513 | s1 r0.991 p0.3 h0 em2513 | s1 r0.991 p0.3 h0 em2513 | s1 r0.991 p0.3 h0 em2513
+ref/wide_shape.dst             | s4 r1.008 p0.22 h0 em5390 | s4 r1.009 p0.22 h0 em5394 | s4 r1.009 p0.22 h0 em5394 | s4 r1.009 p0.22 h0 em5394 | s4 r1.008 p0.22 h0 em5390
+summit.dst                     | s14 r1.041 p0.32 h2 em11020 | s14 r1.034 p0.32 h3 em11058 | s14 r1.036 p0.32 h3 em11040 | s14 r1.037 p0.32 h2 em11046 | s14 r1.034 p0.32 h3 em11058
+001-Bo_on_navy_cap.pes         | s18 r1.067 p0.3 h1 em6256 | s18 r1.058 p0.3 h0 em6229 | s18 r1.061 p0.3 h1 em6246 | s18 r1.058 p0.3 h0 em6237 | s18 r1.065 p0.3 h0 em6240
+regress_before.txt sum ex+mi 97291 sum|ratio-1| 1.293 holes 72
+regress_after.txt sum ex+mi 95436 sum|ratio-1| 0.99 holes 47
+regress_after_noC.txt sum ex+mi 96084 sum|ratio-1| 1.173 holes 41
+regress_after_oldE.txt sum ex+mi 95451 sum|ratio-1| 1.033 holes 49
+regress_after_noJ.txt sum ex+mi 96583 sum|ratio-1| 1.091 holes 62

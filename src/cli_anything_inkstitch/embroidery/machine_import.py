@@ -320,17 +320,19 @@ def segment(pts) -> list[Piece]:
                 j = nxt
             else:
                 break
-        rows = _trim_ends(rows)
-        if _short_tatami(rows, turns) or \
-                (len(rows) >= MIN_ROWS and _advance(rows) >= MIN_ADVANCE_MM):
-            for sub in _split_by_density(rows):
-                if len(sub) < MIN_ROWS and not _short_tatami(sub, _count_turns(sub)):
-                    continue
-                t = turns if len(sub) == len(rows) else _count_turns(sub)
-                pieces.append(Piece("zigzag", sub[0].i0, sub[-1].i1, sub, t))
-            k = j + 1
-        else:
-            k += 1
+        found = False
+        for part in _split_column_breaks(rows, turns):
+            part = _trim_ends(part)
+            pt = turns if len(part) == len(rows) else _count_turns(part)
+            if _short_tatami(part, pt) or \
+                    (len(part) >= MIN_ROWS and _advance(part) >= MIN_ADVANCE_MM):
+                for sub in _split_by_density(part):
+                    if len(sub) < MIN_ROWS and not _short_tatami(sub, _count_turns(sub)):
+                        continue
+                    t = pt if len(sub) == len(part) else _count_turns(sub)
+                    pieces.append(Piece("zigzag", sub[0].i0, sub[-1].i1, sub, t))
+                    found = True
+        k = j + 1 if found else k + 1
     # fill the gaps with running pieces
     out: list[Piece] = []
     cur = 0
@@ -370,16 +372,28 @@ def _short_tatami(rows, turns) -> bool:
         and _advance(rows) >= MIN_ADVANCE_MM
 
 
+# P8-10c: an end row of an engine satin is never much longer than the row two
+# on (the rails end; the last rungs are the end edge). Measured on the column
+# ends the import kept, 19 designs sewn from their sources with and without
+# underlay, every stitch labelled by element: 776 true end rows reach 1.29x
+# the row two on; of 672 end rows that came from another element (a running
+# line leaving across the rows, the underlay's connector, the next column),
+# 99 are longer than the row two on, up to 1.79x, all of which the old
+# 1.6x + 0.3 mm let through. This limit stops 29 of them and no true end.
+END_ROW_MAX_RATIO = 1.35
+END_ROW_SLACK_MM = 0.1     # one DST step
+
+
 def _row_like(r: Stroke, ref: Stroke) -> bool:
     """r matches ref (the row two on, same way across): direction within 25
-    deg and not more than 60 % longer. Shorter is fine down to a quarter:
-    columns taper and fills narrow toward a curved edge; a stitch crossing in
-    from elsewhere is the long one."""
+    deg and not more than END_ROW_MAX_RATIO longer. Shorter is fine down to a
+    quarter: columns taper and fills narrow toward a curved edge; a stitch
+    crossing in from elsewhere is the long one."""
     if _dot(r.dir, ref.dir) < math.cos(math.radians(25)):
         return False
     # ...and not a quarter of it: that is a tie sewn back and forth over the
     # last row's end (lib/stitches/ties.py), which would pinch the rails
-    return 0.25 * ref.length <= r.length <= 1.6 * ref.length + 0.3
+    return 0.25 * ref.length <= r.length <= END_ROW_MAX_RATIO * ref.length + END_ROW_SLACK_MM
 
 
 def _trim_ends(rows: list) -> list:
@@ -392,6 +406,47 @@ def _trim_ends(rows: list) -> list:
     while len(rows) >= 3 and not _row_like(rows[-1], rows[-3]):
         rows = rows[:-1]
     return rows
+
+
+# P8-10c: where one zigzag of the file is two places. The engine plots a
+# satin's needle points walking both rails forward
+# (lib/elements/satin_column.py plot_points_on_rails, zigzag_spacing apart on
+# the outer rail; do_satin sews a0 b0 a1 b1 ...), so inside one column each
+# stitch moves one side by about the spacing. Two stitches in a row that each
+# move their side by more than BREAK_STEP_SPACINGS spacings are a travel
+# stitch to somewhere else, which segment() took for a row because it
+# happened to reverse. Measured over 19094 row pairs of 19 designs whose
+# every stitch is labelled by element: inside a column 1.25x the spacing at
+# the 99th percentile and 2.92x at most; at column boundaries up to 24x. The
+# spacing is the rows' own around the stitch: a zigzag underlay runs on into
+# the top with no break at several times the top's spacing.
+BREAK_STEP_SPACINGS = 3.0
+BREAK_STEP_MIN_MM = 1.0
+BREAK_AROUND = 6
+
+
+def _split_column_breaks(rows, turns) -> list[list]:
+    """Cut a satin-like zigzag at a travel stitch (dropped: it is a rung of
+    neither side). Tatami rows (joined by turn stitches) are left alone."""
+    if len(rows) < 3 or turns >= 0.5 * (len(rows) - 1):
+        return [rows]
+    pairs = _row_pairs(rows)
+    spacing = _satin_spacing(rows)
+    if spacing <= 0:
+        return [rows]
+    step = [0.0] + [max(_len(_sub(p[0], q[0])), _len(_sub(p[1], q[1])))
+                    for q, p in pairwise(pairs)]
+    for k in range(1, len(rows) - 1):
+        # the step of the rows around: a zigzag underlay runs on into the
+        # top with no break (_split_by_density cuts it later) at several
+        # times the top's spacing
+        around = [step[j] for j in range(max(1, k - BREAK_AROUND), min(len(step), k + 2 + BREAK_AROUND))
+                  if j not in (k, k + 1)]
+        local = max(spacing, _median(around)) if around else spacing
+        lim = max(BREAK_STEP_SPACINGS * local, BREAK_STEP_MIN_MM)
+        if step[k] > lim and step[k + 1] > lim:
+            return [rows[:k]] + _split_column_breaks(rows[k + 1:], _count_turns(rows[k + 1:]))
+    return [rows]
 
 
 def _count_turns(rows) -> int:
@@ -1053,6 +1108,41 @@ def fit_satin_underlay(host: Obj, pts):
     return None
 
 
+# P8-10c: a point this close to a rail is on it (the fit's own tolerance).
+CONNECTOR_OFF_RAIL_MM = 0.15
+
+
+def _drop_underlay_connector(host: Obj, end) -> bool:
+    """The engine sews a satin's underlay, then running stitch from the
+    underlay's last point to the top's first (lib/elements/satin_column.py
+    to_stitch_groups -> connect_and_add -> add_running_stitches). Contour
+    underlay ends on the second side at the column's start
+    (do_contour_underlay), center walk on the centre line (do_center_walk), so
+    that connector runs back across the column, against the first rung, and
+    segment() reads it as the first row: the rails then start with a hook to
+    the underlay's inset. When the host's first row starts at `end`, the last
+    point of a run fitted as its underlay, and that point is off both rails
+    of the rows after it, the row is the connector: drop it. True when
+    dropped."""
+    from shapely.geometry import Point
+    rows = host.rows
+    if host.pairs is not None or len(rows) < MIN_ROWS + 1:
+        return False
+    if _len(_sub(rows[0].a, end)) > 1e-6:
+        return False
+    A, B, _C, _w = _column_lines(_row_pairs(rows[1:]))
+    q = Point(end)
+    if min(A.distance(q), B.distance(q)) < CONNECTOR_OFF_RAIL_MM:
+        return False
+    cut = rows[1].i0 - rows[0].i0
+    host.rows = rows[1:]
+    host.pts = host.pts[cut:]
+    host.stitch_lengths = host.stitch_lengths[cut:]
+    host.poly = _swept(host.rows)
+    host.spacing = _satin_spacing(host.rows)
+    return True
+
+
 def _covered_satins(seq: list[Obj]) -> list[Obj]:
     """A satin-like zigzag the file sews under later top stitching cannot be a
     top: nothing of it shows. It is a digitizer's underlay patch (Barstitch's
@@ -1124,6 +1214,7 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
                 o.note = "underlay run"
                 continue
             kind, k, params = fit
+            _drop_underlay_connector(h, o.pts[-1])
             h.ul_model.append((kind, params))
             if k > 0:
                 # what the file sewed before the underlay stays (a hand run)
