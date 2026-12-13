@@ -1,0 +1,94 @@
+{
+ "Lora[wght].ttf g 8": {
+  "main": {
+   "engine": [
+    26,
+    2,
+    0
+   ],
+   "sim": [
+    26,
+    2,
+    0
+   ],
+   "deepest": [
+    0.772,
+    0.125,
+    0
+   ],
+   "stitches": 182,
+   "clamped": null
+  },
+  "branch": {
+   "engine": [
+    3,
+    2,
+    0
+   ],
+   "sim": [
+    3,
+    2,
+    0
+   ],
+   "deepest": [
+    0.0,
+    0.125,
+    0
+   ],
+   "stitches": 180,
+   "clamped": [
+    [
+     0,
+     26,
+     3
+    ]
+   ]
+  }
+ },
+ "Lato-Black.ttf Q 15": {
+  "main": {
+   "engine": [
+    66,
+    0
+   ],
+   "sim": [
+    66,
+    0
+   ],
+   "deepest": [
+    0.708,
+    0
+   ],
+   "stitches": 270,
+   "clamped": [
+    [
+     0,
+     199,
+     66
+    ]
+   ]
+  },
+  "branch": {
+   "engine": [
+    29,
+    0
+   ],
+   "sim": [
+    29,
+    0
+   ],
+   "deepest": [
+    0.122,
+    0
+   ],
+   "stitches": 268,
+   "clamped": [
+    [
+     0,
+     199,
+     29
+    ]
+   ]
+  }
+ }
+}

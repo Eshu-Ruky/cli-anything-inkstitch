@@ -68,11 +68,13 @@ class TestSatinSimControls:
 class TestJoinPassing:
     def test_a_join_that_folds_is_kept_split(self):
         from cli_anything_inkstitch.trace import glyph_columns as gc
-        (split,) = gc.plan_text(SERIF, "i", 4.0, join_seams=False)
-        (kept,) = gc.plan_text(SERIF, "i", 4.0)
+        # drop_micro off: the joined stroke's micro serif piece is dropped from the split plan too
+        # (P1-26e), which would hide the column the join removes
+        (split,) = gc.plan_text(SERIF, "i", 4.0, join_seams=False, drop_micro=False)
+        (kept,) = gc.plan_text(SERIF, "i", 4.0, drop_micro=False)
         gc.JOIN_SEWN_GATE = False
         try:
-            (folded,) = gc.plan_text(SERIF, "i", 4.0)
+            (folded,) = gc.plan_text(SERIF, "i", 4.0, drop_micro=False)
         finally:
             gc.JOIN_SEWN_GATE = True
         assert [c.left for c in kept.columns] == [c.left for c in split.columns]
