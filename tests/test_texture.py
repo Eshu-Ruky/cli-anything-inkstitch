@@ -108,10 +108,30 @@ class TestCarveCommand:
                     "--interval", "0").exit_code != 0
 
     def test_emboss_float_is_warned(self, tmp_path):
+        """Ruky's review 3a: over 8.0 mm, warned in Ruky's words. Without the
+        engine the estimate is the chord along the rows plus a row stitch each
+        side: 4 x (floor(10 / 4) + 2) = 16, what the engine plans."""
         proj, _ = _project(tmp_path, BOX + DOT)
         out = _ok("tools", "carve", "--project", proj, "--ids", "box", "--emboss", "dot",
-                  "--no-lines")
+                  "--no-lines", "--no-measure")
         assert out["warnings"] and "dot" in out["warnings"][0]
+        assert tx.FLOAT_WARNING in out["warnings"][0]
+        assert tx.FLOAT_WARNING == ("Embossed float exceeds 8.0 mm max safe satin length; "
+                                    "risk of machine auto-split or snagging")
+        f = out["targets"][0]["float"]
+        assert f["measured_by"].startswith("estimate") and f["longest_mm"] == pytest.approx(16, abs=0.2)
+
+    def test_small_emboss_is_not_warned(self, tmp_path):
+        proj, _ = _project(tmp_path, BOX + '<circle id="pip" cx="20" cy="15" r="0.5" fill="#000"/>')
+        out = _ok("tools", "carve", "--project", proj, "--ids", "box", "--emboss", "pip",
+                  "--no-lines", "--no-measure")
+        assert out["warnings"] == []
+
+    def test_split_needs_the_engine(self, tmp_path):
+        proj, _ = _project(tmp_path, BOX + DOT)
+        r = _cli("tools", "carve", "--project", proj, "--ids", "box", "--emboss", "dot",
+                 "--no-lines", "--no-measure", "--split-floats")
+        assert r.exit_code != 0 and "--split-floats" in r.output
 
 
 class TestHandStitchCommand:
@@ -169,6 +189,37 @@ class TestEngine:
         pts = _pts(proj)
         assert inside(pts) < 10
         assert max(math.dist(a, b) for a, b in zip(pts, pts[1:])) > 9     # the float
+
+    def test_float_measure_on_a_known_control(self, tmp_path):
+        """CLAUDE.md 4a: with no emboss the longest stitch through the dot is
+        the fill's own max_stitch_length_mm (default 4.0)."""
+        from shapely.geometry import Point
+        from cli_anything_inkstitch.commands.texture import _engine_float
+        ctrl, svg = _project(tmp_path, BOX, name="ctrl")
+        r = etree.parse(str(svg)).getroot()
+        got = _engine_float(discover(), r, "box", Point(20, 15).buffer(5), 1.0)
+        assert got == pytest.approx(4.0, abs=0.15)
+
+    def test_emboss_float_is_measured_and_split(self, tmp_path):
+        proj, svg = _project(tmp_path, BOX + DOT, name="emb")
+        out = _ok("tools", "carve", "--project", proj, "--ids", "box", "--emboss", "dot",
+                  "--no-lines")
+        f = out["targets"][0]["float"]
+        assert f["measured_by"] == "engine" and f["longest_mm"] > 12
+        assert tx.FLOAT_WARNING in out["warnings"][0]
+        before = _pts(proj)
+        out = _ok("tools", "carve", "--project", proj, "--ids", "box", "--emboss", "dot",
+                  "--no-lines", "--split-floats")
+        f = out["targets"][0]["float"]
+        assert f["longest_mm"] <= 7.5 and f["split"]["id"] == "box_emboss_split"
+        assert out["warnings"] == []
+        after = _pts(proj)
+        # differential: the split lines add penetrations inside the dot
+        inside = lambda pts: sum(1 for p in pts if math.dist(p, (20, 15)) < 4.5)  # noqa
+        assert inside(after) > inside(before) + 20
+        out = _ok("tools", "carve", "--project", proj, "--ids", "box", "--remove")
+        assert not any((e.get("id") or "").endswith("_emboss_split")
+                       for e in etree.parse(str(svg)).getroot().iter())
 
     def test_hand_stitch_run_varies_length_and_leaves_the_line(self, tmp_path):
         ctrl, _ = _project(tmp_path, RUN.replace('stroke-width="0.3"', 'stroke-width="0.3" '

@@ -6,6 +6,8 @@ readers: embroidery/texture.py.
 
 from __future__ import annotations
 
+import math
+
 import click
 from lxml import etree
 
@@ -83,17 +85,25 @@ def _own_group(elem, by_id) -> etree._Element:
 @click.option("--no-lines", is_flag=True, help="Only the emboss areas, no carving lines.")
 @click.option("--remove", is_flag=True,
               help="Take the carving lines away and un-mark the emboss areas.")
+@click.option("--split-floats", is_flag=True,
+              help="Fills: add split lines inside the emboss areas (a stroke pattern square "
+                   "to the rows) until the longest float is 7.5 mm or less. Needs the engine.")
+@click.option("--no-measure", is_flag=True,
+              help="Don't run the engine to measure the emboss floats; estimate them from "
+                   "the shapes instead (an upper bound).")
 @click.option("--dry-run", is_flag=True)
 @click.pass_context
 def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, no_lines,
-          remove, dry_run):
+          remove, split_floats, no_measure, dry_run):
     """Carving lines and emboss areas on fills and satins (P8-5).
 
     Carving: parallel lines at --angle, --spacing-mm apart, become the
     engine's stroke pattern for the target: a needle penetration wherever a
     stitch crosses a line, a carved groove. Emboss: --emboss shapes become a
     fill pattern: inside them the target's split points are removed, so its
-    stitches float across (warned when a float can pass 7 mm). Each target is
+    stitches float across. The longest float through the emboss areas is
+    measured on the engine's plan: over 8.0 mm it is warned (snags, machine
+    auto-split), 3.0-7.5 mm is ideal; --split-floats cuts it down. Each target is
     put in a group of its own so no other element takes its pattern. The
     pattern elements are not sewn. Re-running replaces the lines. One undo
     step.
@@ -127,7 +137,7 @@ def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, n
         if missing:
             raise UserError(f"unknown id(s): {', '.join(missing)}")
         mm_uu = mm_per_user_unit(root)
-        report, skipped, warnings = [], [], []
+        report, skipped, warnings, guards = [], [], [], []
         for tid in ids:
             elem = by_id[tid]
             kind = classify(elem)
@@ -135,7 +145,8 @@ def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, n
                 skipped.append({"id": tid, "reason": f"a {kind}: carving works on fills and "
                                 "satins"})
                 continue
-            old = [c for c in elem.getparent() if (c.get("id") or "").startswith(f"{tid}_carve")]
+            old = [c for c in elem.getparent()
+                   if (c.get("id") or "").startswith((f"{tid}_carve", f"{tid}_emboss_split"))]
             entry = {"id": tid, "kind": kind, "removed_lines": len(old)}
             if remove:
                 for c in old:
@@ -184,16 +195,16 @@ def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, n
                     shape.set("style", (style.rstrip(";") + ";" if style else "") + tx.PATTERN_STYLE)
                 for k in ("pattern_interval", "pattern_offset"):
                     shape.attrib.pop(qname(k), None)
-                sbb = element_bbox(shape)
-                span = 0.0
-                if sbb:
-                    span = max(sbb[2] - sbb[0], sbb[3] - sbb[1]) * mm_uu * _local_scale(shape)
-                if span > tx.LONG_FLOAT_MM:
-                    warnings.append(f"{eid}: {span:.1f} mm across: stitches of {tid} can float "
-                                    f"over {tx.LONG_FLOAT_MM:g} mm inside it and snag")
                 areas.append(eid)
             entry["emboss"] = areas
+            if areas:
+                guards.append((entry, elem, group, kind, areas))
             report.append(entry)
+        if guards and not remove:
+            _ensure_pattern_marker(root)
+            for entry, elem, group, kind, areas in guards:
+                _float_guard(ctx, proj, root, by_id, entry, elem, group, kind, areas,
+                             split_floats, no_measure, warnings)
         if not dry_run:
             _ensure_pattern_marker(root)
             push(proj.history, make_entry(
@@ -203,6 +214,123 @@ def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, n
                "targets": report, "skipped": skipped, "warnings": warnings,
                "next": "look at the whole stitch plan: the carving shows as rows of "
                        "penetrations; sew a test (spacing and angle are starting points)"})
+
+
+def _engine_float(binary, root, tid, zone, uu) -> float:
+    """Longest stitch (mm) the engine plans for ``tid`` through ``zone``."""
+    import tempfile
+    from pathlib import Path
+
+    from cli_anything_inkstitch.artifact.design_model import _render_plan, extract_stitch_blocks
+    from cli_anything_inkstitch.embroidery import texture as tx
+    with tempfile.TemporaryDirectory(prefix="inkstitch-emboss-") as td:
+        path = Path(td) / "design.svg"
+        path.write_bytes(etree.tostring(root))
+        blocks = extract_stitch_blocks(_render_plan(binary, str(path), [tid]))["blocks"]
+    paths = [p["points"] if isinstance(p, dict) else p for b in blocks for p in b["paths"]]
+    return tx.longest_float(paths, zone, 1.0 * uu) / uu
+
+
+def _estimate_float(elem, zone, angle_deg, uu) -> float:
+    """Without the engine: a fill row's penetrations sit max_stitch_length_mm
+    apart (lib/stitches/fill.py stitch_row), so a chord c of the zone along
+    the rows is spanned by at most floor(c / step) + 2 of those steps once the
+    points inside are taken away. An upper bound; the 10 mm dot gives
+    4 x (2 + 2) = 16 mm, what the engine plans (tests/test_texture.py)."""
+    from shapely.geometry import LineString
+    from cli_anything_inkstitch.embroidery import texture as tx
+    from cli_anything_inkstitch.svg.attrs import qname
+    try:
+        step = float(elem.get(qname("max_stitch_length_mm")) or 4.0)   # FillStitch default 4.0
+    except ValueError:
+        step = 4.0
+    lines = tx.carve_lines(zone.bounds, angle_deg, 0.1 * uu, 1.0 * uu)
+    chord = 0.0
+    for ln in lines:
+        g = LineString(ln).intersection(zone)
+        for part in getattr(g, "geoms", [g]):
+            chord = max(chord, part.length)
+    return step * (math.floor(chord / uu / step) + 2)
+
+
+def _float_guard(ctx, proj, root, by_id, entry, elem, group, kind, areas, split, no_measure,
+                 warnings):
+    """Ruky's review of PR 44, item 3a: measure the longest float through the
+    emboss areas; warn over 8.0 mm; with --split-floats add a stroke pattern of
+    split lines square to the rows (lib/patterns.py _apply_stroke_patterns runs
+    after _apply_fill_patterns, so its penetrations survive the emboss)."""
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.binary import discover
+    from cli_anything_inkstitch.embroidery import texture as tx
+    from cli_anything_inkstitch.embroidery.overlap import _invert, uu_per_mm
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
+
+    uu = uu_per_mm(root)
+    zones = [z for z in (tx.zone_polygon(by_id[e]) for e in areas) if z is not None]
+    if not zones:
+        return
+    zone = unary_union(zones)
+    if kind != "satin_column":
+        body = tx.zone_polygon(elem)
+        if body is not None:
+            zone = zone.intersection(body)
+    if zone.is_empty:
+        entry["float"] = {"longest_mm": 0.0, "note": "the emboss areas miss the target"}
+        return
+    try:
+        fill_angle = float(elem.get(qname("angle")) or 0.0)      # FillStitch.angle, degrees
+    except ValueError:
+        fill_angle = 0.0
+    binary = None if no_measure else discover(ctx.obj.get("binary_override"), proj.session)
+    if split and binary is None:
+        raise UserError("--split-floats measures each try with the Ink/Stitch binary, which "
+                        "wasn't found (or --no-measure was given)")
+    tid = elem.get("id")
+    if binary is not None:
+        longest, how = _engine_float(binary, root, tid, zone, uu), "engine"
+    elif kind == "satin_column":
+        longest, how = None, "not measured (satin without the engine)"
+    else:
+        longest, how = _estimate_float(elem, zone, fill_angle, uu), "estimate (upper bound)"
+    info = {"longest_mm": None if longest is None else round(longest, 2), "measured_by": how,
+            "max_mm": tx.FLOAT_MAX_MM, "ideal_mm": list(tx.FLOAT_IDEAL_MM)}
+    if split and longest is not None and longest > tx.FLOAT_IDEAL_MM[1]:
+        if kind == "satin_column":
+            info["split"] = ("not for satins: a satin stitch spans the column; narrow it or "
+                             "give it max_stitch_length_mm")
+        else:
+            inv = _invert(ctm_for(group))
+            piece, sp = tx.SPLIT_START_MM, None
+            while True:
+                if sp is not None:
+                    sp.getparent().remove(sp)
+                lines = tx.split_lines(zone, fill_angle, piece * uu, 0.5 * uu)
+                lines = [[apply_matrix(inv, x, y) for x, y in ln] for ln in lines]
+                sp = etree.Element(f"{{{SVG_NS}}}path")
+                sp.set("id", f"{tid}_emboss_split")
+                sp.set("d", tx.lines_d(lines))
+                sp.set("style", f"fill:none;stroke:#ff00aa;stroke-width:{0.1 * uu:.4g};"
+                                + tx.PATTERN_STYLE)
+                sp.set(qname("pattern_interval"), "1")
+                sp.set(qname("pattern_offset"), "0")
+                group.insert(group.index(elem) + 1, sp)
+                longest = _engine_float(binary, root, tid, zone, uu)
+                if longest <= tx.FLOAT_IDEAL_MM[1] or piece <= tx.SPLIT_MIN_MM:
+                    break
+                piece -= 1.0
+            info["split"] = {"id": sp.get("id"), "spacing_mm": piece, "lines": len(lines)}
+            info["longest_mm"] = round(longest, 2)
+    if longest is not None and longest > tx.FLOAT_MAX_MM:
+        warnings.append(f"{tid} ({', '.join(areas)}): {tx.FLOAT_WARNING} "
+                        f"(longest {longest:.1f} mm, {how})")
+        if not split and kind != "satin_column":
+            info["next"] = "rerun with --split-floats, or make the emboss area smaller"
+    elif longest is not None and longest < tx.FLOAT_IDEAL_MM[0]:
+        info["note"] = (f"floats under {tx.FLOAT_IDEAL_MM[0]:g} mm: the emboss will barely "
+                        "show")
+    entry["float"] = info
 
 
 @click.command("hand-stitch")
