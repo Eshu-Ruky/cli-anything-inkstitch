@@ -262,6 +262,7 @@ class TestUnitsAndPreview:
             mids.append(((nums[0] + nums[2]) / 2 / uu_per_mm, (nums[1] + nums[3]) / 2 / uu_per_mm))
         return sorted(mids), out
 
+    @pytest.mark.slow
     def test_same_band_in_px_and_mm_documents_gets_the_same_rungs(self, tmp_path):
         # one arc band, 40 mm across, drawn once in px units and once in mm
         k = 96 / 25.4
@@ -305,6 +306,7 @@ class TestFatShapes:
         return next(e for e in etree.parse(str(f)).getroot().iter()
                     if e.get("id") == "wide_fill").get("d")
 
+    @pytest.mark.slow
     def test_rungs_cross_square_and_apart(self):
         # the code before this change left two rungs meeting on one edge here
         from cli_anything_inkstitch.trace.rungs import (RUNG_EDGE_SKEW_MAX_DEG, _edge_hits,

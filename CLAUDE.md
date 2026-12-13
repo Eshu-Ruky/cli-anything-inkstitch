@@ -116,8 +116,14 @@ corpus-backed test skips there.
 
 ```bash
 pip install -e '.[dev]'
-pytest tests/
+pytest tests/ -n auto          # full suite on every core (what a change must pass; CI runs this)
+pytest tests/ -n auto --fast   # everyday run: skips engine-backed tests and @pytest.mark.slow
 ```
+
+Most of a full run is Ink/Stitch startups (~0.85 s each). `--fast` makes `binary.discover()`
+return None, so engine tests skip through their own `discover() is None` marks; a new engine test
+needs nothing extra. Mark a test `@pytest.mark.slow` only if it takes over ~10 s without the engine.
+The letter census plans in worker processes (`regress census --jobs`, default one per CPU).
 
 ## Code layout
 

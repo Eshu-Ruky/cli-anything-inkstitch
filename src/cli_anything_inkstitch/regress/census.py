@@ -46,6 +46,7 @@ moves again shows up in its "unstable" list.
 from __future__ import annotations
 
 import json
+import os
 import string
 from pathlib import Path
 from typing import Any, Callable
@@ -191,44 +192,75 @@ class _nudged:
 
 def run_census(fonts=FONTS, sizes=SIZES_MM, chars: str = CHARS,
                log: Callable[[str], None] | None = None, keep_plans: bool = False,
-               jitter: bool = False) -> dict:
+               jitter: bool = False, jobs: int | None = None) -> dict:
     """{"fonts": {font: {size: {char: faults}}}, "missing": [font names not found]}. With
     keep_plans, each letter's columns and outline ride along under "_plan" for the contact sheet.
     jitter: each letter's faults are its noise envelope over JITTERS (what the ratchet file holds);
-    without it, one plan per letter (what a check run compares against the envelope)."""
-    from cli_anything_inkstitch.trace import glyph_columns as gc
-
+    without it, one plan per letter (what a check run compares against the envelope).
+    jobs: worker processes, each planning a few letters of one font and size at a time (None: one
+    per CPU; 1: plan here, in turn).
+    Planning is pure Python, so threads would not help. The planner keeps no state between letters, so
+    a letter plans the same in any worker (all 1,364 installed census letters, plans included, matched
+    a run in turn, 2026-12-13); the result is assembled in the same order."""
     out: dict[str, Any] = {"fonts": {}, "missing": []}
+    rows = []
     for name in fonts:
         path = find_font(name)
         if path is None:
             out["missing"].append(name)
             continue
-        f = gc.static_font(str(path), None)
-        per = out["fonts"].setdefault(name, {})
-        for h in sizes:
-            row = per.setdefault(f"{h:g}", {})
-            for ch in chars:
-                runs, lt = [], None
-                for eps in (JITTERS if jitter else (0.0,)):
-                    try:
-                        with _nudged(eps):
-                            (one,) = gc.plan_text(f, ch, h)
-                    except Exception as e:  # noqa: BLE001 - a glyph the font lacks, or a planner error
-                        runs.append({"error": f"{type(e).__name__}: {str(e)[:80]}"})
-                        continue
-                    runs.append(letter_faults(one))
-                    lt = lt or one
-                row[ch] = envelope(runs) if jitter else runs[0]
-                if lt is None:
-                    continue
-                if keep_plans:
-                    row[ch]["_plan"] = {"contours": lt.contours,
-                                        "columns": [(c.left, c.right) for c in lt.columns] if lt.ok else []}
-            if log:
+        out["fonts"][name] = {}
+        rows += [(name, str(path), h) for h in sizes]
+    jobs = jobs or os.cpu_count() or 1
+    # a row is cut into pieces of a few letters so the slow fonts (Lora takes ~4x Lato) don't
+    # leave the other workers idle at the end
+    step = len(chars) if jobs == 1 else max(1, -(-len(chars) // 4))
+    tasks = [(r, chars[i:i + step]) for r in rows for i in range(0, len(chars), step)]
+    if jobs == 1 or len(tasks) <= 1:
+        done = (_census_row(path, h, part, keep_plans, jitter) for (_n, path, h), part in tasks)
+        pool = None
+    else:
+        from concurrent.futures import ProcessPoolExecutor
+        pool = ProcessPoolExecutor(max_workers=min(jobs, len(tasks)))
+        done = pool.map(_census_row, *zip(*[(path, h, part, keep_plans, jitter)
+                                            for (_n, path, h), part in tasks]))
+    try:
+        for ((name, _path, h), part), piece in zip(tasks, done):
+            row = out["fonts"][name].setdefault(f"{h:g}", {})
+            row.update(piece)
+            if log and part[-1:] == chars[-1:] and len(row) == len(chars):
                 n = sum(1 for v in row.values() if v.get("filled"))
                 log(f"{name} {h:g} mm: {len(row)} letters, {n} filled")
+    finally:
+        if pool is not None:
+            pool.shutdown(cancel_futures=True)
     return out
+
+
+def _census_row(path: str, h: float, chars: str, keep_plans: bool, jitter: bool) -> dict:
+    """These letters of one font at one size: {char: faults} (a process-pool worker for run_census)."""
+    from cli_anything_inkstitch.trace import glyph_columns as gc
+
+    f = gc.static_font(path, None)
+    row: dict[str, Any] = {}
+    for ch in chars:
+        runs, lt = [], None
+        for eps in (JITTERS if jitter else (0.0,)):
+            try:
+                with _nudged(eps):
+                    (one,) = gc.plan_text(f, ch, h)
+            except Exception as e:  # noqa: BLE001 - a glyph the font lacks, or a planner error
+                runs.append({"error": f"{type(e).__name__}: {str(e)[:80]}"})
+                continue
+            runs.append(letter_faults(one))
+            lt = lt or one
+        row[ch] = envelope(runs) if jitter else runs[0]
+        if lt is None:
+            continue
+        if keep_plans:
+            row[ch]["_plan"] = {"contours": lt.contours,
+                                "columns": [(c.left, c.right) for c in lt.columns] if lt.ok else []}
+    return row
 
 
 def strip_plans(doc: dict) -> dict:

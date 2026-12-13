@@ -121,8 +121,9 @@ Out of scope (per [SPEC.md §4.12](SPEC.md)): GUI, Inkscape extension wrapping, 
 ## Tests
 
 ```bash
-pytest          # full suite
-pytest -k fix   # one area
+pytest -n auto          # full suite, on every core
+pytest -n auto --fast   # everyday run: no engine-backed or slow tests
+pytest -k fix           # one area
 ```
 
 ## License

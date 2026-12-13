@@ -166,6 +166,22 @@ def with_cap_height(font_path: str | Path, cache_dir: Path | None = None) -> Pat
     H's height when the font leaves it at 0 (DejaVu does). The planner
     scales to the capital height and refuses fonts that don't state it."""
     font_path = Path(font_path)
+    # plan_text calls this once per text: remember the answer per file version (path, mtime, size)
+    # rather than parse the whole font again for every letter (a census plans 14,508)
+    from cli_anything_inkstitch.planner.columns import font_key
+    memo = (font_key(font_path), str(cache_dir or Path.home()))
+    hit = _CAP_MEMO.get(memo)
+    if hit is not None and hit.exists():
+        return hit
+    out = _with_cap_height(font_path, cache_dir)
+    _CAP_MEMO[memo] = out
+    return out
+
+
+_CAP_MEMO: dict = {}
+
+
+def _with_cap_height(font_path: Path, cache_dir: Path | None) -> Path:
     from fontTools.pens.boundsPen import BoundsPen
     from fontTools.ttLib import TTFont
     f = TTFont(str(font_path))

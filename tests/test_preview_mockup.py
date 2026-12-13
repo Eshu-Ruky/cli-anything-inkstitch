@@ -123,6 +123,7 @@ class TestCapProjection:
         assert h == pytest.approx(20.0, abs=0.6)
         assert info["design_mm"] == [60.0, 20.0]
 
+    @pytest.mark.slow
     def test_bill_gap_moves_the_design_up_by_the_difference(self):
         ppm = 4.0
         bottoms = {}
