@@ -176,6 +176,7 @@ Eight groups, mirroring the inkscape skill's structure where applicable.
 | `export` | invoke `output` / `zip` extensions; produce DST/PES/JEF/VP3/EXP/SVG/ZIP |
 | `schema` | introspect the param schema (extracted from INX/Jinja templates) |
 | `session` | undo / redo / history / status |
+| `mcp` | serve every command as an MCP tool (§2.20) |
 
 Total: 10 groups. Detailed surface follows.
 
@@ -667,6 +668,10 @@ artifact stop
 ### 2.19 `photo` group
 
 `photo stitch` (P8-8) and `photo paint` (P8-9) turn a photo into tatami fills whose row spacing carries the tone: the photo is resampled to 0.25 mm/px and blurred, each pixel takes the nearest fabric/thread mix (`stitch`: one thread at one of `--levels` coverage levels; `paint`: up to two threads stacked, each thread at its own angle 180/N apart, optionally following the photo's strokes), regions too small to sew join their most similar neighbour, and the engine's Jump to Trim runs over the result (`--no-trims` skips it). Engine contract: `fill_method`, `row_spacing_mm`, `angle`, `fill_underlay`, `underpath` as read by `lib/elements/fill_stitch.py FillStitch`; coverage per spacing measured on the engine's plan (`docs/evidence/P8-8/calibrate.py`); trims from `lib/extensions/jump_to_trim.py`. `--check PNG` renders the engine's plan as thread on fabric and reports measured coverage per level and Delta-E against the prediction. Logic in `trace/photo_stitch.py`.
+
+### 2.20 `mcp` group — MCP server mode (P9-1)
+
+`mcp serve` runs the CLI as a Model Context Protocol server on stdio (extra `[mcp]`, `mcp>=2.3`); `mcp tools` prints the tool list it would expose. Every leaf command is one tool named `<group>_<command>` with `-` as `_` (`tools auto-satin` → `tools_auto_satin`), mined from the Click tree by `mcp_server.build_tool_specs` — no hand-kept list; `mcp_server.EXCLUDED` names the few that cannot be request/response tools (`artifact serve`, the `mcp` group itself), each with a reason. Input schemas come from each command's Click parameters: keys are the option as typed (`--width` → `width`, `--no-engine-check` → `no_engine_check: true`), with Click's choices, ranges, defaults, `multiple` (arrays) and help; positional arguments by their own names; `project` stands for both the global and a command's own `--project` (server default: the global `--project` given to `mcp serve`); `params_set` takes `extra_options` (`{"row_spacing_mm": 0.3}` → `--row_spacing_mm=0.3`). Unknown keys are refused with the accepted list. A call runs `python -m cli_anything_inkstitch --json …` in a child process with stdin closed (the server's stdin is the protocol stream; `binary.py` and `inkscape.py` close it for engine children too), so a tool call and the typed command share one code path, lock, history entry and error model. Results: the `--json` body as text and `structuredContent`; non-zero exit → `isError` with stderr tail and exit code; image files named in a successful payload (`preview stitch-sim`, `--raster` PNGs, …) are attached as MCP image content (at most 4, ≤ 4 MB each; `--no-images` to skip). Resources: each `skills/*/SKILL.md` as `skill://<name>` (shipped in the wheel as `cli_anything_inkstitch/_skills`). Options: `--groups`, `--exclude`, `--timeout` (default 600 s), `--cwd`.
 
 ## 3. INX / Param Schema Strategy
 

@@ -150,3 +150,5 @@ root.add_command(_motif.motif, "motif")
 root.add_command(_motif.fishbone, "fishbone")
 from cli_anything_inkstitch.commands import photo as _photo  # noqa: E402
 root.add_command(_photo.photo, "photo")
+from cli_anything_inkstitch.commands import mcp_group as _mcp_group  # noqa: E402
+root.add_command(_mcp_group.mcp_group, "mcp")

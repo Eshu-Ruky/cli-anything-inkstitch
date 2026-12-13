@@ -77,7 +77,8 @@ def rasterize(svg_path: str, png_path: str, dpi: int = 150,
     ]
     try:
         result = subprocess.run(
-            cmd, capture_output=True, check=False, timeout=timeout
+            cmd, capture_output=True, check=False, timeout=timeout,
+            stdin=subprocess.DEVNULL,  # see binary.run_extension
         )
     except subprocess.TimeoutExpired as e:
         raise BinaryError("inkscape", 124,
