@@ -2,7 +2,7 @@
 
 For the coordinating thread to fold into docs/AGENT_LOG.md, docs/ROADMAP.md
 and the auto-digitizer lessons (this thread leaves those files alone).
-Branch `claude/project-thread-tjn1cv`, from main 9121d07 (after PR #64).
+Branch `claude/project-thread-tjn1cv`, from main 9121d07 (after PR #64). PR: #66.
 
 ## Ground truth
 
@@ -160,7 +160,7 @@ of those start with a hook (the "hooks without underlay" item below).
 
 - [x] **P8-10d** Import still merges a short column sewn straight on from
   the previous one, back over its end. *Needs: P8-10c* — done 2026-12-13
-  (PR pending). The engine's satin rows always share end points
+  (PR #66). The engine's satin rows always share end points
   (`do_satin`), so a separate turn stitch inside a satin-like zigzag is a
   column boundary (225 of 227 such joints on the labelled corpus): cut
   there. The P8-10a halves join was wrong 43 of 45 times against the labels
@@ -172,7 +172,7 @@ of those start with a hook (the "hooks without underlay" item below).
 
 ## AGENT_LOG entry
 
-2026-12-13 — P8-10d (PR pending). Found the signal P8-10c lacked: an engine
+2026-12-13 — P8-10d (PR #66). Found the signal P8-10c lacked: an engine
 satin never has a separate turn stitch between rows, and every sewn-back
 column join had one. Split there. Checking the remaining merges against the
 labels showed the P8-10a halves join was wrong 43 of 45 times; Ruky turned
