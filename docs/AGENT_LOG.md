@@ -1456,3 +1456,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the demo first "applied" Ruky's settings and nothing changed: the bootstrap schema refused `running_stitch_length_mm` on both elements and bulk `params set` still exited 0. Check the setting landed before measuring its effect. The diagonal line through a fill is the underlay-to-top move under the top fill, not travel the travel settings control; it stays with underpath off.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: optional, a 30 × 20 mm fill on standard fabric with the new settings
+
+### P9-3a, P9-3b, P9-3c, P9-3d — code bugs found by the skills review
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Status: done
+- What changed: (a) `path_bbox` samples arcs. (b) `sequence.runs` ends a run at an element with `stop_after` or a `stop` command (`stops_after`); `--cap --dry-run` `would_change` counts moves. (c) `tools puff` trims after the first of a column's two caps; `engine_gate.stream_stats` treats TRIM/COLOR_CHANGE/STOP anywhere since the last stitch as a cut; `cap.text_findings` skips `_puff_cap_` ids. (d) font render-test/preview/adjust-advances: engine advance order, null default kept, `_path_polylines` (flatten_path, relative movetos).
+- How it was verified: tests in test_describe.py, test_tools_sequence.py, test_puff.py (engine DST: the cap-to-cap jump trimmed, control untrimmed), test_engine_gate.py (TRIM, STOP, JUMP rows from the engine's own CSV), test_cap_text.py, test_font.py. Looked at: cap_logo describe (44.6 × 44.6, contains), small_font render-test "Hi there" before (scribbles) and after (readable).
+- Lessons / gotchas for future agents: the engine writes a stop as TRIM then STOP then JUMP; any "row before the jump" test misses the trim. Two puff caps sit at opposite ends of their column, so the move between them is the column's length. A relative `m` after the first subpath is relative to the previous subpath's end (its start after `z`); splitting `d` at M loses that.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
