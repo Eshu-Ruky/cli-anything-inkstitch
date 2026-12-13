@@ -38,7 +38,7 @@ def _snapshot(base: Path) -> dict[str, str]:
     out = {}
     for f in sorted(base.rglob("*")):
         if f.is_file() and not f.name.endswith(".lock"):
-            rel = str(f.relative_to(base))
+            rel = f.relative_to(base).as_posix()
             # the memoizing schema cache is allowed to fill (mcp_effects._CACHE_FILLS)
             if f.name.startswith("schema-") and f.suffix == ".json":
                 continue
@@ -129,7 +129,7 @@ def test_project_write_hint_changes_the_project(world, path, args):
     after = _snapshot(base)
     assert after != before
     changed = {k for k in after if before.get(k) != after[k]} | (before.keys() - after.keys())
-    assert any(k.startswith("work/") for k in changed), changed
+    assert any(Path(k).parts[0] == "work" for k in changed), changed   # "work\\" on Windows
 
 
 def test_conditional_write_follows_the_flag(world):
