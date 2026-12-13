@@ -407,7 +407,17 @@ def split_length_mm(obj: dict[str, Any]) -> float | None:
     return v if v > 0 else None
 
 
-def check_satin(obj: dict[str, Any], scale: float) -> list[dict]:
+def check_satin(obj: dict[str, Any], scale: float, *,
+                narrow_mm: float = SATIN_NARROW_WARN_MM,
+                wide_mm: float = SATIN_WIDE_WARN_MM,
+                max_mm: float = SATIN_MAX_WIDTH_MM) -> list[dict]:
+    """Geometry audit of one satin. The width thresholds default to the
+    module constants; `validate lint --limits` passes a shop's own (P9-2c:
+    narrowest_satin, widest_satin, machine.longest_stitch). The error floor
+    is SATIN_MIN_WIDTH_MM or the shop's narrowest_satin, whichever is less,
+    so narrowest_satin 0 never reports a narrow satin."""
+    min_mm = min(SATIN_MIN_WIDTH_MM, narrow_mm)
+    max_mm = max(max_mm, wide_mm)
     out: list[dict] = []
     rails = obj.get("rails") or []
     if len(rails) != 2:
@@ -502,27 +512,27 @@ def check_satin(obj: dict[str, Any], scale: float) -> list[dict]:
             # a taper may occupy up to half the column (spiral tips do)
             cap = len(interior) // 2
             lo, hi = 0, len(interior)
-            while lo < cap and interior[lo] < SATIN_MIN_WIDTH_MM:
+            while lo < cap and interior[lo] < min_mm:
                 lo += 1
                 taper_ends = True
             while hi > len(interior) - cap and \
-                    interior[hi - 1] < SATIN_MIN_WIDTH_MM:
+                    interior[hi - 1] < min_mm:
                 hi -= 1
                 taper_ends = True
             interior = interior[lo:hi] or interior
         wmin, wmax = min(interior or narrow), max(widths)
-        if wmin < SATIN_MIN_WIDTH_MM:
+        if wmin < min_mm:
             out.append(_finding("error", obj["id"], "width_min",
                                 f"satin narrows to {wmin:.2f}mm (min stitchable "
-                                f"{SATIN_MIN_WIDTH_MM}mm)", width_mm=round(wmin, 2)))
+                                f"{min_mm}mm)", width_mm=round(wmin, 2)))
         elif taper_ends:
             out.append(_finding("warning", obj["id"], "width_taper_ends",
                                 "column tapers below stitchable width at its "
                                 "tip (normal for pointed terminals)"))
-        elif wmin < SATIN_NARROW_WARN_MM:
+        elif wmin < narrow_mm:
             out.append(_finding("warning", obj["id"], "width_narrow",
                                 f"satin narrows to {wmin:.2f}mm — consider ≥"
-                                f"{SATIN_NARROW_WARN_MM}mm", width_mm=round(wmin, 2)))
+                                f"{narrow_mm}mm", width_mm=round(wmin, 2)))
         # P2-8: a satin that sets a split length does not sew one stitch
         # across its width. lib/elements/satin_column.py
         # SatinColumn.max_stitch_length_px reads max_stitch_length_mm and the
@@ -535,17 +545,17 @@ def check_satin(obj: dict[str, Any], scale: float) -> list[dict]:
         longest = wmax if split is None else min(wmax, split)
         how = "" if split is None or split >= wmax else \
             f" (engine splits its {wmax:.2f}mm stitches at {split:g}mm)"
-        if longest > SATIN_MAX_WIDTH_MM:
+        if longest > max_mm:
             out.append(_finding("error", obj["id"], "width_max",
                                 f"satin stitches reach {longest:.2f}mm{how} (max "
-                                f"stitchable {SATIN_MAX_WIDTH_MM}mm) — split or use a fill",
+                                f"stitchable {max_mm}mm) — split or use a fill",
                                 width_mm=round(wmax, 2), stitch_mm=round(longest, 2)))
-        elif longest > SATIN_WIDE_WARN_MM:
+        elif longest > wide_mm:
             out.append(_finding("warning", obj["id"], "width_wide",
                                 f"satin stitches reach {longest:.2f}mm{how} — long "
                                 "stitches may snag; consider splitting",
                                 width_mm=round(wmax, 2), stitch_mm=round(longest, 2)))
-        elif how and wmax > SATIN_WIDE_WARN_MM:
+        elif how and wmax > wide_mm:
             out.append(_finding("warning", obj["id"], "width_split",
                                 f"satin is {wmax:.2f}mm wide; the engine splits its "
                                 f"stitches at {split:g}mm (max_stitch_length_mm)",
@@ -736,6 +746,8 @@ def run_gate(project_file: str, *, engine: bool = False,
                                 use_cache=engine_cache, reference_dst=reference_dst)
         findings.extend(res["findings"])
         engine_info = res["engine"]
+    from cli_anything_inkstitch.fixes import attach_fixes
+    attach_fixes(findings, project_file=project_file, design=design)   # P9-2f
     errors = [f for f in findings if f["severity"] == "error"]
     warnings = [f for f in findings if f["severity"] == "warning"]
     out = {"ok": not errors, "errors": errors, "warnings": warnings,

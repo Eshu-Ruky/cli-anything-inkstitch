@@ -164,7 +164,8 @@ def lint_findings(machine: dict | None, design_w: float | None, design_h: float 
                 f"{machine['name']} holds it (largest {biggest['name']} mm) — "
                 "resize, or split it with `multihoop`",
                 design_mm=[round(design_w, 1), round(design_h, 1)],
-                hoops=[h["name"] for h in machine["hoops"]]))
+                hoops=[h["name"] for h in machine["hoops"]],
+                largest_hoop_mm=[biggest["width_mm"], biggest["height_mm"]]))
     cap = machine.get("max_stitch_mm")
     if cap:
         over = [d for d in stitch_lengths_mm if d > cap]
