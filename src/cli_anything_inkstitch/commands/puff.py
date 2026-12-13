@@ -71,7 +71,7 @@ def _rails(elem):
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
     from cli_anything_inkstitch.artifact.gate import flatten_path
     subs = split_subpaths(elem.get("d") or "")
-    rails = [flatten_path(s) for s in subs[:2]]
+    rails = [flatten_path(s, per_curve=48) for s in subs[:2]]
     if len(rails) != 2 or any(len(r) < 2 for r in rails):
         return None
     return rails
@@ -97,10 +97,13 @@ def _widths_mm(rails, mm_per_local):
 @click.option("--no-caps", is_flag=True, help="Do not add end caps.")
 @click.option("--no-stop", is_flag=True,
               help="Do not stop the machine before the puff columns.")
+@click.option("--keep-rungs", is_flag=True,
+              help="Keep the columns' own rungs (default: rungs square to the centre line "
+                   "every 1 mm, so curved columns turn smoothly).")
 @click.option("--dry-run", is_flag=True, help="Report the plan; change nothing.")
 @click.pass_context
 def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_caps,
-             no_stop, dry_run):
+             no_stop, keep_rungs, dry_run):
     """3D puff (P8-1): sew these satin columns over foam.
 
     Each column gets the puff settings (0.18 mm spacing, no underlay but one
@@ -117,12 +120,13 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
         raise UserError("give --ids")
     emit(ctx, run_puff(ctx, project_path, wanted, foam_mm=foam_mm, spacing_mm=spacing_mm,
                        cap_depth_mm=cap_depth_mm, no_caps=no_caps, no_stop=no_stop,
-                       dry_run=dry_run, command=f"tools puff --ids {ids_csv}"))
+                       dry_run=dry_run, command=f"tools puff --ids {ids_csv}",
+                       even=not keep_rungs))
 
 
 def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_depth_mm=None,
              no_caps=False, no_stop=False, dry_run=False, command="tools puff",
-             strict=True) -> dict:
+             strict=True, even=True) -> dict:
     """The puff itself (tools puff, tools raise-lettering --style puff).
     strict: raise when no column can be puffed; else report it."""
     from cli_anything_inkstitch.commands.document import _ensure_context, _record_session_change
@@ -186,7 +190,24 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             if any(x["severity"] == "error" for x in f):
                 skipped.append({"id": sid, "reason": f[0]["message"]})
                 continue
+            if even:
+                rungs = pf.even_rungs(rails[0], rails[1], 1.0 / mm_local)
+                if rungs:
+                    f = lambda p: f"{p[0]:.4f},{p[1]:.4f}"  # noqa: E731
+                    # Keep the rails' own curves: flattening them to a polygon
+                    # (12 points a curve) put corners in the rails, and the
+                    # stitches kinked into wedges at every corner (seen on the
+                    # arch). Only the rungs are replaced.
+                    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+                    own = split_subpaths(elem.get("d") or "")[:2]
+                    new_d = " ".join([*(x.strip() for x in own),
+                                      *("M " + " L ".join(f(p) for p in ln) for ln in rungs)])
+                else:
+                    new_d = None
+            else:
+                rungs, new_d = [], None
             columns.append({"id": sid, "elem": elem, "rails": rails, "mm_local": mm_local,
+                            "new_d": new_d, "rungs": len(rungs),
                             "narrowest_mm": round(narrow, 2), "widest_mm": round(wide, 2)})
         if not columns and not strict:
             return {"dry_run": dry_run, "columns": [], "skipped": skipped,
@@ -216,6 +237,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                 else:
                     rec["cap"] = f"{c['id']}{CAP_SUFFIX}{end['end']}"
                     rec["_d"] = pf.cap_d(end["rails"])
+                    rec["_feather"] = end["feather_percent"]
                 c["caps"].append(rec)
                 if rec["cap"]:
                     caps.append(rec["cap"])
@@ -243,7 +265,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
         stop_on = None if (no_stop or not flats) else flats[-1].get("id")
         payload = {
             "dry_run": dry_run, "foam_mm": foam_mm, "spacing_mm": spacing,
-            "columns": [{k: c[k] for k in ("id", "narrowest_mm", "widest_mm")}
+            "columns": [{k: c[k] for k in ("id", "narrowest_mm", "widest_mm", "rungs")}
                         | {"caps": [{k: v for k, v in r.items() if not k.startswith("_")}
                                     for r in c["caps"]]} for c in columns],
             "skipped": skipped, "findings": findings,
@@ -272,6 +294,8 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                         _move_after(elem, anchor)
                         anchor = elem
                     continue
+                if c["new_d"]:
+                    elem.set("d", c["new_d"])
                 for k, v in satin_vals.items():
                     if v == "":
                         elem.attrib.pop(qname(k), None)
@@ -290,7 +314,8 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                     if elem.get("transform"):
                         cap.set("transform", elem.get("transform"))
                     cap.set("style", f"fill:none;stroke:{colour};stroke-width:0.3")
-                    for k, v in cap_vals.items():
+                    for k, v in {**cap_vals, **pf.cap_settings(
+                            spacing, rec.pop("_feather"))}.items():
                         cap.set(qname(k), v)
                     par = anchor_here.getparent()
                     par.insert(par.index(anchor_here) + 1, cap)

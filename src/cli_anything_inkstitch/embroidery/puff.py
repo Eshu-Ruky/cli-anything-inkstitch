@@ -48,7 +48,8 @@ unless noted):
   happen where the inner side of a curve bunches the penetrations.
 * ``random_width_decrease_percent`` (get_split_float_param, two values = one
   per rail, the second for the second subpath; measured): the cap's feather,
-  on its inner rail only.
+  on its outer rail only, past the column's end (Ruky's review of PR 44:
+  Hatch feathers inward, but an inward taper pinched curved stems).
 * ``stop_after`` / ``trim_after``: lib/elements/element.py
   EmbroideryElement.stop_after / trim_after, applied in
   lib/stitch_plan/stitch_plan.py stitch_groups_to_stitch_plan.
@@ -68,8 +69,7 @@ MAX_WIDTH_MM = 7.0            # Hatch: about 7 mm or narrower
 HARD_MAX_WIDTH_MM = 12.0      # Wilcom: about 10-12 mm, machine dependent
 CAP_OVERHANG_MM = 0.5         # Wilcom: about 0.5 mm past the end of the satin
 CAP_DEPTH_MM = 1.5            # starting point, no published number: needs a sew-out
-CAP_TAPER = 0.2               # inner rail pulled in 20 % each side ("narrower further in")
-CAP_FEATHER_PERCENT = 40      # random width decrease on the inner rail ("feathered")
+CAP_FEATHER_PERCENT = 25      # default feather: 0.5 of a 2.0 mm cap, past the end only
 POINTED_END_MM = 1.0          # an end narrower than this is a point, no cap
 
 
@@ -89,9 +89,10 @@ def satin_settings(spacing_mm: float = SPACING_MM) -> dict[str, str]:
     }
 
 
-def cap_settings(spacing_mm: float = SPACING_MM) -> dict[str, str]:
+def cap_settings(spacing_mm: float = SPACING_MM,
+                 feather_percent: float = CAP_FEATHER_PERCENT) -> dict[str, str]:
     """inkstitch:* values for an end cap: no underlay at all, the feather on
-    the inner (second) rail, no stitch shortening (a cap is straight)."""
+    the outer (second) rail past the end, no stitch shortening."""
     return {
         "satin_column": "True",
         "zigzag_spacing_mm": f"{spacing_mm:g}",
@@ -100,7 +101,7 @@ def cap_settings(spacing_mm: float = SPACING_MM) -> dict[str, str]:
         "zigzag_underlay": "False",
         "pull_compensation_mm": "0",
         "short_stitch_distance_mm": "0",
-        "random_width_decrease_percent": f"0 {CAP_FEATHER_PERCENT:g}",
+        "random_width_decrease_percent": f"0 {feather_percent:g}",
     }
 
 
@@ -145,65 +146,155 @@ def _unit(v):
     return (v[0] / n, v[1] / n) if n > 1e-12 else (0.0, 0.0)
 
 
+def _frame(centre, s: float):
+    """Point, unit tangent (along the centre line) and unit normal at arc
+    length s of the centre line (a LineString)."""
+    from shapely.geometry import Point
+    L = centre.length
+    s = min(max(s, 0.0), L)
+    h = min(0.05 * L, 0.25) or 1e-6
+    p = centre.interpolate(s)
+    a = centre.interpolate(max(s - h, 0.0))
+    b = centre.interpolate(min(s + h, L))
+    t = _unit((b.x - a.x, b.y - a.y))
+    return Point(p.x, p.y), t, (-t[1], t[0])
+
+
+def _cross(rail, p, n, reach: float):
+    """Where the normal line through p meets a rail: the hit nearest p."""
+    from shapely.geometry import LineString, Point
+    line = LineString([(p.x - n[0] * reach, p.y - n[1] * reach),
+                       (p.x + n[0] * reach, p.y + n[1] * reach)])
+    hit = LineString(rail).intersection(line)
+    pts = [g for g in getattr(hit, "geoms", [hit]) if isinstance(g, Point)]
+    if not pts:
+        return None
+    q = min(pts, key=lambda g: g.distance(p))
+    return (q.x, q.y)
+
+
 def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
              depth_mm: float = CAP_DEPTH_MM, overhang_mm: float = CAP_OVERHANG_MM,
-             taper: float = CAP_TAPER) -> list[dict]:
+             taper: float = 0.0) -> list[dict]:
     """The two ends of a satin and the cap satin for each.
 
     Each entry: ``end`` ("start" or "end", along rail A), ``width_mm``,
     ``outward`` (unit vector pointing out of the column), ``probe`` (a point
     just outside the end, to see whether another column continues there),
-    and ``rails`` (outer, inner) for the cap, or ``None`` with ``reason``
-    when the end needs no cap (closed rails, a pointed end).
+    ``feather_percent``, and ``rails`` (inner, outer) for the cap, or
+    ``None`` with ``reason`` when the end needs no cap (closed rails, a
+    pointed end).
 
-    The cap's rails both run across the column, so its stitches run along
-    the column and cut the foam on the end edge: the outer rail is the end
-    edge moved ``overhang_mm`` outward, the inner rail lies ``depth_mm`` in
-    along the rails and is pulled in by ``taper`` at both sides.
+    Everything is measured in the column's own frame (Ruky's review of PR
+    44): the tangent T and normal N of its centre line, never global x/y. The
+    cap runs along T from ``depth_mm`` inside the end to ``overhang_mm``
+    past it. Its inner rail is the column's own full width at that depth
+    (where the normal through the centre line meets both rails), so the cap
+    never narrows the column; its outer rail is the end edge moved
+    ``overhang_mm`` out along T. The feather (random shortening on the outer
+    rail only) is sized so the stitch ends scatter between the end edge and
+    the overhang, never inside the column. The first version tapered the
+    inner rail 20 % and took both inner points at the same arc length along
+    each rail; on the curved legs of a U that pinched the column just below
+    the cap. ``taper`` stays for the old behaviour (0 = none).
     """
     from shapely.geometry import LineString
+
+    from cli_anything_inkstitch.embroidery.wide_shapes import centre_line
 
     b = _orient(rail_a, rail_b)
     if _closed(rail_a, 0.05 * uu_per_mm) and _closed(b, 0.05 * uu_per_mm):
         return [{"end": e, "rails": None, "reason": "closed column, no ends"}
                 for e in ("start", "end")]
+    centre = LineString(centre_line(rail_a, b, n=96))
+    L = centre.length
+    depth = min(depth_mm * uu_per_mm, L / 3)
+    o = overhang_mm * uu_per_mm
     out = []
-    la, lb = LineString(rail_a), LineString(b)
-    depth = depth_mm * uu_per_mm
     for end in ("start", "end"):
-        if end == "start":
-            pa, pb = rail_a[0], b[0]
-            d_a, d_b = min(depth, la.length / 3), min(depth, lb.length / 3)
-            qa, qb = la.interpolate(d_a), lb.interpolate(d_b)
-        else:
-            pa, pb = rail_a[-1], b[-1]
-            d_a, d_b = min(depth, la.length / 3), min(depth, lb.length / 3)
-            qa, qb = la.interpolate(la.length - d_a), lb.interpolate(lb.length - d_b)
-        qa, qb = (qa.x, qa.y), (qb.x, qb.y)
+        pa, pb = (rail_a[0], b[0]) if end == "start" else (rail_a[-1], b[-1])
+        s = depth if end == "start" else L - depth
+        p, t, n = _frame(centre, s)
+        inward = t if end == "start" else (-t[0], -t[1])
+        reach = 2 * math.dist(pa, pb) + o
+        qa, qb = _cross(rail_a, p, n, reach), _cross(b, p, n, reach)
         width_mm = math.dist(pa, pb) / uu_per_mm
         mid = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
-        inner_mid = ((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)
-        n = _unit((inner_mid[0] - mid[0], inner_mid[1] - mid[1]))   # inward
         entry = {"end": end, "width_mm": round(width_mm, 2),
-                 "outward": (-n[0], -n[1]),
-                 "probe": (mid[0] - n[0] * 0.3 * uu_per_mm, mid[1] - n[1] * 0.3 * uu_per_mm)}
+                 "outward": (-inward[0], -inward[1]),
+                 "probe": (mid[0] - inward[0] * 0.3 * uu_per_mm,
+                           mid[1] - inward[1] * 0.3 * uu_per_mm)}
         if width_mm < POINTED_END_MM:
             entry.update(rails=None, reason=f"pointed end ({width_mm:.1f} mm)")
             out.append(entry)
             continue
-        o = overhang_mm * uu_per_mm
-        outer = [(pa[0] - n[0] * o, pa[1] - n[1] * o), (pb[0] - n[0] * o, pb[1] - n[1] * o)]
-        inner = [(qa[0] + (qb[0] - qa[0]) * taper, qa[1] + (qb[1] - qa[1]) * taper),
-                 (qb[0] + (qa[0] - qb[0]) * taper, qb[1] + (qa[1] - qb[1]) * taper)]
-        entry["rails"] = (outer, inner)
+        if qa is None or qb is None:
+            entry.update(rails=None, reason="no column frame at the cap depth")
+            out.append(entry)
+            continue
+        outer = [(pa[0] - inward[0] * o, pa[1] - inward[1] * o),
+                 (pb[0] - inward[0] * o, pb[1] - inward[1] * o)]
+        inner = [qa, qb]
+        if taper:
+            inner = [(qa[0] + (qb[0] - qa[0]) * taper, qa[1] + (qb[1] - qa[1]) * taper),
+                     (qb[0] + (qa[0] - qb[0]) * taper, qb[1] + (qa[1] - qb[1]) * taper)]
+        span = (depth + o) / uu_per_mm
+        entry["rails"] = (inner, outer)
+        entry["feather_percent"] = round(100 * overhang_mm / span, 1) if span > 0 else 0.0
         out.append(entry)
     return out
 
 
+def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.0) -> list:
+    """Rungs square to the column's centre line every ``step_mm`` (Ruky's
+    review of PR 44: a curved puff column's stitch angle must turn smoothly,
+    C1, with no seam at the crown of an arch where foam can show).
+
+    The engine pairs the rails by rungs and interpolates between them
+    (lib/elements/satin_column.py rail_indices: a rung is a subpath that
+    meets exactly two others, the rails). Rungs square to one smooth centre
+    line give a stitch direction that turns continuously. A rung that would
+    cross one already kept (the inside of a corner tighter than the column)
+    is dropped, so at a sharp corner the engine turns the stitches itself
+    over the gap: that is the hard angle change a corner needs."""
+    from shapely.geometry import LineString
+
+    from cli_anything_inkstitch.embroidery.wide_shapes import centre_line
+
+    b = _orient(rail_a, rail_b)
+    centre = LineString(centre_line(rail_a, b, n=max(32, int(LineString(rail_a).length
+                                                            / (0.25 * uu_per_mm)))))
+    L = centre.length
+    step = step_mm * uu_per_mm
+    ext = 0.1 * uu_per_mm
+    la, lb = LineString(rail_a), LineString(b)
+    kept, kept_lines = [], []
+    s = 0.5 * step
+    while s < L - 0.25 * step:
+        p, _t, n = _frame(centre, s)
+        reach = 3 * max(la.distance(lb), 1e-6) + 4 * step
+        qa, qb = _cross(rail_a, p, n, reach), _cross(b, p, n, reach)
+        s += step
+        if qa is None or qb is None:
+            continue
+        v = _unit((qb[0] - qa[0], qb[1] - qa[1]))
+        r = [(qa[0] - v[0] * ext, qa[1] - v[1] * ext), (qb[0] + v[0] * ext, qb[1] + v[1] * ext)]
+        line = LineString(r)
+        if line.intersection(la).geom_type != "Point" or \
+                line.intersection(lb).geom_type != "Point":
+            continue
+        if any(line.intersects(k) for k in kept_lines):
+            continue
+        kept.append(r)
+        kept_lines.append(line)
+    return kept
+
+
 def cap_d(rails) -> str:
-    """Path data for a cap satin: the outer rail, then the inner (feathered)
-    rail, both running the same way."""
-    outer, inner = rails
+    """Path data for a cap satin: the inner rail (the column's width at the
+    cap depth), then the outer, feathered rail past the end, both running
+    the same way, and one rung."""
+    inner, outer = rails
     f = lambda p: f"{p[0]:.4f},{p[1]:.4f}"  # noqa: E731
     # one rung across the middle, a little past both rails, so the engine
     # pairs the rails without guessing ("Satin has no rungs" otherwise)
@@ -212,7 +303,7 @@ def cap_d(rails) -> str:
     v = (mi[0] - mo[0], mi[1] - mo[1])
     r0 = (mo[0] - 0.15 * v[0], mo[1] - 0.15 * v[1])
     r1 = (mi[0] + 0.15 * v[0], mi[1] + 0.15 * v[1])
-    return (f"M {f(outer[0])} L {f(outer[1])} M {f(inner[0])} L {f(inner[1])} "
+    return (f"M {f(inner[0])} L {f(inner[1])} M {f(outer[0])} L {f(outer[1])} "
             f"M {f(r0)} L {f(r1)}")
 
 
