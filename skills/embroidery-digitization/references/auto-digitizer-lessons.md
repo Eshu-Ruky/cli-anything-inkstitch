@@ -486,3 +486,16 @@ the reference designs (`docs/evidence/P7-9/`):
 35. **Check the reference shape a gate measures against** (P1-26d): a glyph
     outline built as "first ring outer, the rest holes" had zero area when
     the font listed the counter first, and every bare-fabric gate passed.
+36. **Calibrate a defect threshold on the planner's own designed geometry**
+    (P1-26e): measured as a control, the designed 0.4 mm joint read 0.58 mm
+    deep and a 0.2 mm rail spike 0.79, so the round-number 0.8 mm pinch line
+    let real spikes through (Lora "g" 8 mm). Set the line above the designed
+    case, in the gap the judged examples leave (0.61 benign, 0.70 spike).
+37. **"How many times does a rung cut the rails" is a float tie at a node**
+    (P1-26e): a synthesized rung ends on rail nodes, where two segments meet;
+    shapely can return that one crossing twice. Count points closer than the
+    file's own rounding as one, or a simulator drops a rung the engine keeps.
+38. **A satin piece a few tenths of a millimetre long is a knot** (P1-26e):
+    the engine sews a 0.3 mm foot-serif piece as 15 stitches, mostly locks
+    and underlay, in under 1 mm. Leave such pieces out at small sizes where
+    the bare fabric they leave is negligible.

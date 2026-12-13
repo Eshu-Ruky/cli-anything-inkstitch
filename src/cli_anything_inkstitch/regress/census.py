@@ -27,7 +27,9 @@ judged by eye (docs/evidence/P9-2j/NOTES.md):
 * ``travel_mm``: straight travel between columns that lies on bare cloth (exposed_travel_mm).
 * ``micro``: columns shorter than MICRO_MM along their centre: serif fragments at small sizes
   (Liberation Serif "m" 6 mm: three 0.3 x 0.3 mm foot pieces), each sewn as a few stitches plus its
-  locks. Geometric by definition; counted, not judged.
+  locks. Geometric by definition; counted, not judged. Since P1-26e plan_text leaves such pieces
+  out where that costs next to no bare fabric (glyph_columns.drop_micro_columns), so this counts
+  the ones it had to keep.
 
 Gate outside the ratchet: a letter whose split strokes were joined (``joined``) must sew no folds; any
 that does fails the run as ``joined_folds``, whatever the baseline says.
@@ -51,7 +53,7 @@ from typing import Any, Callable
 CHARS = string.ascii_uppercase + string.ascii_lowercase + string.digits
 SIZES_MM = (8.0, 15.0)
 FAULTS = ("filled", "folds", "pinch_clusters", "bare_pct", "off_pct", "piled", "seams", "fans", "travel_mm", "micro")
-MICRO_MM = 0.5   # a column whose centre line is shorter than this sews a knot of a few stitches, not a satin
+from cli_anything_inkstitch.trace.glyph_columns import MICRO_MM  # noqa: E402  shorter: a knot, not a satin
 # How much a measure may rise before the letter counts as worse. Counts are strict; the areas and the
 # travel carry float noise from planning one glyph (P1-27: the planner is not translation-invariant).
 SLACK = {"filled": 0, "folds": 0, "pinch_clusters": 0, "seams": 0, "fans": 0, "micro": 0,

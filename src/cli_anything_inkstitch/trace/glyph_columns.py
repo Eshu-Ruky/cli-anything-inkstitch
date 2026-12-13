@@ -213,7 +213,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
               merge_joins: bool = False,
               search_junctions: bool = True,
               join_seams: bool = True,
-              clamp_pinches: bool = True) -> list[PlannedLetter]:
+              clamp_pinches: bool = True,
+              drop_micro: bool = True) -> list[PlannedLetter]:
     """Plan `text` (one line) as satin columns, centred on (0, 0), mm, y up.
 
     height_mm is the font's capital height (the sCapHeight in its OS/2
@@ -234,6 +235,9 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     clamp_pinches: a column whose rail spikes into a counter corner across its
     own earlier stitches is pulled back to a joint overlap there
     (clamp_letter_pinches, P1-26a).
+    drop_micro: an open column shorter than MICRO_MM along its centre (a foot-serif
+    fragment at small sizes) is left out where that leaves next to no more bare
+    fabric (drop_micro_columns, P1-26e).
     """
     ac, col = require_planner()
     font_path = with_cap_height(font_path)
@@ -249,7 +253,7 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
                             "a single letter's width comes from its height")
         base = plan_text(font_path, text, height_mm, letter_spacing_pct=0.0,
                          search_junctions=search_junctions, join_seams=join_seams,
-                         clamp_pinches=clamp_pinches)
+                         clamp_pinches=clamp_pinches, drop_micro=drop_micro)
         xs = [p[0] for lt in base for c in lt.contours for p in c]
         letter_spacing_pct = (width_mm - (max(xs) - min(xs))) / gaps / height_mm * 100
     # Layout as the planner's columns.word_columns (advance widths plus spacing, the
@@ -315,6 +319,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = _search_junctions(native, nbox, sh.char, height_mm, spacing, ac, col, options) or planned
         if join_seams and planned.ok:
             planned = _join_text_seams(native, nbox, sh.char, height_mm, spacing, ac, col, planned) or planned
+        if drop_micro and planned.ok:
+            planned = drop_micro_columns(planned)
         if clamp_pinches and planned.ok:
             planned = clamp_letter_pinches(planned)
         out.append(_shifted(planned, shift))
@@ -582,6 +588,50 @@ def recut_pinched_end(pairs, keep_mm: float | None = None, bare=None) -> tuple[l
     if best_key[0] >= base[0]:
         return P, []
     return best, best_moved
+
+
+# Micro columns (P1-26e). At small sizes the planner cuts a slab foot serif into a piece a few tenths
+# of a millimetre long (Liberation Serif "m" 8 mm: three foot pieces 0.22-0.34 mm along the centre,
+# 0.4 mm wide). The engine sews each as a satin of its own, underlay and tie-in and tie-off included:
+# measured 15 needle drops inside 0.37 x 0.81 mm per piece (docs/evidence/P1-26e/), a knot in the
+# cloth rather than a serif. A piece that short can't show its shape in thread at all, so it is left
+# out, where that leaves at most joins.BARE_TOL_MM2 more of the glyph bare (the same allowance every
+# other plan change gets). The census counts what is left as `micro`.
+MICRO_MM = 0.5
+
+
+def drop_micro_columns(planned: PlannedLetter) -> PlannedLetter:
+    """Leave out every open column whose centre line is shorter than MICRO_MM, one at a time, each
+    only if bare fabric grows by no more than joins.BARE_TOL_MM2 and another column remains. Lists
+    the dropped ones in check["micro_dropped"] as [column index in the plan before any was dropped,
+    centre length mm]."""
+    from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, _bare, _outline
+
+    if not any(not c.closed and _centre_length(c) < MICRO_MM for c in planned.columns):
+        return planned
+    outline = _outline(planned.contours)
+    if outline is None:
+        return planned
+    cols = list(planned.columns)
+    orig = list(range(len(cols)))
+    dropped = []
+    k = 0
+    while k < len(cols):
+        c = cols[k]
+        if c.closed or len(cols) < 2 or _centre_length(c) >= MICRO_MM:
+            k += 1
+            continue
+        trial = cols[:k] + cols[k + 1:]
+        if _bare(outline, trial) > _bare(outline, cols) + BARE_TOL_MM2:
+            k += 1
+            continue
+        dropped.append([orig.pop(k), round(_centre_length(c), 3)])
+        cols = trial
+    if not dropped:
+        return planned
+    check = dict(planned.check)
+    check["micro_dropped"] = dropped
+    return PlannedLetter(planned.char, cols, planned.contours, planned.ok, check, planned.error)
 
 
 def clamp_letter_pinches(planned: PlannedLetter) -> PlannedLetter:

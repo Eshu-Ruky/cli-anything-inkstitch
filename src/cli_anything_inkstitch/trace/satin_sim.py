@@ -88,6 +88,27 @@ def _cut_multiple(line, distances):
     return segs + nones
 
 
+# A synthesized rung runs from one rail node to the other, so it meets each rail AT a node, where two
+# of the rail's segments end; shapely can return that one crossing as two points a float apart. The
+# engine's rung test ("ignore the rungs that are cutting a rail multiple times", flattened_sections)
+# reads the path as written (glyph_columns.satin_d: px, 3 decimals, on the page), where the same tie
+# falls whichever way the page position's rounding sends it; on the planner's raw floats it fell the
+# other way for Caladea "X" 8 mm's malformed arm (P1-26e: satin_sim dropped the rung, sewed the
+# doubled-back rail as one section, 23 crossings; the engine kept it and sewed 0, and satin_sim on
+# the written path matched the engine stitch for stitch). Points closer than the writer's rounding
+# are one crossing.
+_SAME_CUT = 0.001 / PX_PER_MM
+
+
+def _distinct(points) -> int:
+    """How many of these points are apart by more than the writer's rounding (_SAME_CUT)."""
+    kept: list = []
+    for p in points:
+        if all(math.dist((p.x, p.y), q) > _SAME_CUT for q in kept):
+            kept.append((p.x, p.y))
+    return len(kept)
+
+
 def sections(left, right):
     """The engine's flattened_sections for a two-rail column with synthesized rungs."""
     from shapely.affinity import scale
@@ -106,7 +127,7 @@ def sections(left, right):
             continue
         rung = scale(LineString([a, b]), 1.1, 1.1)
         x = rung.intersection(both)
-        if isinstance(x, MultiPoint) and len(x.geoms) > 2:
+        if isinstance(x, MultiPoint) and _distinct(x.geoms) > 2:
             continue
         for i, r in enumerate(rails):
             _, on = nearest_points(rung, r)
@@ -227,10 +248,16 @@ def self_crossings(points) -> int:
 # across the earlier ones deep into the pocket (C059 Bold "6"/"9" at 15 mm: 1.62 / 1.16 mm).
 # Crossings are grouped by place (within CLUSTER_MM of each other); a group is a pinch when the
 # two stitch bands that cross in it overlap deeper than PINCH_DEPTH_MM (the narrow side of their
-# overlap, the hulls of the crossing stitches on each side). Calibration in
-# docs/evidence/P1-26a/NOTES.md.
+# overlap, the hulls of the crossing stitches on each side).
+# Calibrated in P1-26e (docs/evidence/P1-26e/NOTES.md; P1-26a's 0.8 was provisional): on a column end
+# butting its own earlier part the measure reads the overlap + 0.18 mm (the earlier band's pull
+# compensation), so the planner's designed joint (joins.KEEP_MM 0.4) reads 0.58 and the same joint
+# with a 0.2 mm rail spike 0.79. Census clusters judged at full size: the deepest seam touch reads
+# 0.61 (Liberation Serif "D" 15 mm), the shallowest spike 0.70-0.72 (Lato Black "Q" 15 mm, Caladea
+# "9" 15 mm unclamped), and 0.8 let two real ones through (Lora "g" 8 mm 0.77: engine 26 -> 3
+# crossings once the clamp saw it). 0.65 sits in that gap.
 CLUSTER_MM = 1.0
-PINCH_DEPTH_MM = 0.8
+PINCH_DEPTH_MM = 0.65
 
 
 def crossing_clusters(points, cluster_mm: float = CLUSTER_MM) -> list[dict]:
@@ -272,8 +299,11 @@ def crossing_clusters(points, cluster_mm: float = CLUSTER_MM) -> list[dict]:
     return sorted(out, key=lambda c: -c["n"])
 
 
-def column_pinches(column, depth_mm: float = PINCH_DEPTH_MM, **kw) -> list[dict]:
-    """The pinch clusters of one planned column (crossing_clusters deeper than depth_mm)."""
+def column_pinches(column, depth_mm: float | None = None, **kw) -> list[dict]:
+    """The pinch clusters of one planned column (crossing_clusters deeper than depth_mm, by default
+    PINCH_DEPTH_MM as it is when called)."""
+    if depth_mm is None:
+        depth_mm = PINCH_DEPTH_MM
     pts = stitches(column.left, column.right, **kw)
     return [c for c in crossing_clusters(pts) if c["depth_mm"] > depth_mm]
 
