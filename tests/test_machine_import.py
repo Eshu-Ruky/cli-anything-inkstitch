@@ -767,3 +767,143 @@ class TestP810dEngine:
         assert len(_paths(tree_off, "satin")) == len(_paths(tree_on, "satin")) + 3
         # measured 696 mm off, 879 on
         assert on > off + 100
+
+
+# ---- P8-10e: corners, hooks ---------------------------------------------------
+
+class TestCornerSplitRule:
+    """lib/elements/satin_column.py do_satin: an engine satin's rows go a ->
+    b -> next a, each reversing against the one before (or, in an open
+    zigzag underlay, turning the same way every row). One row at about a
+    right angle between two runs of reversing rows is where the file turned
+    from one column into another (DejaVu's L: stem, then foot); 16 of 17
+    such joints on the labelled corpus were column boundaries."""
+
+    def _run(self):
+        # DejaVu's L as the file sews it: the stem's rows run across x; at
+        # its last needle point the foot starts, rows across y, so the one
+        # row between them is square to both
+        stem = _zig((15.0, 1.0), (15.0, 13.2), width=1.7, step=0.35)
+        x0, y0 = stem[-1]
+        foot = [(x0 + 0.175 * (k // 2) * 2, y0 if k % 2 == 0 else y0 - 1.1)
+                for k in range(1, 34)]
+        return stem, foot, stem + foot
+
+    def test_corner_splits_the_columns(self):
+        stem, foot, run = self._run()
+        sats = [o for o in mi.classify_run(run) if o.kind == "satin"]
+        assert len(sats) == 2
+        # no rung of the stem runs along y (the foot's direction)
+        assert all(abs(r.dir[0]) > 0.9 for r in sats[0].rows)
+
+    def test_control_without_the_rule_merges_them(self, monkeypatch):
+        monkeypatch.setattr(mi, "SPLIT_CORNERS", False)
+        _s, _f, run = self._run()
+        assert sum(o.kind == "satin" for o in mi.classify_run(run)) == 1
+
+    def test_open_zigzag_is_not_cut(self, monkeypatch):
+        # underlay rows at 45 deg either side: every joint turns ~90 deg,
+        # none of them is between two reversals
+        pts = [(1.2 * k, 0.0 if k % 2 == 0 else 1.2) for k in range(20)]
+        on = [(p.i0, p.i1) for p in mi.segment(pts) if p.kind == "zigzag"]
+        monkeypatch.setattr(mi, "SPLIT_CORNERS", False)
+        assert on == [(p.i0, p.i1) for p in mi.segment(pts) if p.kind == "zigzag"]
+        assert len(on) == 1 and on[0][1] - on[0][0] >= 17
+
+
+class TestHookRules:
+    """The stitch that arrives at a column (lib/elements/satin_column.py
+    to_stitch_groups -> connect_and_add) can read as its first row."""
+
+    def test_end_row_in_extra_stitches_is_not_a_rung(self, monkeypatch):
+        """satin_column.py _get_split_points_default: a row is cut into
+        pieces only when longer than max_stitch_length, and the way back
+        takes the same count; a first row sewn as two stitches, no longer than
+        single-stitch rows after it, is a running line, not a rung."""
+        col = _zig((0, 0), (10, 0), width=3.0, step=0.2)
+        hook_start = (col[0][0] + 0.3, -col[0][1] * 0.6)
+        mid = ((hook_start[0] + col[0][0]) / 2, (hook_start[1] + col[0][1]) / 2)
+        run = [hook_start, mid] + col
+        seq = mi.recognize_block([run], [(False, False)])
+        s = next(o for o in seq if o.kind == "satin")
+        assert s.rows[0].a == col[0]
+        monkeypatch.setattr(mi, "TRIM_PIECES", False)
+        seq = mi.recognize_block([run], [(False, False)])
+        s = next(o for o in seq if o.kind == "satin")
+        assert s.rows[0].a == hook_start
+
+    def test_fit_past_hook_leaves_a_plain_fit_alone(self, monkeypatch):
+        """The retry runs only when the plain fit fails (McKenzie's closed
+        columns: TestP810eEngine); where the plain fit works it changes
+        nothing."""
+        col = _zig((0, 0), (20, 0), width=3.0, step=0.2)
+        ul = _line((0.5, -1.0), (19.5, -1.0)) + _line((19.5, 1.0), (1.5, 1.0))
+        run = ul + col
+        seq = mi.recognize_block([run], [(False, False)])
+        s = next(o for o in seq if o.kind == "satin")
+        monkeypatch.setattr(mi, "FIT_PAST_HOOK", False)
+        seq_off = mi.recognize_block([run], [(False, False)])
+        s_off = next(o for o in seq_off if o.kind == "satin")
+        # the plain fit already handles this column (P8-10c); the retry
+        # must not change it
+        assert [k for k, _ in s.ul_model] == [k for k, _ in s_off.ul_model] == ["contour"]
+
+
+DEJAVU_ALEXANDER = REPO / "docs" / "evidence" / "P8-10e" / "dejavu_ALEXANDER.dst"
+
+
+def _ex_mi_best(file_path, resew_path):
+    """Excess + missing at the best of the 3 x 3 one-DST-step shifts around
+    the bounding-box match (P8-10e: one step of difference in the box corner
+    read as 1.4 m on wide_shape)."""
+    steps = (-0.1, 0.0, 0.1)
+    return min(_unmatched_mm(file_path, resew_path, (dx, dy))
+               + _unmatched_mm(resew_path, file_path, (-dx, -dy))
+               for dx in steps for dy in steps)
+
+
+@needs_binary
+class TestP810eEngine:
+    def _ways(self, path, tmp_path, name):
+        tree, _p, _r = _import(path)
+        r = _resew(tree, tmp_path, name)
+        return _ex_mi_best(path, r), tree
+
+    def test_best_shift_measure_controls(self):
+        f = BASE / "cap_logo" / "cap_logo.dst"
+        # the file against itself: only the floor (stitches after jumps)
+        base = _ex_mi_best(f, f)
+        assert _unmatched_mm(f, f) + _unmatched_mm(f, f) == base
+        # another design is far off
+        assert _ex_mi_best(f, BASE / "round_patch" / "round_patch.dst") > base + 5000
+
+    def test_corner_split_reaches_the_engine(self, tmp_path, monkeypatch):
+        on, tree_on = self._ways(DEJAVU_ALEXANDER, tmp_path, "on")
+        monkeypatch.setattr(mi, "SPLIT_CORNERS", False)
+        off, tree_off = self._ways(DEJAVU_ALEXANDER, tmp_path, "off")
+        assert len(_paths(tree_on, "satin")) == len(_paths(tree_off, "satin")) + 3
+        # measured 545 mm with the rule, 583 without
+        assert off > on + 20
+
+    def test_fit_past_hook_reaches_the_engine(self, tmp_path, monkeypatch):
+        ns = "{http://inkstitch.org/namespace}contour_underlay"
+        sf = TestP810cEngine._short_first_rungs
+        on, tree_on = self._ways(MCKENZIE, tmp_path, "on")
+        monkeypatch.setattr(mi, "FIT_PAST_HOOK", False)
+        off, tree_off = self._ways(MCKENZIE, tmp_path, "off")
+        contour = [sum(p.get(ns) == "True" for p in _paths(t, "satin"))
+                   for t in (tree_on, tree_off)]
+        # measured 25 of 26 satins with their contour underlay, 19 without
+        assert contour[0] >= contour[1] + 5
+        assert sf(tree_on) < sf(tree_off)
+        # measured 895 mm with the rule, 906 without
+        assert off > on
+
+    def test_extra_pieces_trim_reaches_the_engine(self, tmp_path, monkeypatch):
+        on, tree_on = self._ways(CHRISTOPHER, tmp_path, "on")
+        monkeypatch.setattr(mi, "TRIM_PIECES", False)
+        off, tree_off = self._ways(CHRISTOPHER, tmp_path, "off")
+        assert TestP810cEngine._short_first_rungs(tree_on) < \
+            TestP810cEngine._short_first_rungs(tree_off)
+        # measured 635 mm with the rule, 658 without
+        assert off > on + 10
