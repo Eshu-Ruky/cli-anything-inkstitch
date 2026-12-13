@@ -1626,3 +1626,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the old measure aligned by bounding-box corner; one dropped stitch moved it 0.1 mm and a design read 1.4 m worse; most of the old 93.7 m total was misalignment. The connector drop never ran where the connector itself broke the underlay fit.
 - Follow-up tasks added to ROADMAP: none (remaining leftovers have no signal in the file; listed in the P8-10e line)
 - Needs Ruky to test on a machine?: no
+
+### P1-27a, P1-26d — planner float ties removed; last census pinches fixed
+- Date / agent: 2026-12-13 / Claude Code (thread "Fix remaining lettering pinches and ties")
+- Branch / PR: `claude/project-thread-7alm5v` / PR #69
+- Status: done (P1-26a closed with it; leftovers in P1-26e)
+- What changed: P1-27a: `autostrokes.medial_axis` numbers Voronoi vertices by position on a 0.1 µm grid (coincident ones merged, far ones dropped) and the graph walks are sorted; `_edge_dir_at` breaks a corner tie across the stroke; `columns._simplify` breaks near-equal errors by place. P1-26d: `glyph_columns.recut_pinched_end` (third try in `clamp_letter_pinches`); `_tuck_butting_ends` names the end -1 (stale index when both ends were tucked); `joins._outline` builds the glyph like `glyph_polygon`; the join gate refuses a joined column that folds. Census baseline rebuilt. Two tests moved letters (join test: DejaVu Serif "f" 15 mm; stacked test: "Q").
+- How it was verified: every census letter planned under all eight nudges and compared whole (rails to 1e-6): 0 move (was 467). Tie controls in tests/test_float_ties.py fail on main. Engine (raw plan): Lato Black "Q" 8 mm 82 → 15 crossings, 15 mm 199 → 66, deepest cluster 1.16 → 0.19 and 1.30 → 0.71 mm, satin_sim matched all four; engine differential in tests/test_pinch_recut.py. Census against main's own plan: folds 1998 → 1846, filled 93 → 92, pinch clusters 3 → 0; 0 letters worse than the new ratchet. Full suite passed; CI 4/4 green.
+- Lessons / gotchas for future agents: a graph walked in the order a geometry library numbered it inherits that library's float noise. Trace return values with a tolerance to find a tie; line tracing stops at harmless reorderings. Rank candidate fixes by bare fabric before crossings (a gap crosses nothing). Caladea "X" was a satin_sim miss: the engine never sewed that pinch. Check a gate's outline has area: Lato Black lists the Q's counter first and every bare gate on it passed.
+- Follow-up tasks added to ROADMAP: P1-26e (0.8 mm calibration, `micro`, satin_sim vs engine on a malformed column)
+- Needs Ruky to test on a machine?: no

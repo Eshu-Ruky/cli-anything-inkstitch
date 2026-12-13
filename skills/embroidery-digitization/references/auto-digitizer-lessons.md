@@ -470,3 +470,19 @@ the reference designs (`docs/evidence/P7-9/`):
 31. **The engine's split counts are a fingerprint** (P8-10e): a satin row is
     cut only by length and the way back reuses the count, so a row cut into
     more pieces than a longer one-stitch row beside it came from elsewhere.
+32. **Number geometry by position before deciding on it** (P1-27a): the
+    planner walked its medial axis in Qhull's vertex order, which a 1e-12
+    nudge reshuffles, and junctions resolved in that order cut letters
+    differently. Number on a grid well above float noise; give every
+    "pick the nearest/worst" over equal-by-construction values (a corner,
+    a straight edge) a geometric tie-break. With that, lesson 26's
+    per-machine noise went away (467 letters → 0).
+33. **A column end that comes back to its own start ends along the start's
+    edge** (P1-26d): Lato Black "Q"'s last rung was cut 9 degrees off the
+    start's edge and the bands crossed 1 mm deep. Re-cut it on that edge,
+    plus the joint overlap.
+34. **Rank fixes by bare fabric before crossings** (P1-26d): a gap crosses
+    nothing, so "fewest crossings" picks the try that opens the widest wedge.
+35. **Check the reference shape a gate measures against** (P1-26d): a glyph
+    outline built as "first ring outer, the rest holes" had zero area when
+    the font listed the counter first, and every bare-fabric gate passed.
