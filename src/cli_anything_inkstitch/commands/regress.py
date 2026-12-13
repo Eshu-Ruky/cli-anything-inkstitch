@@ -136,8 +136,12 @@ def versus_cmd(ctx, results, out_dir, no_images, as_json):
                    "without it each letter is planned once.")
 @click.option("--accept-worse", is_flag=True,
               help="With --update, also take the letters that got worse (a deliberate re-baseline).")
+@click.option("--jobs", type=click.IntRange(min=0), default=0, show_default=True,
+              help="Worker processes, one font and size each (0: one per CPU; 1: plan in turn). "
+                   "The result is the same either way.")
 @click.pass_context
-def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, update, envelope, accept_worse):
+def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, update, envelope, accept_worse,
+               jobs):
     """Letter census: plan every letter of a fixed font list as satin and fail any letter that got
     worse than the ratchet file.
 
@@ -160,7 +164,7 @@ def census_cmd(ctx, fonts, sizes, chars, baseline_path, out_path, sheets_dir, up
     base_path = Path(baseline_path) if baseline_path else K.BASELINE
     as_json = (ctx.obj or {}).get("json")
     log = None if as_json else (lambda s: click.echo(s, err=True))
-    doc = K.run_census(log=log, keep_plans=bool(sheets_dir), jitter=update or envelope, **kw)
+    doc = K.run_census(log=log, keep_plans=bool(sheets_dir), jitter=update or envelope, jobs=jobs or None, **kw)
     base = K.load(base_path)
     res = K.compare(base, doc)
     res["missing"] = doc["missing"]

@@ -20,7 +20,10 @@ Everything here is geometry, in mm, y up. `ops/columns.py` turns pairs into clic
 
 from __future__ import annotations
 
+import functools
 import math
+import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -226,23 +229,53 @@ class _Flatten:
         self.Pen = Pen
 
 
+# Opening a font re-parses its tables (cmap, glyf): ~10% of a census run went to opening the same
+# file again for every letter. One parsed font per file is kept, keyed by path, mtime and size so an
+# edited file is read again; a lock serialises the lazy table loads (the artifact server plans from
+# request threads). Glyphs are cached in font units, before scaling, so the result is bit-identical
+# to drawing the glyph afresh (the flattening below never depends on the scale).
+_FONT_LOCK = threading.RLock()
+
+
+def font_key(font_path: str | Path) -> tuple[str, int, int]:
+    st = os.stat(font_path)
+    return str(font_path), st.st_mtime_ns, st.st_size
+
+
+@functools.lru_cache(maxsize=16)
+def _open_font(key: tuple[str, int, int]):
+    from fontTools.ttLib import TTFont
+
+    return TTFont(key[0], fontNumber=0)
+
+
+@functools.lru_cache(maxsize=8192)
+def _glyph_units(key: tuple[str, int, int], char: str) -> tuple[tuple[np.ndarray, ...], float, float]:
+    """(contours, advance, capital height), all in font units; ValueError as glyph_outline."""
+    name = Path(key[0]).name
+    with _FONT_LOCK:
+        f = _open_font(key)
+        gs, cmap = f.getGlyphSet(), f.getBestCmap()
+        if ord(char) not in cmap:
+            raise ValueError(f"{name} has no glyph for {char!r}")
+        cap = getattr(f["OS/2"], "sCapHeight", 0) or 0
+        if not cap:
+            raise ValueError(f"{name} doesn't say how tall its capitals are")
+        fl = _Flatten()
+        gs[cmap[ord(char)]].draw(fl.Pen(gs))
+        adv = f["hmtx"][cmap[ord(char)]][0]
+    contours = tuple(np.array(c, float) for c in fl.contours if len(c) >= 3)
+    for c in contours:
+        c.flags.writeable = False
+    return contours, adv, cap
+
+
 def glyph_outline(font_path: str | Path, char: str, height_mm: float) -> tuple[list[np.ndarray], float, float]:
     """The character's contours in mm (origin at the glyph's origin, y up), scaled so the font's
     capital height is `height_mm` (ES's lettering Height). Returns (contours, advance_mm, scale)."""
-    from fontTools.ttLib import TTFont
-
-    f = TTFont(str(font_path), fontNumber=0)
-    gs, cmap = f.getGlyphSet(), f.getBestCmap()
-    if ord(char) not in cmap:
-        raise ValueError(f"{Path(font_path).name} has no glyph for {char!r}")
-    cap = getattr(f["OS/2"], "sCapHeight", 0) or 0
-    if not cap:
-        raise ValueError(f"{Path(font_path).name} doesn't say how tall its capitals are")
+    contours, adv, cap = _glyph_units(font_key(font_path), char)
     k = height_mm / cap
-    fl = _Flatten()
-    gs[cmap[ord(char)]].draw(fl.Pen(gs))
-    contours = [np.array(c, float) * k for c in fl.contours if len(c) >= 3]
-    return contours, f["hmtx"][cmap[ord(char)]][0] * k, k
+    return [c * k for c in contours], adv * k, k
 
 
 # ---------------------------------------------------------------- centrelines
@@ -2216,12 +2249,11 @@ BUILTIN = {"lato black": {(1451, 1547): LATO_BLACK_2, (1457, 1512): LATO_BLACK_1
 
 def font_fingerprint(font_path: str | Path) -> tuple[int, int]:
     """(capital height, H's advance) in font units: tells versions of a font apart."""
-    from fontTools.ttLib import TTFont
-
-    f = TTFont(str(font_path), fontNumber=0)
-    cmap = f.getBestCmap()
-    h = cmap.get(ord("H"))
-    return int(getattr(f["OS/2"], "sCapHeight", 0) or 0), int(f["hmtx"][h][0]) if h else 0
+    with _FONT_LOCK:
+        f = _open_font(font_key(font_path))
+        cmap = f.getBestCmap()
+        h = cmap.get(ord("H"))
+        return int(getattr(f["OS/2"], "sCapHeight", 0) or 0), int(f["hmtx"][h][0]) if h else 0
 
 
 def builtin_strokes(font: str, font_path: str | Path | None = None) -> dict[str, list[Stroke]]:

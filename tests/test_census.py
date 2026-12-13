@@ -190,6 +190,7 @@ class TestCensusOfOwnFonts:
     """The fixture fonts ship with the repo, so this runs everywhere: every letter of them, at both
     census sizes, is no worse than the committed ratchet file."""
 
+    @pytest.mark.slow
     def test_no_letter_got_worse(self):
         from cli_anything_inkstitch.regress import census as K
         own = tuple(f for f in K.FONTS if (K._REPO_FONTS / f).exists())
@@ -199,3 +200,24 @@ class TestCensusOfOwnFonts:
         res = K.compare(base, K.run_census(fonts=own))
         assert res["ok"], K.format_report(res)
         assert not res["new"]
+
+
+@needs_planner
+def test_worker_processes_give_the_same_census_as_planning_in_turn():
+    """run_census(jobs=N) plans each font and size in its own process; the result must be the one
+    planning in turn gives, plans included, in the same order."""
+    import numpy as np
+    from cli_anything_inkstitch.regress import census as K
+    kw = dict(fonts=("Lato-Regular.ttf", "Lato-Black.ttf"), sizes=(8.0, 15.0), chars="Bo6", keep_plans=True)
+    one, two = K.run_census(jobs=1, **kw), K.run_census(jobs=2, **kw)
+    assert list(one["fonts"]) == list(two["fonts"])
+
+    def same(a, b):
+        if isinstance(a, dict):
+            return list(a) == list(b) and all(same(a[k], b[k]) for k in a)
+        if isinstance(a, (list, tuple)):
+            return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        if isinstance(a, np.ndarray):
+            return np.array_equal(a, b)
+        return a == b
+    assert same(one, two)

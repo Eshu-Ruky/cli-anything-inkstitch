@@ -44,7 +44,7 @@ jobs:
         run: (sudo apt-get update -q && sudo apt-get install -y --no-install-recommends fonts-urw-base35) || true
 
       - name: Run tests
-        run: pytest -v
+        run: pytest -v -n auto
 
   test-windows:
     # Exercises Windows path handling (binary discovery, the "→.svg" font
@@ -76,4 +76,4 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run tests
-        run: pytest -v
+        run: pytest -v -n auto
