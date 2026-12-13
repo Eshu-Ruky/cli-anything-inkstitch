@@ -1496,3 +1496,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: don't plan or wait on sew-outs in this repo's threads; the software side of each is already done.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: in the other project
+
+### P9-1a, P9-1b, P9-1c — MCP tool hints, batch tool, HTTP transport
+- Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
+- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Status: done
+- What changed: (a) `mcp_effects.py` derives `readOnlyHint`/`destructiveHint` from a static walk of each command's call graph; `mcp tools` shows `annotations` and the `effect` that decided it. (b) `batch` tool in `mcp_server.py`: pre-checked calls, byte-for-byte rollback of project JSON + SVG on failure, history folded to one multi entry (`history.fold_new_entries`); `session undo/redo` walk multis with metadata parts; the artifact editor's undo refuses them like a top-level metadata entry. (c) `mcp serve --transport http` (Streamable HTTP, uvicorn), bearer token required on any non-loopback host.
+- How it was verified: tests/test_mcp_effects.py (15 read-only commands change no file, 6 writers change the project, synthetic commands with known answers incl. a positional `mutate`), tests/test_mcp_batch.py (one-by-one control needs 2 undos, the batch 1; failing third call leaves both files identical; refused tools), tests/test_mcp_http.py (real client over HTTP; 401 without/with wrong token, 200 with it; tokenless control 200; 0.0.0.0 without token refuses to start).
+- Lessons / gotchas for future agents: "records history" alone is the wrong test for read-only: `session undo` records none and writes, font/brand/style commands write files outside the project, and `open_project` contains `proj.save()` under `if mutate:`, so a naive walk calls every command a writer. Scratch files in a function's own tempfile dir and the schema cache fill are not effects.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P8-3a — bootstrap schema refused underlay params on gradient fills
+- Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
+- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Status: done
+- What changed: `schema/extract.py param_table` mines every param of each bootstrap stitch type, not only the hand-listed ones; `bootstrap._with_engine_params` adds the missing ones with their mined contract; `engine_params.json` regenerated (`schema extract --write-clamp-table`). The bootstrap `schema_warning` and doctor/skill text no longer say it refuses most params.
+- How it was verified: tests/test_engine_param_table.py (bootstrap params ⊇ extracted, per type), tests/test_gradient.py (bootstrap accepts `fill_underlay` on linear_gradient_fill, fails on the old table; engine differential: underlay true vs false via `params set`).
+- Lessons / gotchas for future agents: only installs without the engine source hit this; on the dev container the extracted schema hides bootstrap gaps, so test bootstrap behaviour by patching `load_schema` to `bootstrap_schema()`.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
