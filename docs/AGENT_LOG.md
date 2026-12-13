@@ -1399,7 +1399,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-1b, P8-1c, P8-5a, P8-5b — Ruky's review of PR #44
 - Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 8 thread)
-- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Branch / PR: `claude/project-thread-d125u1` / PR #48
 - Status: done
 - What changed: (1) puff end caps in the column's own frame: inner rail on the centre-line normal at the cap depth, full width; only the outer rail, 0.5 mm past the open end, feathered (`0 25`). (2) `tools puff` rebuilds rungs every 1 mm square to the centre line (rails kept as drawn; `--keep-rungs`). (3a) `tools carve --emboss` measures the longest float on the engine's plan, warns over 8.0 mm in Ruky's words, notes under 3.0 mm, `--split-floats` adds split lines until ≤ 7.5 mm. (3b) export and previews knock out fills under later covering fills with a 0.5-0.8 mm underlap on a copy (`export_knockout.py`, `overlap.export_knockouts`), `--knockout false` / `--overlay` / `data-cli-overlay`.
 - How it was verified: tests/test_puff.py (arch: worst stitch-to-stitch turn < 3°, a third of a control with a skewed crown rung; caps cut past the end and feathered only outside; curved rails kept), tests/test_texture.py (float control 4.0 mm without emboss; 16 mm measured, 7 mm after split, split adds 20+ penetrations inside), tests/test_export_knockout.py (rule tests; engine: the under fill's block spans 30 → 20.5 mm, design file byte-identical, off == overlay). Whole-plan renders of puff_demo and PUFF lettering looked at: no pinch at the U's legs, no crown seam.
@@ -1409,7 +1409,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P8-1d — Ruky's 2nd review of the puff sheet
 - Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 8 thread)
-- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Branch / PR: `claude/project-thread-d125u1` / PR #48
 - Status: done
 - What changed: `tools puff`: joins extend the joining column 0.8 mm (`extend_end`, rail curves kept) and order it before the column it runs into (`sew_order`, `_bars_before_stems`); `continues` (end edge + same direction within 35°) separates the satin router's cuts of one stroke from real junctions; caps 0.28 mm, no feather, inserted before their column; columns over 10 mm get the jittered split (`split_settings`), hard limit 20 mm.
 - How it was verified: tests/test_puff.py engine: a T's stem reaches y 13.2 (0.8 into the bar) and the bar's stitches come last; cap outer ends on one line (x < 4.55) at a 0.28 mm median gap, cap before column; a 14 mm column has 100+ interior cut points over 12+ half-mm bands, longest stitch < 7.5 mm. PUFF whole line and P junction zoom looked at; trims 12 before and after.
