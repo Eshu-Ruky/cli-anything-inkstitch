@@ -525,7 +525,8 @@ Machine-embroidery digitizing with Ink/Stitch. Every tool is one command of the
 `cli-anything-inkstitch` CLI and returns its --json payload; a failing command
 returns isError with the CLI's error body and stderr.
 
-Typical flow: document_open (creates the project file; pass its path as
+Typical flow: doctor (engine, schema, debug files; `smoke: true` exports a test
+fill) -> document_open (creates the project file; pass its path as
 `project` on later calls, unless the server was started with --project) ->
 schema_extract once if a payload mentions the bootstrap schema -> element_list
 -> params_set / tools_* -> document_set_fabric (underlay, pull compensation and
