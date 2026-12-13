@@ -1616,3 +1616,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: an engine satin never has a separate turn stitch between rows, so one is a boundary every time. The P8-10a halves join passed its one-file test and was wrong 43 of 45 times on the labelled corpus; no file signal separates real halves from two columns.
 - Follow-up tasks added to ROADMAP: P8-10e
 - Needs Ruky to test on a machine?: no
+
+### P8-10e — corner split, first-row split counts, underlay fit past the hook; re-sew measure alignment
+- Date / agent: 2026-12-13 / Claude Code (thread "Finish machine-import leftovers")
+- Branch / PR: `claude/project-thread-8u9hlc` / PR #68
+- Status: done
+- What changed: `machine_import._split_at_corners` (a near-square row between two reversing runs), `_trim_extra_pieces` (first row sewn in more stitches than the engine splits a row, satins with no fitted underlay), `_fit_past_connector` (underlay fit retried without the connector row, kept only if that row is then dropped); flags `SPLIT_CORNERS`, `TRIM_PIECES`, `FIT_PAST_HOOK`. New re-sew measure docs/evidence/P8-10e/regress.py: best of nine one-step shifts instead of the bounding-box corner.
+- How it was verified: P8-10c's labelled corpus rebuilt (P8-10d state reproduced exactly). Labels: foreign rows 205 → 151, first-row hooks 146 → 123, satins 521 → 525; underlay-off copies merged 84 → 72. 21 files (new measure): 36.3 → 36.0 m, thread ratio error 0.858 → 0.795, holes 46 → 35; each rule off alone in the evidence. Engine differentials (DejaVu ALEXANDER, McKenzie, Christopher) and measure controls in tests/test_machine_import.py. Whole-design rail figures. Evidence docs/evidence/P8-10e.
+- Lessons / gotchas for future agents: the old measure aligned by bounding-box corner; one dropped stitch moved it 0.1 mm and a design read 1.4 m worse; most of the old 93.7 m total was misalignment. The connector drop never ran where the connector itself broke the underlay fit.
+- Follow-up tasks added to ROADMAP: none (remaining leftovers have no signal in the file; listed in the P8-10e line)
+- Needs Ruky to test on a machine?: no

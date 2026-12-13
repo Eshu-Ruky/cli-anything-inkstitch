@@ -459,3 +459,14 @@ the reference designs (`docs/evidence/P7-9/`):
     satin halves join passed its one-file test and was wrong 43 of 45 times
     on the labelled corpus. Ties, shared cut points and the run between all
     failed to separate them; Ruky turned the join off on the 43:2 count.
+29. **Check the measure before believing a regression** (P8-10e): a 1.4 m
+    loss from dropping one stitch was the measure moving its origin 0.1 mm.
+    A measure that aligns by an extreme point (a bounding-box corner) moves
+    with any change at the extreme; align by the best small shift instead.
+30. **A rule can fail to fire because the defect hides its input** (P8-10e):
+    the connector drop needed a fitted underlay, and the connector itself
+    broke the fit. Retry the fit without the suspect, and keep the result
+    only if the original rule then removes the suspect.
+31. **The engine's split counts are a fingerprint** (P8-10e): a satin row is
+    cut only by length and the way back reuses the count, so a row cut into
+    more pieces than a longer one-stitch row beside it came from elsewhere.

@@ -321,7 +321,8 @@ def segment(pts) -> list[Piece]:
             else:
                 break
         found = False
-        for part in (q for p in _split_at_turns(rows, turns)
+        for part in (q for c in _split_at_corners(rows)
+                     for p in _split_at_turns(c, _count_turns(c) if len(c) < len(rows) else turns)
                      for q in _split_column_breaks(p, _count_turns(p))):
             part = _trim_ends(part)
             pt = turns if len(part) == len(rows) else _count_turns(part)
@@ -397,6 +398,39 @@ def _row_like(r: Stroke, ref: Stroke) -> bool:
     return 0.25 * ref.length <= r.length <= END_ROW_MAX_RATIO * ref.length + END_ROW_SLACK_MM
 
 
+def _pieces(r: Stroke) -> int:
+    """Stitches the row was sewn in."""
+    return r.i1 - r.i0
+
+
+# P8-10e: a hook the underlay fit cannot remove (no fitted underlay to show
+# where the connector starts). The engine cuts a satin row into pieces only
+# when it is longer than max_stitch_length_mm, evenly
+# (lib/elements/satin_column.py do_satin -> _get_split_points_default ->
+# running_stitch.split_segment_even_dist), and the way back to the next
+# rung reuses that row's count (split_segment_even_n). So beside rows sewn
+# as one stitch, a first row sewn as two or more and no longer than the row
+# two on is not a rung: it is a running line (travel, a hand run's end)
+# that reversed into the column. Measured on the labelled corpus (19
+# designs with and without underlay, satins with no fitted underlay): it
+# drops 32 first rows, 29 from another element and 3 lock stitches sewn
+# over the column's start (labelled the column's own; the engine adds its
+# ties again), no rung.
+# Last rows are left alone: there a split end rung is real (wide_shape's
+# last rung, 3 pieces) and the leaving stitch already has END_ROW_MAX_RATIO.
+TRIM_PIECES = True
+
+
+def _extra_pieces(r: Stroke, nb: Stroke, ref: Stroke) -> bool:
+    """r (a first row) is sewn in more stitches than its neighbour and the
+    row two on, both one stitch, and is no longer than the row two on."""
+    if not TRIM_PIECES:
+        return False
+    n = _pieces(r)
+    return n > 1 and _pieces(nb) == 1 and _pieces(ref) == 1 \
+        and r.length <= ref.length + END_ROW_SLACK_MM
+
+
 def _trim_ends(rows: list) -> list:
     """The stitch that arrives at a column (travel from the underlay's end, a
     tie) can reverse against the first row and so join the zigzag; it then
@@ -406,6 +440,13 @@ def _trim_ends(rows: list) -> list:
         rows = rows[1:]
     while len(rows) >= 3 and not _row_like(rows[-1], rows[-3]):
         rows = rows[:-1]
+    return rows
+
+
+def _trim_extra_pieces(rows: list) -> list:
+    """Drop first rows sewn in more stitches than the engine would."""
+    while len(rows) >= 3 and _extra_pieces(rows[0], rows[1], rows[2]):
+        rows = rows[1:]
     return rows
 
 
@@ -475,6 +516,39 @@ def _split_at_turns(rows, turns) -> list[list]:
             out.append([b])
         else:
             out[-1].append(b)
+    return out
+
+
+# P8-10e: the rows of an engine satin reverse against each other: do_satin
+# sews a, b, then the next a (lib/elements/satin_column.py do_satin), so
+# consecutive rows point opposite ways up to the zigzag's slant; the open
+# zigzag of an underlay (do_zigzag_underlay) turns the same large angle at
+# every row. A single row at about a right angle (turn under ~110 deg)
+# between two reversals is neither: it is the step from one column into
+# another sewn on from its corner (DejaVu's L: stem, then foot; E and Z
+# arms), which segment() took in as an open-zigzag row. Measured on every
+# joint inside imported satins of the labelled corpus (19 designs with and
+# without underlay): 16 such joints between two source columns, 3 at a
+# column end, 1 inside one column (0.11). CORNER_DOT sits in the gap: the
+# boundary joints measured -0.31..0.30, every other non-reversing joint
+# -0.39 and below.
+SPLIT_CORNERS = True
+CORNER_DOT = -0.35
+
+
+def _split_at_corners(rows) -> list[list]:
+    """Cut a zigzag before a row square to the one before, where the rows
+    either side of that joint reverse."""
+    if not SPLIT_CORNERS or len(rows) < 3:
+        return [rows]
+    rev = [_dot(a.dir, b.dir) < REVERSAL_COS for a, b in pairwise(rows)]
+    out = [[rows[0]]]
+    for i in range(1, len(rows)):
+        if _dot(rows[i - 1].dir, rows[i].dir) > CORNER_DOT \
+                and (i < 2 or rev[i - 2]) and (i >= len(rev) or rev[i]):
+            out.append([rows[i]])
+        else:
+            out[-1].append(rows[i])
     return out
 
 
@@ -1187,6 +1261,31 @@ def _drop_underlay_connector(host: Obj, end) -> bool:
     return True
 
 
+FIT_PAST_HOOK = True
+
+
+def _fit_past_connector(host: Obj, pts):
+    """P8-10e: fit_satin_underlay measures the run against the host's rails,
+    and while the connector from the underlay's end to the top's start
+    (connect_and_add, see _drop_underlay_connector) is still the host's first
+    row, rail A starts with a hook to the underlay's inset: the contour no
+    longer lies along it and the fit fails, so the connector is never
+    dropped. Fit again against the rows after a first row that starts at the
+    run's last point; keep the fit only if that row is then dropped as the
+    connector (off both rails of the rows after it)."""
+    import copy
+    rows = host.rows
+    if host.pairs is not None or len(rows) < MIN_ROWS + 1 or not pts \
+            or _len(_sub(rows[0].a, pts[-1])) > 1e-6:
+        return None
+    probe = copy.copy(host)
+    probe.rows = rows[1:]
+    fit = fit_satin_underlay(probe, pts)
+    if fit is None or not _drop_underlay_connector(host, pts[-1]):
+        return None
+    return fit
+
+
 def _covered_satins(seq: list[Obj]) -> list[Obj]:
     """A satin-like zigzag the file sews under later top stitching cannot be a
     top: nothing of it shows. It is a digitizer's underlay patch (Barstitch's
@@ -1254,6 +1353,8 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
                 and h.note != "two halves merged":
             # P8-10b: the engine's own underlay only if it has its shape
             fit = fit_satin_underlay(h, o.pts)
+            if fit is None and FIT_PAST_HOOK:
+                fit = _fit_past_connector(h, o.pts)
             if fit is None:
                 o.keep = True
                 o.note = "underlay run"
@@ -1278,6 +1379,19 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
             h.underlay = getattr(h, "underlay", []) + [("zigzag", o)]
             o.kind = "drop"
             o.note = f"underlay of {h.kind}"
+
+    if TRIM_PIECES:
+        for o in seq:
+            if o.kind == "satin" and o.rows and not o.ul_model and o.pairs is None:
+                r = _trim_extra_pieces(o.rows)
+                if len(r) < len(o.rows):
+                    cut = r[0].i0 - o.rows[0].i0
+                    o.rows = r
+                    o.pts = o.pts[cut:]
+                    o.stitch_lengths = o.stitch_lengths[cut:]
+                    o.poly = _swept(r)
+                    o.spacing = _satin_spacing(r)
+                    o.note = (o.note + " first row trimmed").strip()
 
     # what is left: small running pieces are ties/stubs; the rest is running
     for o in seq:
