@@ -2,7 +2,7 @@
 
 For the coordinating thread to fold into docs/AGENT_LOG.md, docs/ROADMAP.md
 and the auto-digitizer lessons (this thread leaves those files alone).
-Branch `claude/project-thread-fdan4f`, from main 2325218. PR: (number when opened).
+Branch `claude/project-thread-fdan4f`, from main 2325218. PR: #61.
 
 ## Ground truth first
 
@@ -144,7 +144,7 @@ elements, engine re-sew). `truth.py` + `breakdown.py` (per-element truth),
 ## ROADMAP line
 
 - [x] **P8-10b** Underlay recognition in `document import-machine`. *Needs:
-  P8-10a* — done 2026-12-13 (PR #NN). A running piece before a satin becomes
+  P8-10a* — done 2026-12-13 (PR #61). A running piece before a satin becomes
   its contour or center-walk underlay only when it has the engine's shape,
   with the inset measured; anything else (a digitizer's hand run, a junction
   zigzag under later columns) stays a running element where the file sewed
@@ -157,7 +157,7 @@ elements, engine re-sew). `truth.py` + `breakdown.py` (per-element truth),
 
 ## AGENT_LOG entry
 
-2026-12-13 — P8-10b (PR #NN). Rebuilt ALEXANDER's source from the shipped
+2026-12-13 — P8-10b (PR #61). Rebuilt ALEXANDER's source from the shipped
 font (byte-identical DST) and labelled every stitch by element. The excess
 thread was the font's junction zigzags read as satin columns and the
 engine's nearest-point cuts on columns the file sewed whole, more than
