@@ -1,0 +1,347 @@
+{
+ "cap_logo.dst": {
+  "elements": {
+   "satin": 9,
+   "fill": 1,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of fill": 3,
+   "travel of fill": 2,
+   "underlay of satin": 8
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.22,
+     "thread_ratio": 1.011,
+     "holes_mm2": 0,
+     "excess_mm2": 6
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.12,
+     "thread_ratio": 0.997,
+     "holes_mm2": 0,
+     "excess_mm2": 0
+    },
+    {
+     "block": 3,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.14,
+     "thread_ratio": 1.086,
+     "holes_mm2": 1,
+     "excess_mm2": 0
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.22,
+   "holes_mm2": 1,
+   "excess_mm2": 6,
+   "thread_ratio": 1.016
+  }
+ },
+ "round_patch.dst": {
+  "elements": {
+   "satin": 1,
+   "fill": 1,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of fill": 3,
+   "travel of fill": 2,
+   "underlay of satin": 3
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.28,
+     "thread_ratio": 1.007,
+     "holes_mm2": 0,
+     "excess_mm2": 19
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.14,
+     "thread_ratio": 1.034,
+     "holes_mm2": 0,
+     "excess_mm2": 0
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.28,
+   "holes_mm2": 0,
+   "excess_mm2": 19,
+   "thread_ratio": 1.014
+  }
+ },
+ "small_lettering.dst": {
+  "elements": {
+   "satin": 30,
+   "fill": 1,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of fill": 1,
+   "travel of fill": 2,
+   "underlay of satin": 29
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.14,
+     "thread_ratio": 1.091,
+     "holes_mm2": 5,
+     "excess_mm2": 4
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.14,
+   "holes_mm2": 5,
+   "excess_mm2": 4,
+   "thread_ratio": 1.091
+  }
+ },
+ "tight_curves.dst": {
+  "elements": {
+   "satin": 2,
+   "fill": 1,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of satin": 2,
+   "underlay of fill": 5,
+   "travel of fill": 3
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.14,
+     "thread_ratio": 1.037,
+     "holes_mm2": 2,
+     "excess_mm2": 0
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.3,
+     "thread_ratio": 1.048,
+     "holes_mm2": 0,
+     "excess_mm2": 12
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.3,
+   "holes_mm2": 2,
+   "excess_mm2": 12,
+   "thread_ratio": 1.04
+  }
+ },
+ "wide_shape.dst": {
+  "elements": {
+   "satin": 4,
+   "fill": 1,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of satin": 12,
+   "travel of satin": 1,
+   "underlay of fill": 3,
+   "travel of fill": 2
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.1,
+     "thread_ratio": 0.994,
+     "holes_mm2": 0,
+     "excess_mm2": 0
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.1,
+     "thread_ratio": 1.015,
+     "holes_mm2": 0,
+     "excess_mm2": 0
+    },
+    {
+     "block": 3,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.22,
+     "thread_ratio": 1.019,
+     "holes_mm2": 0,
+     "excess_mm2": 4
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.22,
+   "holes_mm2": 0,
+   "excess_mm2": 4,
+   "thread_ratio": 1.009
+  }
+ },
+ "summit.dst": {
+  "elements": {
+   "satin": 14,
+   "fill": 5,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of satin": 12,
+   "travel of satin": 1,
+   "underlay of fill": 32,
+   "travel of fill": 23
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.1,
+     "thread_ratio": 1.139,
+     "holes_mm2": 1,
+     "excess_mm2": 0
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.28,
+     "thread_ratio": 1.026,
+     "holes_mm2": 0,
+     "excess_mm2": 14
+    },
+    {
+     "block": 3,
+     "outline_within_0_5mm": 0.9887,
+     "outline_p95_mm": 0.23,
+     "thread_ratio": 1.039,
+     "holes_mm2": 2,
+     "excess_mm2": 53
+    },
+    {
+     "block": 4,
+     "outline_within_0_5mm": 0.9826,
+     "outline_p95_mm": 0.32,
+     "thread_ratio": 1.127,
+     "holes_mm2": 0,
+     "excess_mm2": 7
+    }
+   ],
+   "outline_within_0_5mm": 0.9826,
+   "outline_p95_mm": 0.32,
+   "holes_mm2": 3,
+   "excess_mm2": 74,
+   "thread_ratio": 1.066
+  }
+ },
+ "001-Bo_on_navy_cap.pes": {
+  "elements": {
+   "satin": 18,
+   "fill": 6,
+   "running": 1,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of satin": 29,
+   "underlay of fill": 19,
+   "travel of fill": 21
+  },
+  "colors": "file",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.14,
+     "thread_ratio": 1.223,
+     "holes_mm2": 2,
+     "excess_mm2": 2
+    },
+    {
+     "block": 2,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.28,
+     "thread_ratio": 1.062,
+     "holes_mm2": 0,
+     "excess_mm2": 8
+    },
+    {
+     "block": 3,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.3,
+     "thread_ratio": 1.037,
+     "holes_mm2": 0,
+     "excess_mm2": 15
+    },
+    {
+     "block": 4,
+     "outline_within_0_5mm": 1.0,
+     "outline_p95_mm": 0.28,
+     "thread_ratio": 0.818,
+     "holes_mm2": 0,
+     "excess_mm2": 1
+    }
+   ],
+   "outline_within_0_5mm": 1.0,
+   "outline_p95_mm": 0.3,
+   "holes_mm2": 2,
+   "excess_mm2": 26,
+   "thread_ratio": 1.103
+  }
+ },
+ "004-ALEXANDER.dst": {
+  "elements": {
+   "satin": 50,
+   "fill": 0,
+   "running": 0,
+   "manual": 0
+  },
+  "absorbed": {
+   "underlay of satin": 42,
+   "travel": 5
+  },
+  "colors": "palette (the file stores no thread colours)",
+  "check": {
+   "blocks": [
+    {
+     "block": 1,
+     "outline_within_0_5mm": 0.9595,
+     "outline_p95_mm": 0.3,
+     "thread_ratio": 1.129,
+     "holes_mm2": 8,
+     "excess_mm2": 10
+    }
+   ],
+   "outline_within_0_5mm": 0.9595,
+   "outline_p95_mm": 0.3,
+   "holes_mm2": 8,
+   "excess_mm2": 10,
+   "thread_ratio": 1.129
+  }
+ }
+}
