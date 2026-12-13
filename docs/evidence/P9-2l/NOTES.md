@@ -44,6 +44,16 @@ now a short travel the engine stitches through (the left edge, under
 collapse_len): merging threads can turn a colour change into visible travel.
 It shows in the render, not in the jump count (CLAUDE.md 4a).
 
+Ruky asked for a warning (2026-12-13): `steps.threads.new_connections` lists
+every colour change a merge removes, with its length and both ends in mm and
+whether the engine sews it through (shorter than `collapse_len_mm`, read from
+the SVG metadata) or jumps it; a sewn-through one also goes into `warnings`.
+On the demo it reports the 2.45 mm join at x 52.5 mm, the line visible in the
+render. Checked against the engine's plan of the result
+(`test_merge_reports_the_travel_it_creates`): at a 1.5 mm gap the plan has
+one needle-down stitch between the reported ends; at 10 mm (control) it has
+none.
+
 ## Checks on the measurement (rule 4a)
 
 * Control: every step off -> each row identical before and after, file
@@ -72,7 +82,7 @@ Control: the same layout as a px document and as an mm document both read
 
 ## Tests
 
-tests/test_simplify.py, 6 tests (3 against the engine), pass;
+tests/test_simplify.py, 8 tests (5 against the engine), pass;
 tests/test_trim_economy.py still passes.
 
 ## Text for the shared docs
@@ -86,7 +96,8 @@ ROADMAP:
     (optimize-trims economy); before/after table of threads, colour changes,
     trims, jumps, stitches and run time decoded from the engine's machine file
     (same knockout as export); `--dry-run`; one undo step. Demo 4 -> 3
-    threads, 3 -> 2 colour changes. Also fixed: optimize-trims measured jumps
+    threads, 3 -> 2 colour changes. Warns where a merge turns a colour
+    change into travel the engine sews through (under collapse_len). Also fixed: optimize-trims measured jumps
     3.78x short in mm-unit documents. docs/evidence/P9-2l.
 
 Follow-up to log: importer/lineart/photo-stitch stamp inkstitch_svg_version 3,

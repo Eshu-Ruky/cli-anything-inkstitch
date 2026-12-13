@@ -64,6 +64,7 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
         ko = wanted(knockout, overlay)
         before_xml = etree.tostring(tree.getroot()).decode("utf-8")
         steps: dict = {}
+        warnings: list[str] = []
         with tempfile.TemporaryDirectory() as d:
             # same folder name as the project's so relative hrefs still resolve
             scratch = Path(d) / Path(proj.svg_path).name
@@ -75,6 +76,23 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
                 mapping, merges = S.merge_plan(before["_thread_list"], n_threads)
                 changed = S.recolor(work.getroot(), mapping)
                 steps["threads"] = {"merges": merges, "elements_recolored": len(changed)}
+                from cli_anything_inkstitch.svg.document import get_inkstitch_metadata
+                try:
+                    collapse = float(get_inkstitch_metadata(work, "collapse_len_mm") or 3.0)
+                except (TypeError, ValueError):
+                    collapse = 3.0
+                joins = S.new_connections(before["_block_ends"], mapping, collapse)
+                if joins:
+                    steps["threads"]["new_connections"] = joins
+                    through = [j for j in joins if j["sewn_through"]]
+                    if through:
+                        warnings.append(
+                            f"{len(through)} colour change(s) became travel the engine sews "
+                            f"through (under collapse_len {collapse:g} mm), e.g. "
+                            f"{through[0]['length_mm']:g} mm from {through[0]['from_mm']} "
+                            f"to {through[0]['to_mm']} mm: thread over the fabric between. "
+                            "Look at the plan; give the first element trim_after, or keep "
+                            "the threads apart")
                 if not changed:
                     steps["threads"]["warning"] = (
                         "no element carries these colours as hex; named and gradient "
@@ -120,7 +138,7 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
             after_xml = etree.tostring(work.getroot()).decode("utf-8")
 
         table = [{"measure": k, "before": before[k], "after": after[k]} for k in ROWS]
-        payload = {"format": fmt, "spm": spm, "table": table, "steps": steps,
+        payload = {**({"warnings": warnings} if warnings else {}), "format": fmt, "spm": spm, "table": table, "steps": steps,
                    "threads_before": before["_thread_list"],
                    "threads_after": after["_thread_list"],
                    "dry_run": dry_run,

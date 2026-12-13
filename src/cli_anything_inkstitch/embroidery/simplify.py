@@ -152,6 +152,50 @@ def recolor(root, mapping: dict) -> list[str]:
     return changed
 
 
+def block_ends(plan_bytes: bytes, doc_root) -> list[dict]:
+    """Each colour block of the plan: element colour, first and last needle
+    drop in mm (design coordinates)."""
+    from cli_anything_inkstitch.artifact.design_model import extract_stitch_blocks
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    k = mm_per_user_unit(doc_root)
+    blocks = extract_stitch_blocks(plan_bytes)["blocks"]
+    out = []
+    for b in blocks:
+        rgb = to_element_colors([{"rgb": norm_hex(b["color"]) or b["color"].lower(),
+                                  "stitches": 0}], doc_root)[0]["rgb"]
+        first = b["paths"][0][0]
+        last = b["paths"][-1][-1]
+        out.append({"rgb": rgb, "first_mm": [first[0] * k, first[1] * k],
+                    "last_mm": [last[0] * k, last[1] * k]})
+    return out
+
+
+def new_connections(ends: list[dict], mapping: dict, collapse_mm: float) -> list[dict]:
+    """Colour changes a merge removes, and what the engine sews there instead.
+
+    Where two consecutive blocks end up one thread, the engine joins the
+    last stitch of one to the first of the next. A gap shorter than
+    collapse_len it stitches THROUGH (lib/stitch_plan/stitch_plan.py
+    stitch_groups_to_stitch_plan: needs_jump only past collapse_len), laying
+    thread over whatever lies between; a longer one is a jump. Measured from
+    the plan before the merge, so it names the place to look.
+    """
+    import math
+
+    def final(c):
+        return mapping.get(c, c)
+    out = []
+    for a, b in zip(ends, ends[1:]):
+        if a["rgb"] == b["rgb"] or final(a["rgb"]) != final(b["rgb"]):
+            continue
+        d = math.dist(a["last_mm"], b["first_mm"])
+        out.append({"from": a["rgb"], "to": b["rgb"], "thread": final(a["rgb"]),
+                    "length_mm": round(d, 2), "sewn_through": d < collapse_mm,
+                    "from_mm": [round(v, 2) for v in a["last_mm"]],
+                    "to_mm": [round(v, 2) for v in b["first_mm"]]})
+    return out
+
+
 def measure(binary: str, svg_path: str, fmt: str, spm: int, session: dict | None = None,
             knockout: bool = True) -> dict:
     """The row of the before/after table, from the engine's own output.
@@ -170,8 +214,10 @@ def measure(binary: str, svg_path: str, fmt: str, spm: int, session: dict | None
     from cli_anything_inkstitch.binary import run_extension_full
     from cli_anything_inkstitch.engine_output import check_machine_file, decode_machine_file
 
-    plan = etree.fromstring(_render_plan(binary, svg_path, None))
-    threads = to_element_colors(plan_threads(plan), etree.parse(svg_path).getroot())
+    plan_bytes = _render_plan(binary, svg_path, None)
+    plan = etree.fromstring(plan_bytes)
+    doc = etree.parse(svg_path).getroot()
+    threads = to_element_colors(plan_threads(plan), doc)
     proj = SimpleNamespace(svg_path=svg_path, session=session or {})
     with engine_svg(proj, knockout) as (svg, _report):
         data, stderr = run_extension_full(binary, "output", svg, args={"format": fmt},
@@ -187,4 +233,5 @@ def measure(binary: str, svg_path: str, fmt: str, spm: int, session: dict | None
     return {"threads": len(threads), "color_changes": dec["color_changes"],
             "trims": dec["trims"], "jumps": dec["jumps"], "stitches": dec["stitches"],
             "run_minutes": round(dec["stitches"] / max(spm, 1), 1),
-            "_thread_list": threads}
+            "_thread_list": threads,
+            "_block_ends": block_ends(plan_bytes, doc)}

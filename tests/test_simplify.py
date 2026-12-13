@@ -137,3 +137,46 @@ def test_control_with_every_step_off_measures_the_same_twice(tmp_path):
     assert not p["changed"] and _sha(svg) == before
     for row in p["table"]:
         assert row["before"] == row["after"], row
+
+
+def _two_blues(gap_mm):
+    x2 = 30 + gap_mm
+    return (f'<path id="b1" d="M {_mm(10, 10)} H {_mm(30)} V {_mm(30)} H {_mm(10)} Z" '
+            'style="fill:#1428aa;stroke:none"/>'
+            f'<path id="b2" d="M {_mm(x2, 10)} H {_mm(x2 + 20)} V {_mm(30)} H {_mm(x2)} Z" '
+            'style="fill:#2846c8;stroke:none"/>')
+
+
+def _plan_sews_between(proj, a, b):
+    """True when the engine's plan has one continuous section (no needle-up)
+    with consecutive drops near `a` then `b` (mm): the thread runs a->b."""
+    import math
+
+    from cli_anything_inkstitch.artifact.design_model import (extract_stitch_blocks,
+                                                               stitch_plan_svg)
+    k = 25.4 / 96
+    for blk in extract_stitch_blocks(stitch_plan_svg(proj))["blocks"]:
+        for path in blk["paths"]:
+            for p, q in zip(path, path[1:]):
+                if math.dist([p[0] * k, p[1] * k], a) < 0.6 and \
+                        math.dist([q[0] * k, q[1] * k], b) < 0.6:
+                    return True
+    return False
+
+
+@needs_binary
+@pytest.mark.parametrize("gap_mm,through", [(1.5, True), (10.0, False)])
+def test_merge_reports_the_travel_it_creates(tmp_path, gap_mm, through):
+    svg = tmp_path / "b.svg"
+    svg.write_text(f'<svg {NS} width="100mm" height="60mm" viewBox="0 0 {100 * K:.4f} '
+                   f'{60 * K:.4f}">{V4}{_two_blues(gap_mm)}</svg>')
+    proj = str(tmp_path / "b.json")
+    _ok("document", "open", "--project", proj, "--svg", str(svg))
+    p = _ok("tools", "simplify", "--project", proj, "--threads", "1", "--no-cleanup",
+            "--no-trims")
+    (join,) = p["steps"]["threads"]["new_connections"]
+    assert join["sewn_through"] is through
+    assert bool(p.get("warnings")) is through
+    # check the report against the engine's plan of the result: a sewn-through
+    # join is one needle-down stitch from the reported start to the reported end
+    assert _plan_sews_between(proj, join["from_mm"], join["to_mm"]) is through
