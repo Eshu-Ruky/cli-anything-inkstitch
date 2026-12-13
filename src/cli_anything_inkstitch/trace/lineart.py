@@ -26,6 +26,7 @@ from collections import deque
 from pathlib import Path
 
 from lxml import etree
+from cli_anything_inkstitch.svg.document import stamp_current_version
 
 SVG_NS = "http://www.w3.org/2000/svg"
 INKSTITCH_NS = "http://inkstitch.org/namespace"
@@ -132,8 +133,7 @@ def build_px_document(traced_svg_path: str | Path, source_size_px,
     out.set("height", f"{height_mm:g}mm")
     out.set("viewBox", f"0 0 {doc_w:.3f} {doc_h:.3f}")
     meta = etree.SubElement(out, f"{{{SVG_NS}}}metadata")
-    ver = etree.SubElement(meta, "inkstitch_svg_version")
-    ver.text = "3"
+    stamp_current_version(meta)
     n = 0
     for p in src.getroot().iter(f"{{{SVG_NS}}}path"):
         n += 1

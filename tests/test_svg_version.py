@@ -149,3 +149,108 @@ def test_fresh_fills_sew_at_the_engines_default_length(tmp_path):
                             for a, b in zip(st, st[1:]) if abs(b[1] - a[1]) < 1)
     assert longest["old_stamp"] <= 3.05, longest
     assert 3.5 < longest["fresh"] <= 4.05, longest
+
+
+# ---- importers and engine-tool output (found by P9-2l) ----------------------
+# The importers stamped a plain "3". On a fresh import the engine takes that
+# for a new document (no Ink/Stitch-namespace node), but after an engine tool
+# whose document we keep (`tools cleanup`) the file carried both the plain 3
+# and the engine's inkstitch:inkstitch_svg_version 4. The engine reads the
+# first (3) and, now finding a namespaced node, upgrades the design on every
+# run: an imported design sewed 3459 -> 4273 stitches.
+
+def _stamps(svg_path):
+    return [(etree.QName(el).namespace, el.text)
+            for el in etree.parse(str(svg_path)).getroot().iter()
+            if isinstance(el.tag, str) and etree.QName(el).localname == "inkstitch_svg_version"]
+
+
+def _png(path):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (300, 400), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    d.ellipse((20, 20, 280, 280), fill=(200, 30, 30))
+    d.ellipse((90, 90, 210, 210), fill=(255, 255, 255))
+    d.rectangle((250, 100, 380, 200), fill=(20, 40, 160))
+    im.save(path)
+
+
+def test_importers_stamp_the_current_version_as_the_engine_writes_it(tmp_path):
+    from cli_anything_inkstitch.trace import image_import as ii
+    png = tmp_path / "a.png"
+    _png(png)
+    tree, _k, _r = ii.import_image(png, colors=4, width_mm=60)
+    out = tmp_path / "i.svg"
+    tree.write(str(out))
+    assert _stamps(out) == [("http://inkstitch.org/namespace", str(INKSTITCH_SVG_VERSION))]
+
+
+def test_importers_do_not_hand_write_a_version():
+    """Every builder of a new document goes through stamp_current_version."""
+    src = pathlib.Path(__file__).parent.parent / "src" / "cli_anything_inkstitch" / "trace"
+    for f in ("image_import.py", "lineart.py", "photo_stitch.py"):
+        text = (src / f).read_text()
+        assert '"inkstitch_svg_version"' not in text, f
+        assert "stamp_current_version(" in text, f
+
+
+def test_save_keeps_one_stamp_the_engines(tmp_path):
+    from cli_anything_inkstitch.svg.document import save_svg
+    p = tmp_path / "d.svg"
+    p.write_text('<svg xmlns="http://www.w3.org/2000/svg" '
+                 'xmlns:inkstitch="http://inkstitch.org/namespace"><metadata>'
+                 '<inkstitch_svg_version>3</inkstitch_svg_version>'
+                 '<inkstitch:inkstitch_svg_version>4</inkstitch:inkstitch_svg_version>'
+                 '</metadata></svg>')
+    tree = etree.parse(str(p))          # raw parse: no normalising on the way in
+    save_svg(tree, p)
+    assert _stamps(p) == [("http://inkstitch.org/namespace", "4")]
+
+
+@needs_binary
+def test_import_then_engine_tool_sews_the_same(tmp_path):
+    """Differential (rule 3): the imported design exported before and after
+    `tools cleanup` (which removes nothing here) must sew identically.
+    Control: the double-stamped file, given to the engine as is, does not."""
+    import pyembroidery
+
+    from cli_anything_inkstitch.binary import run_extension_full
+
+    def run(*a):
+        r = CliRunner().invoke(root, ["--json", *a])
+        assert r.exit_code == 0, r.output
+        return json.loads(r.output)
+
+    def stitches(path):
+        return sum(1 for *_xy, c in pyembroidery.read(str(path)).stitches
+                   if c & pyembroidery.COMMAND_MASK == pyembroidery.STITCH)
+
+    png = tmp_path / "a.png"
+    _png(png)
+    proj = str(tmp_path / "p.json")
+    run("document", "import-image", "--project", proj, "--image", str(png), "--width-mm", "60")
+    svg = tmp_path / "p.svg"
+    counts = []
+    for step in ("before", "after"):
+        if step == "after":
+            run("tools", "cleanup", "--project", proj)
+        out = tmp_path / f"{step}.dst"
+        run("export", "file", "--project", proj, "--format", "dst", "--out", str(out),
+            "--no-engine-check")
+        counts.append(stitches(out))
+    assert counts[0] == counts[1], counts
+    assert len(_stamps(svg)) == 1
+
+    # control: the double stamp handed to the engine directly
+    text = svg.read_text()
+    double = text.replace("<inkstitch:inkstitch_svg_version>",
+                          "<inkstitch_svg_version>3</inkstitch_svg_version>"
+                          "<inkstitch:inkstitch_svg_version>", 1)
+    assert double != text
+    bad = tmp_path / "double.svg"
+    bad.write_text(double)
+    data, _ = run_extension_full(discover(), "output", str(bad), args={"format": "dst"},
+                                 capture_stdout=True)
+    dst = tmp_path / "double.dst"
+    dst.write_bytes(data)
+    assert stitches(dst) > counts[0] * 1.1
