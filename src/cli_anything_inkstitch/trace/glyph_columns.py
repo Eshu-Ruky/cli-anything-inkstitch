@@ -212,7 +212,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
               width_mm: float | None = None,
               merge_joins: bool = False,
               search_junctions: bool = True,
-              join_seams: bool = True) -> list[PlannedLetter]:
+              join_seams: bool = True,
+              clamp_pinches: bool = True) -> list[PlannedLetter]:
     """Plan `text` (one line) as satin columns, centred on (0, 0), mm, y up.
 
     height_mm is the font's capital height (the sCapHeight in its OS/2
@@ -230,6 +231,9 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     side), they are joined into one column with rails on the outline, kept only
     if the letter still passes and the engine's zigzag would not cross itself
     more (_join_text_seams, P1-26b/c).
+    clamp_pinches: a column whose rail spikes into a counter corner across its
+    own earlier stitches is pulled back to a joint overlap there
+    (clamp_letter_pinches, P1-26a).
     """
     ac, col = require_planner()
     font_path = with_cap_height(font_path)
@@ -244,7 +248,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             raise UserError("--width-mm needs at least two characters; "
                             "a single letter's width comes from its height")
         base = plan_text(font_path, text, height_mm, letter_spacing_pct=0.0,
-                         search_junctions=search_junctions, join_seams=join_seams)
+                         search_junctions=search_junctions, join_seams=join_seams,
+                         clamp_pinches=clamp_pinches)
         xs = [p[0] for lt in base for c in lt.contours for p in c]
         letter_spacing_pct = (width_mm - (max(xs) - min(xs))) / gaps / height_mm * 100
     # Layout as the planner's columns.word_columns (advance widths plus spacing, the
@@ -310,6 +315,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = _search_junctions(native, nbox, sh.char, height_mm, spacing, ac, col, options) or planned
         if join_seams and planned.ok:
             planned = _join_text_seams(native, nbox, sh.char, height_mm, spacing, ac, col, planned) or planned
+        if clamp_pinches and planned.ok:
+            planned = clamp_letter_pinches(planned)
         out.append(_shifted(planned, shift))
     return out
 
@@ -424,6 +431,124 @@ def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -
     if choices:
         new.check["junction_choices"] = planned.check["junction_choices"]
     return new
+
+
+# Pinch clamp (P1-26a). A column that wraps round and comes back past its own start or end (a "6"
+# bowl closing onto its stem, a "9" bowl onto its tail) can have a rail that follows the outline
+# into the corner of the counter there, so its rung reaches across the column's own earlier stitches
+# deep into that pocket: the later zigzag fans over the earlier one (C059 Bold "6" at 15 mm: the stem
+# rail spikes 1.6 mm into the bowl's start, 83 top-layer crossings in one patch). The clamp pulls
+# such a rung's end back to the other part's edge, KEEP_MM under it (the joint overlap any two
+# columns meeting get), and keeps the change only if the engine's zigzag (satin_sim) crosses itself
+# less and no fabric is left bare.
+PINCH_FAR_MM = 3.0          # the column's "other part": at least this far along it (and 3 widths)
+
+
+def clamp_pinch(pairs, keep_mm: float | None = None) -> tuple[list, list]:
+    """pairs of one open column (left, right). Returns (new pairs, moved), moved listing
+    (pair index, rail 0/1 left/right, mm pulled back). A rung end is pulled back when it lies in
+    (within 0.1 mm of) the column's own part at least max(PINCH_FAR_MM, 3 median widths) away along
+    the column, its other end does not, and the rung reaches more than keep_mm into that part: the
+    end is moved along the rung to keep_mm inside."""
+    from shapely.geometry import LineString, Point, Polygon
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.trace.joins import KEEP_MM
+    keep_mm = KEEP_MM if keep_mm is None else keep_mm
+    P = [(tuple(map(float, a)), tuple(map(float, b))) for a, b in pairs]
+    if len(P) < 4:
+        return P, []
+    mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in P]
+    s = [0.0]
+    for a, b in zip(mids, mids[1:]):
+        s.append(s[-1] + math.dist(a, b))
+    w = sorted(math.dist(a, b) for a, b in P)[len(P) // 2]
+    far = max(PINCH_FAR_MM, 3 * w)
+    quads = []
+    for j in range(len(P) - 1):
+        (a, b), (c, d) = P[j], P[j + 1]
+        quads.append(Polygon([a, c, d, b]).buffer(0))
+    out, moved = list(P), []
+    for i in range(len(P)):
+        near = [q for j, q in enumerate(quads) if min(abs(s[j] - s[i]), abs(s[j + 1] - s[i])) > far
+                and not q.is_empty]
+        if not near:
+            continue
+        host = unary_union(near)
+        inner = host.buffer(-keep_mm)
+        if inner.is_empty:
+            continue
+        pr = list(out[i])
+        for r in (0, 1):
+            p, q = Point(pr[r]), Point(pr[1 - r])
+            if not host.buffer(0.1).contains(p) or host.contains(q):
+                continue
+            rung = LineString([pr[1 - r], pr[r]])
+            if rung.intersection(inner).length <= 0:
+                continue
+            x = rung.intersection(inner.boundary)
+            pts = [g for g in getattr(x, "geoms", [x]) if g.geom_type == "Point"]
+            if not pts:
+                continue
+            n = min(pts, key=lambda g: g.distance(q))
+            if n.distance(q) < MIN_SATIN_MM:
+                continue
+            pr[r] = (float(n.x), float(n.y))
+            moved.append((i, r, round(p.distance(n), 3)))
+        out[i] = tuple(pr)
+    return out, moved
+
+
+def clamp_letter_pinches(planned: PlannedLetter) -> PlannedLetter:
+    """clamp_pinch on every open column of a passing letter, each kept only if the engine's zigzag
+    (satin_sim) crosses itself less and bare fabric grows by no more than joins.BARE_TOL_MM2.
+    The clamp is tried at the joint overlap (joins.KEEP_MM) first; where that leaves a pinch
+    cluster (satin_sim.column_pinches: a rail tip short of KEEP_MM into the other part still sews
+    deeper once both sides' pull compensation is added; DejaVu Serif "9" at 15 mm), at half of it.
+    The first try that leaves no pinch is kept, else the first that passes.
+    Lists kept clamps in check["pinch_clamped"] as [column, crossings before, after]."""
+    from cli_anything_inkstitch.trace import satin_sim
+    from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, KEEP_MM, _bare, _outline
+
+    outline = _outline(planned.contours)
+    if outline is None:
+        return planned
+    done = []
+    for k, c in enumerate(planned.columns):
+        if c.closed or len(c.left) < 4:
+            continue
+        before = None
+        chosen = None
+        for keep in (KEEP_MM, KEEP_MM / 2):
+            new, moved = clamp_pinch(list(zip(c.left, c.right)), keep)
+            if not moved:
+                continue
+            nc = PlannedColumn(left=[p[0] for p in new], right=[p[1] for p in new], closed=c.closed)
+            if before is None:
+                before = satin_sim.column_crossings(c)
+                pinches_before = len(satin_sim.column_pinches(c))
+            after = satin_sim.column_crossings(nc)
+            pinches = len(satin_sim.column_pinches(nc))
+            # fewer crossings, and never a deeper one where there was none (measured: Lora "g" at
+            # 8 mm, 26 -> 15 crossings but a new 1.34 mm pinch)
+            if after >= before or pinches > pinches_before:
+                continue
+            trial = list(planned.columns)
+            trial[k] = nc
+            if _bare(outline, trial) > _bare(outline, planned.columns) + BARE_TOL_MM2:
+                continue
+            if chosen is None:
+                chosen = (nc, after)
+            if not pinches:
+                chosen = (nc, after)
+                break
+        if chosen is None:
+            continue
+        planned.columns[k] = chosen[0]
+        done.append([k, before, chosen[1]])
+    if done:
+        planned.check["pinch_clamped"] = done
+    return planned
 
 
 # Junction search (P1-26). The planner cuts a letter at each medial-axis junction by one rule: the

@@ -194,17 +194,88 @@ def stitches(left, right, spacing: float = SPACING_MM, pull_comp: float = PULL_C
     return [p for ab in pairs for p in ab]
 
 
-def self_crossings(points) -> int:
-    """Stitches of one path that cross a stitch other than their neighbours."""
+def crossing_list(points) -> list[tuple[int, int, tuple[float, float]]]:
+    """Every pair of stitches of one path that cross, other than neighbours: (i, j, where), i < j
+    the stitch indexes (stitch i runs points[i] -> points[i + 1])."""
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
-    segs = [LineString([points[i], points[i + 1]]) for i in range(len(points) - 1)
-            if points[i] != points[i + 1]]
+    idx = [i for i in range(len(points) - 1) if points[i] != points[i + 1]]
+    segs = [LineString([points[i], points[i + 1]]) for i in idx]
     if len(segs) < 3:
-        return 0
+        return []
     tree = STRtree(segs)
-    return sum(1 for i, s in enumerate(segs) for j in tree.query(s)
-               if int(j) > i + 1 and s.crosses(segs[int(j)]))
+    out = []
+    for a, s in enumerate(segs):
+        for b in tree.query(s):
+            b = int(b)
+            if b > a + 1 and s.crosses(segs[b]):
+                x = s.intersection(segs[b])
+                c = x.centroid
+                out.append((idx[a], idx[b], (float(c.x), float(c.y))))
+    return out
+
+
+def self_crossings(points) -> int:
+    """Stitches of one path that cross a stitch other than their neighbours."""
+    return len(crossing_list(points))
+
+
+# Pinch clusters (P1-26a). Crossings within one column are of two kinds. A benign seam touch: the
+# column comes back past its own end (a "6" bowl closing onto its stem), and its later stitches
+# lie over the earlier ones by a joint overlap at most (keep_mm 0.4 plus pull compensation on
+# each side). A pinch: a rail spikes into a corner of the counter, so the later stitches fan
+# across the earlier ones deep into the pocket (C059 Bold "6"/"9" at 15 mm: 1.62 / 1.16 mm).
+# Crossings are grouped by place (within CLUSTER_MM of each other); a group is a pinch when the
+# two stitch bands that cross in it overlap deeper than PINCH_DEPTH_MM (the narrow side of their
+# overlap, the hulls of the crossing stitches on each side). Calibration in
+# docs/evidence/P1-26a/NOTES.md.
+CLUSTER_MM = 1.0
+PINCH_DEPTH_MM = 0.8
+
+
+def crossing_clusters(points, cluster_mm: float = CLUSTER_MM) -> list[dict]:
+    """The crossings of one path grouped by place: per group, its crossings (n), the stitch
+    ranges on each side (early, late), where it is (at, mean) and how deep the two crossing stitch
+    bands overlap (depth_mm, see PINCH_DEPTH_MM)."""
+    from shapely.geometry import MultiPoint
+    xs = crossing_list(points)
+    if not xs:
+        return []
+    parent = list(range(len(xs)))
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    for a in range(len(xs)):
+        for b in range(a + 1, len(xs)):
+            if math.dist(xs[a][2], xs[b][2]) <= cluster_mm:
+                parent[find(a)] = find(b)
+    groups: dict[int, list] = {}
+    for k, x in enumerate(xs):
+        groups.setdefault(find(k), []).append(x)
+    out = []
+    for g in groups.values():
+        early = sorted({x[0] for x in g})
+        late = sorted({x[1] for x in g})
+        hull = lambda ids: MultiPoint([points[i] for i in ids] + [points[i + 1] for i in ids]).convex_hull
+        ov = hull(early).intersection(hull(late))
+        depth = 0.0
+        if not ov.is_empty and ov.area > 0:
+            r = list(ov.minimum_rotated_rectangle.exterior.coords)
+            depth = min(math.dist(r[0], r[1]), math.dist(r[1], r[2]))
+        out.append({"n": len(g), "early": [early[0], early[-1]], "late": [late[0], late[-1]],
+                    "at": [round(sum(x[2][0] for x in g) / len(g), 3),
+                           round(sum(x[2][1] for x in g) / len(g), 3)],
+                    "depth_mm": round(depth, 3)})
+    return sorted(out, key=lambda c: -c["n"])
+
+
+def column_pinches(column, depth_mm: float = PINCH_DEPTH_MM, **kw) -> list[dict]:
+    """The pinch clusters of one planned column (crossing_clusters deeper than depth_mm)."""
+    pts = stitches(column.left, column.right, **kw)
+    return [c for c in crossing_clusters(pts) if c["depth_mm"] > depth_mm]
 
 
 def column_crossings(column, **kw) -> int:
