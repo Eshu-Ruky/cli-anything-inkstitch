@@ -640,7 +640,8 @@ def auto_run(ctx, project_path, ids_csv, trim, preserve_order, break_up,
 
 
 def _attach_flow_guide(elem, by_id: dict, uu: float, method: str, strat: str,
-                       overwrite: bool, pts: list | None = None) -> dict:
+                       overwrite: bool, pts: list | None = None,
+                       position: str | None = None) -> dict:
     """Give one filled path a guide line and guided_fill (guide-fill, P4-6).
 
     ``pts`` is the guide in the fill's user units; None takes the fill's longest
@@ -651,6 +652,18 @@ def _attach_flow_guide(elem, by_id: dict, uu: float, method: str, strat: str,
     is first wrapped in a group of its own. The caller runs the engine's
     selection_to_guide_line on the returned guide id to mark it. Returns the
     report entry: {"id", "guide", "group", "points"} or {"id", "skipped"}.
+
+    ``position`` (validated by the caller) is written as
+    stitch_position_method. P7-9f: the engine's default, "flexible", divides
+    each row into equal stitches (lib/stitches/guided_fill.py _apply_stagger
+    passes adapt_to_length=True to running_stitch.even_running_stitch ->
+    stitch_curve_evenly), which stretches every row's stitches by its own
+    amount and undoes the stagger: on wide_shape's 14 mm band the
+    penetrations bunched into lines across the band (nearest penetration
+    0.38 mm). "flexible_stagger" (adapt_to_length=False,
+    stitch_curve_evenly_strict) keeps the stitch length, so the rows keep
+    their 1/staggers offsets: 0.75 mm, the tatami lattice (0.79 mm at 3 mm
+    stitches and 0.25 mm rows). docs/evidence/P7-9f.
     """
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.trace.rungs import SUGGEST_RESOLUTION_PER_MM, flow_guide
@@ -700,6 +713,8 @@ def _attach_flow_guide(elem, by_id: dict, uu: float, method: str, strat: str,
     parent.insert(parent.index(elem) + 1, guide)
     elem.set(qname("fill_method"), method)
     elem.set(qname("guided_fill_strategy"), strat)
+    if position:
+        elem.set(qname("stitch_position_method"), position)
     return {"id": fid, "guide": gid, "group": parent.get("id"), "points": len(pts)}
 
 
@@ -712,9 +727,14 @@ def _attach_flow_guide(elem, by_id: dict, uu: float, method: str, strat: str,
                    "shifted copy of the guide), parallel_offset (rows offset from the guide: "
                    "more even round a strong bend, but on wide_shape it piled 36 stitches/mm2 "
                    "into an acute corner) or buffer.")
+@click.option("--stitch-position", "position", type=click.Choice(["flexible_stagger", "flexible"]),
+              default="flexible_stagger", show_default=True,
+              help="The engine's stitch_position_method. flexible_stagger keeps each row's "
+                   "stagger; the engine's default, flexible, stretches every row's stitches "
+                   "to fit and lines the penetrations up across the fill (P7-9f).")
 @click.option("--overwrite", is_flag=True, help="Replace a guide line the fill already has.")
 @click.pass_context
-def guide_fill_cmd(ctx, project_path, ids_csv, strategy, overwrite):
+def guide_fill_cmd(ctx, project_path, ids_csv, strategy, position, overwrite):
     """Make fills flow along their shape: guided fill with the centre line as guide (P4-6).
 
     For each fill: its longest medial-axis branch (trace/rungs.py flow_guide)
@@ -734,6 +754,7 @@ def guide_fill_cmd(ctx, project_path, ids_csv, strategy, overwrite):
     st = load_schema()["stitch_types"]["guided_fill"]
     method = validate_param(st, "fill_method", "guided_fill")
     strat = validate_param(st, "guided_fill_strategy", strategy)
+    pos = validate_param(st, "stitch_position_method", position)
     report = []
 
     def pre(tree, _ids):
@@ -742,7 +763,8 @@ def guide_fill_cmd(ctx, project_path, ids_csv, strategy, overwrite):
         by_id = {e.get("id"): e for e in root.iter() if e.get("id")}
         guides = []
         for fid in ids:
-            entry = _attach_flow_guide(by_id[fid], by_id, uu, method, strat, overwrite)
+            entry = _attach_flow_guide(by_id[fid], by_id, uu, method, strat, overwrite,
+                                       position=pos)
             report.append(entry)
             if "guide" in entry:
                 guides.append(entry["guide"])
@@ -3194,6 +3216,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
         st_fill = schema["stitch_types"]["guided_fill"]
         method = validate_param(st_fill, "fill_method", "guided_fill")
         strat = validate_param(st_fill, "guided_fill_strategy", "copy")
+        pos = validate_param(st_fill, "stitch_position_method", "flexible_stagger")
         command = f"tools wide-satins --max-mm {max_mm:g} --to {to}"
 
         def apply(tree):
@@ -3223,7 +3246,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
                 elem.attrib.pop("stroke", None)
                 elem.set("style", f"fill:{colour};stroke:none")
                 g = _attach_flow_guide(elem, by_id, uu, method, strat, True,
-                                       pts=ws.centre_line(a, b))
+                                       pts=ws.centre_line(a, b), position=pos)
                 e["guide"] = g.get("guide")
                 if g.get("guide"):
                     guides.append(g["guide"])
