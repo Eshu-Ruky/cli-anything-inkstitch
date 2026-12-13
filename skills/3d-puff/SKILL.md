@@ -38,7 +38,8 @@ cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/sim.png
 | Pull compensation | 0 | Wilcom: no pull compensation |
 | Split | off | Hatch: auto split off; a split would perforate the foam mid-column |
 | Stitch shortening | only on tight curves (distance 2/3 of the spacing) | Wilcom: use with caution; the engine's 0.25 mm default insets every other stitch of a straight 0.18 mm column (measured) |
-| End caps | a small satin on each open end, stitches along the column, 0.5 mm past the end, narrower inside, feathered inner edge | Wilcom: 0.5 mm past the end; Hatch: narrower further in, feathered edge pointing inward |
+| End caps | a small satin on each open end, stitches along the column, built square to the column's own centre line: full column width from the cap start (1.5 mm inside the end) to the end, feathered only past the end, out to 0.5 mm; never tapered inward | Wilcom: 0.5 mm past the end. Hatch feathers inward; Ruky's review of the first version (curved U legs pinched) overrides that: full width up to the end, feather only outside, same rule on curved stems |
+| Rungs | rebuilt every 1 mm square to the centre line (`--keep-rungs` keeps the drawn ones) | Ruky's review: the stitch angle must turn smoothly through an arch's crown, no left/right split |
 | Order | puff columns sew last | Melco: the puffed part must be the last section to sew |
 | Stop | `stop_after` on the last flat element | Hatch/emblibrary: stop and place the foam before the satins |
 
