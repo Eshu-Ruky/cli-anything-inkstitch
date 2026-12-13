@@ -1476,3 +1476,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: under the global `--json`, Click runs with standalone_mode=False, so `ctx.exit(1)` returns 1 instead of exiting and the process exits 0; use `sys.exit` or raise a CLIError for a non-zero exit.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: optional: `cli-anything-inkstitch doctor --smoke` on your own computer
+
+### P9-4 — publishing dropped (private use)
+- Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
+- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Status: not needed
+- What changed: ROADMAP marks P9-4 done as not needed. Ruky, 2026-12-13: "this is private use only". No PyPI package, no skill marketplace listing, no public release. Phase 9 is complete with PRs 49-52.
+- How it was verified: n/a (decision, no code)
+- Lessons / gotchas for future agents: don't plan public release, packaging-for-distribution or publishing work for this repo.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
