@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: convert-and-verify
+expected_outcome: |
+  two.rde converted with tools/rde_to_inkstitch.py; the result checked by looking at the vectors (the
+  first square keeps its counter as a hole) and at the engine's stitch output; a DST exported and decoded.
+context:
+  scaffold_script: place-files.sh

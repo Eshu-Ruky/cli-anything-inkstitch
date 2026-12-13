@@ -1,7 +1,7 @@
 ---
 name: "cap-digitizing"
 description: >-
-  How to digitize a design for a cap or beanie with cli-anything-inkstitch: record the cap style and frame, check size and bill-seam placement, apply the cap presets, fix small lettering, sequence bottom-up and centre-out, then verify the machine file. Use whenever the design will be sewn on a cap (structured, unstructured, trucker) or a beanie cuff. Every number is a starting point with its source; confirm on a sew-out.
+  How to digitize a design for a cap, hat or beanie with cli-anything-inkstitch: record the cap style and frame, check size and bill-seam placement, apply the cap presets, fix small lettering, sequence bottom-up and centre-out, then verify the machine file. Use whenever the design will be sewn on a cap (structured, unstructured, trucker, dad hat, snapback) or a beanie cuff, including names on a set of caps, even if the user only says "hat". Every number is a starting point with its source; confirm on a sew-out.
 ---
 
 # Cap digitizing
@@ -26,9 +26,14 @@ cli-anything-inkstitch document set-context --project $PROJ \
     --cap-style structured --cap-frame standard \
     --set cap_bill_gap_mm=12          # where the operator will place it (optional)
 
-# 2. Assign stitch types as usual, then the cap preset per element.
+# 2. Assign stitch types as usual, then the cap preset per element, then the cap
+#    fabric for what the presets leave open (short-stitch inset, spacing by
+#    width). set-fabric keeps values the presets wrote. Skip the fill preset on
+#    fills under 5 mm either way: set-fabric then gives them one underlay layer
+#    (crossed underlay there stacked 40-44/mm², P7-9).
 cli-anything-inkstitch params apply-preset --project $PROJ --id logo_fill --preset cap
 cli-anything-inkstitch params apply-preset --project $PROJ --id border    --preset cap
+cli-anything-inkstitch document set-fabric cap --project $PROJ
 # small lettering columns (under ~2 mm wide):
 cli-anything-inkstitch params apply-preset --project $PROJ --id text0_l3_c0 --preset cap-small-text-satin
 
@@ -92,7 +97,7 @@ element (satin column or tatami fill). Each preset JSON carries its `why` and
 | `cap-structured-satin` | contour + zigzag underlay, pull comp 0.25 mm | German underlay anchors the column on the stiff, curved panel; structured fronts want tighter pull comp |
 | `cap-structured-fill` | underlay at `45 -45`, 1.0 mm rows, pull comp 0.15 mm | Melco: light, crossed, diagonal underlay. Fill pull comp at the low end; the engine's row rebuild adds ~0.13 mm |
 | `cap-unstructured-satin` | contour underlay, pull comp 0.2 mm | a softer balance: no stiffening, no edge build-up |
-| `cap-unstructured-fill` | one default underlay layer, pull comp 0.1 mm | |
+| `cap-unstructured-fill` | one default underlay layer at 1.5 mm rows, pull comp 0.1 mm | |
 | `cap-beanie-satin` / `-fill` | German / cross-hatch underlay, pull comp 0.35 / 0.3 mm | knit numbers from the fabric table |
 | `cap-small-text-satin` | center-walk underlay only, pull comp 0.2 mm | small lettering, see §4 |
 
@@ -149,9 +154,17 @@ toward the free edges instead of into a bubble.
 - Then sew it. Every number here is a starting point (roadmap P3-7: Ruky
   test-stitches the cap reference design).
 
+## Raised lettering
+
+3D puff on a cap (the usual place for it) has its own skill, `3d-puff`:
+width limits, the puff satin settings, end caps, the stop for the foam, and
+the order. Do the cap workflow above for the flat parts first, sequence
+included, then `tools puff` or `tools raise-lettering --style puff`. Don't run
+`tools sequence --cap` after the puff step: it doesn't know about the foam stop
+and can move flat elements after it (see `3d-puff`).
+
 ## Not covered yet
 
-- 3D puff (foam, denser satins, capping stitches at column ends).
 - Side and back panels, and the wrap a 270° driver allows.
 - Automatic fill-angle choice relative to the seam.
 

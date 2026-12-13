@@ -1,7 +1,7 @@
 ---
 name: "3d-puff"
 description: >-
-  How to digitize 3D puff (foam) embroidery with cli-anything-inkstitch: which shapes can puff, column width limits, the puff satin settings, end caps, the stop to lay the foam, sequencing, and what to check on the sew-out. Use whenever a design (usually cap lettering or a logo) should be raised with puff foam. Every number is a starting point with its source; confirm on a sew-out.
+  How to digitize 3D puff (foam) embroidery with cli-anything-inkstitch: which shapes can puff, column width limits, the puff satin settings, end caps, the stop to lay the foam, sequencing, and what to check on the sew-out. Use whenever a design (usually cap lettering or a logo) should be raised with puff foam, or the user asks for 3D, puff, foam, raised or padded embroidery or lettering. Every number is a starting point with its source; confirm on a sew-out.
 ---
 
 # 3D puff embroidery
@@ -17,7 +17,8 @@ when the puff goes on a cap (the usual case).
 
 ```bash
 P=--project=/abs/p.json
-# 1. flat parts first, as for any design (fills, outlines, small text)
+# 1. flat parts first, as for any design (fills, outlines, small text),
+#    INCLUDING their order: tools sequence --cap, then tools optimize-trims
 # 2. check the puff columns' widths and see the plan
 cli-anything-inkstitch tools puff $P --ids P,U,F1,F2 --dry-run
 # 3. apply
@@ -26,6 +27,13 @@ cli-anything-inkstitch tools puff $P --ids P,U,F1,F2
 cli-anything-inkstitch export file $P --format dst --out /abs/logo.dst
 cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/sim.png
 ```
+
+**Sequence before you puff, never after.** `tools puff` moves the puff
+columns to the end and puts a stop on the last flat element. `tools sequence`
+does not know about that stop: run after `tools puff` on a cap test design, it
+moved a flat letter of the same colour to after the stop and after the puff
+columns, where it would sew over the foam. If you must re-sequence, undo the
+puff (`session undo`), sequence, and puff again.
 
 `tools puff` does steps the digitizer would otherwise do by hand:
 
@@ -90,6 +98,8 @@ text, knits) or for a softer, rounded look; check `tools density-map`.
 ## What to check
 
 1. `tools puff` findings: every `warning`/`error` names the column and why.
+   Then confirm the order in the SVG (or `element list`): every flat element
+   before the one with `stop_after`, every puff column and cap after it.
 2. The whole stitch plan, not a crop: each puff column dense from rail to
    rail, a straight edge, caps on the ends you expect and none where columns
    join.

@@ -1,7 +1,7 @@
 ---
 name: "embroidery-digitization"
 description: >-
-  Decision wisdom for machine embroidery digitization. Use whenever assigning stitch types or parameters to SVG elements via cli-anything-inkstitch (or reasoning about why an embroidery preview looks wrong). Covers the per-element decision tree (stitch type → fill direction → spacing → underlay → compensation), fabric-specific starting points for push/pull comp and density, satin width thresholds, underlay strategies, color/needle ordering, and visual failure modes seen in stitch-plan previews. Numbers given are *starting points* — embroidery is empirical and every fabric/thread/stabilizer combination behaves differently. Always sample-stitch before committing to a final design.
+  Decision wisdom for machine embroidery digitization. Use whenever assigning stitch types or parameters to SVG elements via cli-anything-inkstitch, choosing settings for a fabric (t-shirt, fleece, towel, twill, cap), or reasoning about why an embroidery preview or sew-out looks wrong (gaps, puckering, ropy satins, thread between letters, too dense). Covers the per-element decision tree (stitch type → fill direction → spacing → underlay → compensation), fabric-specific starting points for push/pull comp and density, satin width thresholds, underlay strategies, color/needle ordering, and visual failure modes seen in stitch-plan previews. Numbers given are *starting points* — embroidery is empirical and every fabric/thread/stabilizer combination behaves differently. Always sample-stitch before committing to a final design.
 ---
 
 # Embroidery Digitization Wisdom
@@ -58,25 +58,25 @@ Don't skip steps. The order matters because earlier decisions constrain later on
 | If the element is...                                              | Use                                  |
 | ---                                                               | ---                                  |
 | A filled shape, area > ~5 mm² (any direction longer than ~3 mm)   | `auto_fill`                          |
-| A long/narrow shape — ratio width:length > 1:3, width 1–8 mm     | `satin_column`                        |
+| A long/narrow shape — ratio width:length > 1:3, width 1–7 mm     | `satin_column` (wider: split it, see below) |
 | A line/outline — single stroke, 0.3–1 mm wide                     | `running_stitch`                     |
 | A fine outline meant to *look* heavier than running stitch        | `bean_stitch` (3-pass) or `zigzag_stitch` |
-| Text characters > 5 mm tall                                       | `satin_column` per stroke (or convert text → path → satin) |
-| Text characters ≤ 5 mm tall                                       | Run stitch only, or pre-digitized fonts; satin gets unreadable |
+| Text, capitals ≥ 5 mm tall (≥ 6.35 mm on a cap)                    | `satin_column` per stroke (`tools text-to-satin`, or `font compose` with a shipped font) |
+| Text, capitals 4–5 mm                                              | a font digitized for small sizes, or narrow satins with centre-walk only (§12) |
+| Text, capitals under 4 mm                                          | running stitch, or scale up (lint `text_small`) |
 
 ### Width thresholds for satin columns
 
 This is the most common digitization decision and where beginners go wrong most.
 
-- **< 1 mm**: too narrow to satin reliably. Inkstitch will warn ("Too narrow satin"). Use running stitch or convert to a stroke.
-- **1–3 mm**: classic narrow satin, very forgiving.
-- **3–8 mm**: standard satin width. Default zigzag spacing (0.4 mm) usually works.
-- **Over 7 mm**: `params auto-split` splits the stitches at 7 mm (Wilcom: keeps the satin look), staggered so the splits do not line up, and the zigzag underlay with them. A split satin sews like a narrower one; machines cut stitches over ~12 mm, so split before that at the latest.
+- **Under 0.5 mm**: not a satin. Sew a running or bean stitch line (the gate's `width_min` error).
+- **0.5–1 mm**: a satin only if pull compensation widens it to about 1 mm; small lettering lives here (§12, `cap-digitizing` §4).
+- **1–3 mm**: classic narrow satin, very forgiving. Centre-walk underlay.
+- **3–7 mm**: standard satin. Default zigzag spacing (0.4 mm) usually works; contour underlay, plus zigzag from ~6 mm.
+- **Over 7 mm**: long satin stitches rope (snag, pull, look loose), so split them. `tools wide-satins` is the current answer (P7-9d): equal parts whose cuts move up to 40 % every row, so there is no straight seam and no tiny stitch at the edge. (`params auto-split` writes the engine's staggered split; it works, but its cuts can put two needle holes 0.1 mm apart at the edge.) Run `params auto-spacing` after either.
+- **Width at least doubles along the column** (a wedge, a disc): a fill, not a split satin; `wide-satins` turns it into a guided fill along the centre line.
+- **Over 12 mm unsplit**: the gate's `width_max` error. Machines cut stitches that long.
 - **Tight curves**: on the inside of a curve the rail is shorter, so stitch ends crowd there and pile up. The engine shortens every other one (`short_stitch_inset`, default 15 % at 0.25 mm), which is enough down to about a 1.5 mm inner radius on a 3 mm column; tighter than that it is not. `params auto-short-stitch` plans each satin, finds ends under 0.2 mm apart on one rail and gives only those satins a second level ("15 30", or "25 50"). On cap_logo it clears the P and S bowls (26 crowded → 0); see docs/evidence/P4-5/.
-- **8–10 mm**: getting wide. Satin tends to "rope" (snag, pull, look loose). Either:
-  - Add a contour underlay to anchor the rails, OR
-  - Convert to fill stitch
-- **> 10 mm**: don't satin. Always convert to fill (or split into multiple narrower satins along the centerline).
 
 ### Satin, split satin or fill: the rule `element describe` applies (P4-3)
 
@@ -96,8 +96,8 @@ Over 12 mm an unsplit satin is the gate's `width_max` error: machines cut the st
 
 Elongated regions (logos, monograms, organic shapes) sit in a gray zone. A heuristic:
 
-- Width consistent along the length, < 8 mm → satin column (looks better, smoother edges, no row direction)
-- Width varies a lot, or > 8 mm → fill stitch (more forgiving, but visible row pattern)
+- Width consistent along the length, up to 7 mm → satin column (looks better, smoother edges, no row direction); wider and even → split satin (`tools wide-satins`)
+- Width at least doubles along it → fill stitch (more forgiving, but visible row pattern), or a guided fill if it bends (§3)
 
 ---
 
@@ -155,7 +155,7 @@ How to read it:
 - **Light/show-through coverage** (water-color effect, light fabric peek): 0.4–0.6 mm
 - **Standard coverage**: 0.25–0.35 mm
 - **Heavy coverage** (dark thread on dark fabric, no show-through): 0.20–0.25 mm
-- **Thread-weight rule of thumb**: row spacing ≈ thread weight in tex × 0.01 mm; for 40wt poly that's ~0.4 mm max before thinning
+- **Thread weight**: these numbers are for 40wt. Heavier thread (30wt) covers at wider spacing, finer thread (60wt) needs it tighter; `params auto-spacing --thread-weight` applies the same idea to satins.
 
 ### Stagger pattern (auto_fill)
 
@@ -182,7 +182,7 @@ Underlay is the foundation pass before the visible top stitching. It anchors the
 
 ### For auto_fill
 
-`--fill-underlay true` enables, with these defaults that you can override:
+Fill underlay is **on by default** in Ink/Stitch (`fill_stitch.py fill_underlay`, default True); `--fill-underlay false` turns it off. Its defaults, all overridable:
 
 - `fill_underlay_row_spacing_mm` defaults to `row_spacing × 3` (so ~0.75 mm if you're at default fill density)
 - `fill_underlay_max_stitch_length_mm` defaults to the same as the fill's max stitch length
@@ -266,7 +266,7 @@ DST and most modern embroidery formats split the design into "color blocks" — 
 
 ### Inkstitch ordering
 
-Element stitch order follows the SVG's z-order (top to bottom in the document). Use `element list --refresh` to see current order; reorder via SVG editing or via `params set --stop-after`/`--stop-before` for explicit color-stop control.
+Element stitch order follows the SVG's z-order (top to bottom in the document). Use `element list --refresh` to see current order; reorder with `tools sequence` (`--cap`, `--branch`) or by editing the SVG. `--stop-after true` on an element makes the machine stop after it (a pause, e.g. for puff foam or appliqué fabric); there is no stop-before.
 
 ---
 
@@ -298,7 +298,7 @@ Run through this for each element pair in sequence order:
 
 ### Jump length threshold
 
-Inkstitch collapses jumps shorter than `session.collapse_len_mm` (default 3 mm) automatically. Anything longer than that which crosses open fabric needs an explicit trim. You can check the threshold with `session status --project $PROJ`.
+Inkstitch collapses jumps shorter than `collapse_len_mm` (default 3 mm) automatically. Anything longer than that which crosses open fabric needs an explicit trim. Check the threshold with `document info --project $PROJ` (`session.collapse_len_mm`); set it with `document set-collapse-len`, which also writes the SVG metadata the engine actually reads.
 
 ### Fabric as amplifier, not the primary trigger
 
@@ -314,7 +314,7 @@ cli-anything-inkstitch params set --project $PROJ --id <id> --trim_after true
 cli-anything-inkstitch commands attach --project $PROJ --id <id> --command trim
 ```
 
-Set `trim_after=True` on all elements **except the last one stitched**. The last element needs no trim — there is no subsequent travel.
+A simple start: set `trim_after=True` on every element **except the last one stitched** (it has no travel after it), then let `tools optimize-trims --dry-run` show which trims are needless (short, or covered by later stitching) and strip them.
 
 On a design converted from Chroma, the converter has already set `trim_after`
 everywhere the gap to the next object exceeds the 3 mm threshold above — the
@@ -359,12 +359,19 @@ tested and the worst appearance.
 
 ### Verifying trims in the stitch plan
 
-After setting trims, regenerate the preview and check that the stitch plan contains one separate path segment per trimmed group:
+Count trims in the machine file, not in the preview: the stitch-plan SVG
+draws one path per colour block (measured: a two-colour patch with 0 trims
+and 4 jumps gave 2 paths), so its path count says nothing about trims.
 
 ```bash
-cli-anything-inkstitch preview generate --project $PROJ --out /tmp/preview.svg
-# Count <path> elements under __inkstitch_stitch_plan__ — should equal number of trim groups
+cli-anything-inkstitch export file --project $PROJ --format dst --out /abs/d.dst
+cli-anything-inkstitch --json validate decode /abs/d.dst     # trims, jumps, longest_thread_mm
+cli-anything-inkstitch preview stitch-sim --dst /abs/d.dst --out /abs/d-sim.png
 ```
+
+In the sim, dark grey dashes are thread left lying on the fabric (an untrimmed
+move); light grey dashes are moves with the thread cut. And remember the
+trap above: a gap under `collapse_len` shows up as neither.
 
 ---
 
@@ -414,7 +421,7 @@ When `preview generate` produces a stitch-plan SVG (or `preview stats` shows red
 | Stitch count > 30,000 on a 50×50mm patch | Fill density too high                               | Increase `row_spacing_mm` toward 0.35–0.4    |
 | Border satin crosses inside its own fill | Fill stitched after border, or border too narrow    | Reorder; check satin width                   |
 | Outline doesn't match SVG geometry       | Pull comp not set on stretchy fabric                | Add `--pull-compensation-mm` per fabric table |
-| Tiny "dots" in middle of fills           | Connector stitches between subpaths                 | Use `--connector_method` to route along edges |
+| Tiny "dots" or lines in the middle of fills | Travel between sections of a fill split by holes or concave edges | Keep `underpath` on (the default) so travel runs under the rows; or use `contour_fill`; or split the shape |
 | Empty regions inside fills               | Fill contains tiny holes from path imprecision      | Run `tools cleanup` or `validate fix --auto` |
 
 ---
@@ -425,7 +432,7 @@ Anything below 5 mm in any dimension is a "small detail" — text, dots, fine ou
 
 ### Sub-3mm features
 
-- **Text < 5mm tall**: don't satin. Use `running_stitch` or pre-digitized fonts, or scale up. Below 5mm, the satin density crushes the letterforms.
+- **Text under 5 mm tall** (capitals): plain satin crushes the letterforms. Prefer a shipped font digitized for small sizes (§14), or narrow satins with centre-walk underlay only; under 4 mm (lint `text_small`) use running stitch or scale up. On a cap the floor is 6.35 mm (`cap-digitizing` §4).
 - **Dots < 1mm radius**: a single satin tack stitch beats trying to fill it.
 - **Fine outlines (0.3–0.8mm wide)**: `running_stitch` or `bean_stitch` (3-pass = thicker visual). Satin needs > 1mm width.
 
@@ -441,6 +448,12 @@ Small auto-fills (< 5×5mm) over-stitch quickly:
 ## 13. Recommended starting recipes
 
 When in doubt, start here. Always sample-stitch first.
+
+The quick path is `document set-fabric FABRIC` (standard, twill, knit,
+fleece, towel, cap; `--list` shows each one's numbers): it applies these
+starting points to every typed element, satins at their own width, and keeps
+values you set by hand. Run it after the stitch types are assigned. The
+recipes below show the same kind of numbers set by hand.
 
 ### Logo on T-shirt (knit cotton, 40wt poly thread, medium cut-away backing)
 
@@ -527,10 +540,10 @@ cli-anything-inkstitch params set --project $PROJ --id <id> \
 A: For any fill > 5 mm in any direction, yes. Skip only for tiny details where underlay would over-stitch.
 
 **Q: My satin looks "ropy" — what's wrong?**
-A: Either (a) too wide for satin (> 8 mm), (b) zigzag spacing too tight, (c) no contour underlay anchoring the rails, (d) thread tension too high on the machine. Try contour underlay first, then widen zigzag spacing to 0.5 mm.
+A: Either (a) too wide for satin (> 7 mm: split it, §2), (b) zigzag spacing too tight, (c) no contour underlay anchoring the rails, (d) thread tension too high on the machine. Try contour underlay first, then widen zigzag spacing to 0.5 mm.
 
 **Q: What's the difference between `--pull-compensation-mm` and `--pull-compensation-percent`?**
-A: `_mm` is a fixed amount applied to every stitch regardless of width. `_percent` scales with width (10% comp on a 5mm satin = 0.5mm). For mixed-width satin work, percent gives more uniform results.
+A: Both are **per side** (the engine's unit is "mm (each side)" / "% (each side)"). `_mm` is a fixed amount on every stitch regardless of width; `_percent` scales with width (10 % on a 5 mm satin = 0.5 mm each side, so 1 mm wider in all). They add up. For mixed-width satin work, percent gives more uniform results.
 
 **Q: Should I convert text to paths?**
 A: Yes, almost always. Inkstitch handles `<text>` poorly (it's a TextTypeWarning in `validate run`). Convert text to paths in Inkscape (Path > Object to Path) before opening with this CLI. Or use Ink/Stitch's lettering extension first.
@@ -599,348 +612,37 @@ attempt before it failed review; this sequence did not.
 
 ---
 
-## 16. Raster logo → cap file: what an auto-digitizer must decide
+## 16. Auto-digitizer lessons (in `references/auto-digitizer-lessons.md`)
 
-Learned on the P5-4 gate (`docs/evidence/P5-4/run_gate.py`, a three-colour
-SUMMIT cap logo, PNG to DST) over two review rounds from Ruky. Each item is
-a decision the first automatic pass got wrong; a future one-click
-auto-digitizer should make it by itself. The gate script is the current
-reference pipeline.
+Rules learned the hard way on real designs, each one a decision an automatic
+pass got wrong until a review caught it. Read the part that matches the job:
 
-**Tracing**
-1. Trace smooth, not faithful. Pixel staircases on ~45° edges became 1–2 px
-   notches, and the 45° cap underlay hammered on them (0.18 mm stitches,
-   lint `stitch_short`). Blur each colour region and take the 0.5 iso-line
-   (marching squares), then refit to curves no tighter than 0.75 source px.
-2. Wind holes opposite to their shell, or nonzero-rule renderers fill them.
-3. Merge specks below the engine's Small Fill area (1.4 mm²) or under
-   0.5 mm wide into their surroundings before tracing.
-4. Import width applies to the whole canvas, margins included. Crop to the
-   art, then size it to the frame (structured cap: 114.3 × 53.3 mm; the
-   85 mm import came out 80 × 49 mm).
+| Job | Section of the reference |
+|---|---|
+| A raster logo (PNG) to a cap file: tracing, stitch type per shape, layering, fill angles, styles, colorways, lettering from letter files | "Raster logo → cap file" (items 1-25) |
+| Making a finished design bigger or smaller | "Resizing a digitized design" |
+| Names on a set of caps | "Personalized cap sets" |
+| Choosing the fabric; towel, fleece or knit laydowns | "Fabric settings and laydowns" |
+| Colours that meet edge to edge, hidden fill, travel instead of trims | "Overlaps, knockouts, branching" |
+| Worksheet, cap mockup, designs bigger than the hoop | "Production hand-off" |
+| Running several of those tools on one design | "Chaining the Phase 7 tools" |
+| Hoop seams through fills; satins over 7 mm | "Seams in fills and wide satins" |
+| Puff, appliqué, gradients, carving, motifs, fishbone, photo stitch, reading a machine file back | "Specialty techniques" |
 
-**Stitch type per shape**
-5. Lettering and thin bars → satin, not tatami (`tools shapes-to-satin
-   --fabric cap`). Tatami lettering reads as auto-digitized.
-6. A shape with a column over 7 mm whose width at least doubles along it
-   (a disc, a wedge) stays a fill (`--wide-as-fill`, on by default). Without
-   it the sun became one 17 mm satin column.
-7. A bar that stays even and under 7 mm is a satin; over 7 mm split it
-   (`params auto-split`).
-8. Keep corners sharp when tracing. The blur that removes the staircase
-   rounds every corner, and the satin planner cuts letters at their
-   corners: rounded Ms got diagonals fanning into their stems, bulky joins,
-   and one M fell back to tatami while the other was satin. The import puts
-   corners back (`sharpen_corners`). Still check that repeated letters got
-   the same stitch type.
+Three of them apply to almost every design:
 
-**Layering and order**
-9. A raster can't say which shape is in front. Ask or infer it, then sew
-   the shapes behind first (`import-image --sew-first`). Largest-first put
-   the sun on top of the mountain, and its row ends beaded over the slope.
-10. Each colour runs 0.3 mm under the colour sewn after it (import
-   `--overlap-mm`), so pull can't open a gap at the seam.
-11. Sequence for caps: bottom-centre out (`tools sequence --cap`), then
-   `tools optimize-trims`.
-
-**Fill settings**
-12. Give adjacent colours different fill angles, at least 45° apart, so
-   light catches them differently. Avoid ±45° (the cap preset's underlay
-   angles) and 90° (parallel to the cap's centre seam). The gate uses
-   mountain 15°, sun -60°, snow caps 60°.
-13. Keep the engine's 0.25 mm row spacing. A needle-path sim draws every
-   stitch as a 1 px line and makes any fill look open, so judge coverage
-   on the engine's realistic render (`preview generate --render-mode
-   realistic-300`; the image sits beside the page, see run_gate.py
-   `save_plan_png`).
-
-**Layout of the source art** (when the art is yours to adjust)
-14. Satin sews bolder than the vector, so open up the letter spacing.
-   Narrow cap satins get 0.4 mm pull compensation per side.
-15. Align the bars and rules to the edges of the art above them, and
-   centre the text under it.
-
-**Proof**
-16. Gate on lint with 0 warnings, `artifact gate --engine`, the export's
-   engine check, and a look at the whole realistic render beside the
-   source. Then do a test sew-out on the real cap.
-
-**Reusing a finished look** (P6-4, `params save-style` / `apply-style`)
-17. Save a style only from a design that passed the proof above, and
-   carry over only what every shape of a stitch type shares (underlay,
-   pull compensation, spacing). Fill angles are per shape (item 12), so a
-   style that copied one angle onto every fill would undo that rule;
-   `save-style` leaves out any param that differs between elements and
-   lists it under `varies`.
-18. Choose stitch types first (items 5–8), then apply the style. A style
-   never changes an element's type, so a shape left as tatami keeps tatami
-   and gets only the fill params.
-
-**Colorways** (P6-5, `docs/evidence/P6-5`: the same logo in three schemes)
-19. Give every colour role its own colour in the master design, even when
-   two roles share a thread in the first colorway. Colorways map by slot
-   (distinct colour in sewing order); two roles that share a hex are one
-   slot and can never be split by a later colorway.
-20. A colorway that puts one thread on two touching slots erases the edge
-   between them (tone on tone: the sun ran into the mountain). It also
-   saves colour changes (3 → 1 there). Check `merged_slots` and keep it
-   only where the shapes don't touch, or on purpose.
-21. Choose the colorway against the garment: navy mountains vanish on a
-   navy cap, so that colorway turns them white. The art's lightest and
-   darkest slots are the ones to swap.
-22. DST carries no colours and the engine writes PES v1 (Brother's nearest
-   PEC colour only). The threadlist is the only file that names the
-   threads, so ship it with every colorway.
-
-**Lettering from your own letter files** (P6-7, `font import --align`)
-23. Letter files carry no shared baseline: place each letter by its shape,
-   not its box. Flat feet on the baseline, flat tops on the cap / x line,
-   round letters centred on their band, descenders (g p q y) hung from the
-   x-height, j level with i's dot. Measure the band heights from the font's
-   own flat letters (H E ... for caps, x z n ... for x-height); never assume a
-   proportion. A box-bottom import put g/p/q/y 4-5 mm high and every
-   ascender 0.7-1.4 mm low on 16 mm letters.
-24. Space by an even gap between letter boxes, then kern back part of the
-   room facing diagonals leave (A|V, T|o). The shipped Ink/Stitch fonts put
-   a median 0.097 × cap height between two H's, a 0.42 × cap word space,
-   and kern back 46 % of the room (docs/evidence/P6-7/summary.json). Their
-   spread is wide (gap 0.05-0.14), so it is a house style, not a law.
-25. Numerals that hang below the line (Venezia's 3, 6, 9) can't be told
-   from lining figures in separate files: check them and fix with
-   `font set-baseline`.
-
-### Resizing a digitized design (P6-6, `document resize`)
-
-What an auto-digitizer must redo when a design changes size, learned on the
-reference designs at 0.5x and 2x (`docs/evidence/P6-6/`):
-
-1. **Scale the elements, never the stitches.** Density is in mm, so the
-   engine re-lays 0.25 mm rows over the new shape; scaling a stitch file
-   halves or doubles the row spacing (measured in tests/test_resize.py).
-2. **Every decision made from a width is stale.** At half size the cap
-   logo's letters drop from edge walk to centre walk and open to 0.45 mm;
-   at double size the round patch border needs a split and its zigzag
-   underlay a limit too; at 0.5x some small-lettering strokes are under
-   0.5 mm and should be running stitch (`type_advice`).
-3. **Judge spacing by the stitch the column sews, not its width.** A split
-   column sews equal parts: 10 mm split at 7 is two 5 mm stitches, a
-   standard-band column. Closing it to the wide band (0.36 mm) put a
-   density error on the 2x border's seam (P6-6a).
-4. **Keep what a person chose.** Only values that match the rule at the
-   old size are recalculated; never add underlay or compensation that the
-   design didn't have.
-5. **Things that scale with the art too:** stroke width (a zigzag
-   stroke's width), command marker positions (not their icons), ripple
-   line counts (a count, so density changes unless it is scaled), and the
-   hoop fit.
-6. **Small text is the first thing to break on a shrink.** At 0.5x the
-   cap logo's lettering is 4.7 mm tall, under the 5 mm satin minimum
-   (section 12), and Ruky picked that size out as the least readable.
-   Check lettering height after every shrink (`document resize` warns).
-
-### Personalized cap sets (P6-8, `font batch --template`)
-
-Learned making five named SUMMIT caps (`docs/evidence/P6-8/`):
-
-1. **Budget the height before choosing sizes.** A structured front takes
-   53.3 mm: the logo got 35, the gap 3, the name's capitals 12 and a J's
-   descender 3 more. Shrink the logo only while its own lettering stays
-   over 6.35 mm (SUMMIT's letters: about 6.8 mm at 35 mm tall).
-2. **Sew the name first.** On a cap the bottom of the design sews first,
-   and a name in the logo's text colour then joins that colour's first
-   block. Sewn last, it cost one more colour change.
-3. **Narrow name columns get center walk only.** The shipped fonts carry
-   underlay for flat goods. At 12 mm capitals, up to 42 columns per name
-   were under 2 mm (more at the font's minimum scale), and
-   `cap-small-text-satin` fixes them (the lint warning lists the ids).
-4. **Keep one font across a set.** When a name misses the box by a few mm
-   and the cap has room, sew it at the font's minimum scale. A suggested
-   font that fits the box can still fail the cap checks. Lint both before
-   picking: the script font's hairlines sewed 0.01-0.32 mm at 36 %.
-5. **Size a set by capital height.** A height box that counts the J made
-   "Jo Ann" 51 % while its set-mates were 64 %. `--height-by cap` gives
-   every name the same capitals, and you budget the descender (step 1).
-6. **Recolor after lettering.** Fonts are black. `brand apply` snaps the
-   name to the nearest brand thread (navy here, delta E 19.7). Check the
-   snap, because black onto a light brand palette would land somewhere odd.
-
-### Fabric settings and laydowns (P7-1, P7-5: `document set-fabric`, `tools laydown`)
-
-Learned applying every fabric to the reference designs (`docs/evidence/P7-1/`,
-`docs/evidence/P7-5/`):
-
-1. **Pick the fabric once, apply it everywhere, keep it with the design.**
-   Satins take the fabric ladder at their own width, fills the fabric's row
-   spacing, underlay and comp. A resize, and every later satin conversion,
-   should read the same choice (`document resize --fabric auto`,
-   `shapes-to-satin` default), or the next tool quietly undoes it.
-2. **A fabric switch must be reversible.** Replace only what the previous
-   fabric gave or nobody set; a hand-set value survives a switch.
-3. **A split satin cut in equal parts has a seam.** Every zigzag puts a
-   penetration from each piece on the same line. Don't close its spacing to
-   the wide band because each piece is 7 mm: on a 14 mm column split at 7,
-   0.36 mm gave 36/mm² on the seam and 0.4 mm gave 28 (P7-1a). Staggered
-   splits have no seam.
-4. **Stretch presets add a layer.** A cross-hatch underlay is one more pass
-   everywhere a border crosses a fill edge: single 0.5 mm cells went from
-   28-32 to 36-40/mm² on three designs. Check density after a fabric change
-   (P7-1b is open: is the limit different on stretch fabric?).
-5. **A laydown follows the design, not a closed blob.** Grow the art by
-   1-1.5 mm; that already joins letters closer than 2-3 mm. Closing wider
-   gaps (3 mm) joined two text lines with an irregular patch and left the
-   sides bare. Sew it first, in the first thread, about 300-1200 stitches
-   (towel guides quote 800-1500), crossed rows on towel and fleece.
-
-### Overlaps, knockouts, branching (P7-2, P7-3, P7-4)
-
-1. **Flat art arrives with colours edge to edge.** Grow the colour sewn
-   first under the one sewn after it by max(fabric joint overlap, 2 × pull
-   comp), never outside the later shape (`tools auto-overlap`).
-2. **Knock out only what pays.** Cut fill hidden under later dense fill or
-   satin back to its margin band, but keep a cut only where the engine then
-   sews fewer stitches: edge cuts pay, holes inside a fill mostly don't (an
-   8 mm hole added 24 stitches, a 20 mm one saved 233). `tools auto-knockout`.
-3. **Run overlap and knockout last**, once stitch types, params and order are
-   final: they read pull comp, spacing and document order.
-4. **Branching needs something sewn later on top.** Travel hidden under a
-   later centre or disc replaced 5-8 trims on layered art; on lettering and
-   badges nothing sews over the gaps, and every trim stays (correct).
-5. **Order decides whether branching is possible**: a cover sewn first hides
-   nothing, so put large covers last. Let fills and satins pick their own
-   entry and exit (they end nearest the next stitch); the travel decides both.
-6. **Never mark generated travel `autorun-underpath`**: `tools auto-run`
-   deletes those, leaving an untrimmed jump. Different-colour covers can show
-   a dark travel through a light fill: `--same-color-only` for light covers.
-
-### Production hand-off (P7-6, P7-7, P7-8)
-
-1. **Print the machine file's stitch count, not the plan's** (4874 vs 4885
-   on cap_logo); the operator's machine shows the file's. Trims per thread
-   aren't reliable from a machine file: report the total.
-2. **An unmatched thread is not "None".** The engine's Thread List prints
-   `None #None - None`; treat it as empty.
-3. **Show a cap customer the curve.** Place the design on the cap by arc
-   length; past ~60 mm it visibly compresses at the sides, above ~36 mm it
-   rounds away. Render twice (black and white) for alpha: the engine has no
-   transparent background.
-4. **Split a big design only where it must be split.** Keep whole every
-   object that fits one hooping, seam between letters, overlap cut pieces
-   1 mm across the seam (rehooping is never exact), origin at each hoop
-   centre (the engine's default origin differs per hooping and the pieces
-   miss by > 5 mm).
-5. **Alignment marks need bare fabric in the overlap.** A design that fills
-   its overlaps leaves none: prefer fewer, longer hoopings or a wider
-   overlap before accepting marks on stitching.
-
-### Chaining the Phase 7 tools (P7-9 gate)
-
-Each tool passed its own evidence; these broke only when run in sequence on
-the reference designs (`docs/evidence/P7-9/`):
-
-1. **The laydown is not art.** It sews first, before the cap order and any
-   branching; nothing may move it, cut it or knock it out. Mark it so every
-   later tool can skip it.
-2. **One laydown path per separate part, each trimmed.** Two lines of text
-   give two footprints; as one path the engine sews them in one go and drags
-   a 25 mm thread across the gap.
-3. **Sew the laydown in the garment colour.** In the first thread its margin
-   shows as a ring round every letter of another colour (black on a white
-   towel). One extra colour change is the price; with no garment colour known,
-   warn.
-4. **No cross-hatch under small fills.** A stretch or cap preset's second
-   underlay direction on a fill under 5 mm in either direction stacked cells
-   to 40-44/mm²; keep one layer there (§12).
-5. **Measure shapes, not path bounding boxes.** An arc's bbox is taken at its
-   endpoint, so every disc drawn with arcs read as "small". Measure the
-   transformed, filled shape.
-6. **Heavy pull comp on tiny lettering closes counters** (towel's 0.5 mm on
-   1 mm columns). Look at the letters after a fabric change; P7-9a waits on a
-   towel sew-out to say how much terry really pulls.
-7. **Join letters, don't trim between them, when the gap is short.** A trim
-   costs a tie-off, a tie-in and a tail on the back; neighbouring letters of
-   one colour within ~3 mm need none (Wilcom's lettering advice, and the
-   engine sews anything under collapse_len as one stitch). Start the next
-   letter at its point nearest the last stitch and walk under its column to
-   the drawn start. The connector is still thread on the fabric: on a
-   contrasting garment lower the limit to ~1 mm.
-8. **A laydown follows the design, with a clean edge.** Grow the art by
-   1-1.5 mm and run a line just inside the outline: open rows at 45° otherwise
-   end in a visible staircase. Don't bridge the negative space (a convex hull
-   round a wave or a flower): unless the thread matches the garment exactly,
-   that lattice shows. Label its thread "match fabric" for the operator.
-9. **Small text on pile: less comp, more air.** Pull compensation grows with
-   column width (~0.15 mm at 2 mm wide); below 2 mm a pile fabric's full comp
-   doubles the column and closes counters. Cap it (0.15 mm a side here), open
-   the satin to 0.5 mm, and add 0.4-0.6 mm between letters (more on the
-   smallest line) before the laydown is drawn.
-
-### Seams in fills and wide satins (P7-9c, P7-9d)
-
-1. **A hoop seam through a tatami fill must not be a line.** Stagger the cut
-   about 3 mm wide in 2 mm bands with irregular offsets, joined along the
-   rows, so each row meets the seam once and the row ends spread out. Where
-   the rows run along the seam, stagger in long (10 mm) bands with steps
-   straight across: short bands cut the rows into tabs the engine travels to.
-2. **Overlap fill pieces 2 mm across a hoop seam, satins and runs 1 mm.**
-   Rows pull in at their ends; a 1.5 mm rehooping miss opened a gap on every
-   row at 1 mm and none at 2 mm.
-3. **Measure travel before moving it.** The engine already sews tatami travel
-   under the rows; a stitch-plan render draws it at full weight. Count jumps
-   and trims separately from travel.
-4. **Split a wide satin into equal parts with ~40 % jitter**, not staggered or
-   random-phase splits: equal and simple splits make a straight seam, and
-   splits placed from a rail put micro-stitches on the edge that chew the
-   border. Check both the nearest cut and the shortest edge piece. Any satin
-   over 7 mm needs this, unless its width doubles along it (then a guided fill
-   along its centre line).
-5. **Check a render "line" at two resolutions** before believing it is in the
-   stitches: png_realistic aliasing moves with dpi.
-
-### Specialty techniques (Phase 8: puff, appliqué, gradients, texture, motifs, photo, import)
-
-1. **Puff is a property of a column, not a stitch type.** Decide per column by
-   width (3-7 mm), never puff a fill. Dense columns (0.18 mm) need the
-   short-stitch distance moved with the spacing, or every other stitch insets
-   on a straight edge. Puff sews last, after an explicit stop.
-2. **Cap every open puff end in the column's own frame** (Ruky's review): full
-   width up to the cap start, feather only past the end (0 to +0.5 mm), never
-   inward; curved stems get the same rule as straight ones. Detect joins
-   geometrically and leave them uncapped.
-3. **Give curved columns evenly spaced rungs square to the centre line**, so
-   the stitch angle turns smoothly through an arch's crown; split the angle
-   hard only at a real corner. Never rebuild rungs from a flattened copy of
-   the rails: polygon corners kink the stitches into wedges.
-4. **Raised padding is cut across the column**, never rail by rail, where it
-   runs onto an earlier column (junction density 36 → 28/mm²).
-5. **An emboss float is longer than the emboss.** The penetrations nearest the
-   zone stay: float = step × (⌊chord/step⌋ + 2). Measure it on the plan; over
-   8.0 mm it snags or the machine auto-splits it, 3.0-7.5 mm is the useful
-   range; split lines inside read as a groove, so split only what is too long.
-6. **Knock out fills under later fills at export, with a 0.5-0.8 mm
-   underlap,** unless the design means an overlay; leave cuts that would make a
-   hole inside a fill to an engine check (holes can add travel).
-7. **Appliqué:** placement and tack-down are hidden, so they share one thread;
-   round joins on the shrunk rail, a rung on every corner's bisector.
-8. **Gradients:** write them in user space spanning the real outline;
-   objectBoundingBox gradients are silently read as a 1 px line. Decide the
-   underlay (it is the first stop's colour under the whole blend).
-9. **Motifs bend with the curve** (rigid copies lag a repeat of curvature); an
-   open motif fill shows its travel, so keep travel on the edge. A fishbone
-   halves a satin's stitch length (8-14 mm leaves); tan(angle) =
-   spacing / (2 × overlap) when the return hides under the next stitch.
-10. **Photo stitch carries tone by measured coverage**, levels spaced by
-    lightness, sparse fills without underpath; stacked thread-painting layers
-    blend as the model predicts only when their rows cross.
-11. **Reading a machine file back: rows, not points.** A turn stitch between
-    reversing rows is a fill, shared row ends a satin; the first and last rows
-    of a group are often travel or ties. Use the engine's reading of where the
-    design sits.
+- **Give adjacent colours fill angles at least 45° apart**, avoiding ±45°
+  under a crossed underlay and 90° on a cap (parallel to the centre seam).
+- **Scale the elements, never the stitches** (`document resize`), and
+  re-check small lettering after a shrink.
+- **Run overlap and knockout last**, once stitch types, params and order are
+  final; they read pull comp, spacing and document order.
 
 ---
 
 ## 17. When this skill doesn't have the answer
 
-Test sew-out. Embroidery is empirical. Take a 5×5cm scrap of the actual fabric you'll use, hoop with the actual stabilizer, run the design at the actual machine speed, then look at it under good light. If it looks wrong, the symptom usually maps to one of the entries in §10 above. Iterate.
+Test sew-out. Embroidery is empirical. Take a 5×5cm scrap of the actual fabric you'll use, hoop with the actual stabilizer, run the design at the actual machine speed, then look at it under good light. If it looks wrong, the symptom usually maps to one of the entries in §11 above. Iterate.
 
 Trusted reference sources for deeper reading:
 - Inkstitch official docs: https://inkstitch.org/docs/
