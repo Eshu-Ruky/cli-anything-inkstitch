@@ -327,6 +327,40 @@ def set_hoop(ctx, project_path, name, width_mm, height_mm):
         emit(ctx, {"hoop": proj.session["hoop"]})
 
 
+@document.command("set-limits")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--file", "limits_file", type=click.Path(exists=True, dir_okay=False),
+              default=None, help="Shop limits file (\"stitch-limits\" JSON, version 1).")
+@click.option("--clear", is_flag=True, help="Drop the stored limits (usual values again).")
+@click.pass_context
+def set_limits(ctx, project_path, limits_file, clear):
+    """Store a shop's limits with the project; `validate lint` then judges
+    against them (P9-2c, limits.py). The file is read and checked now and its
+    values kept in the project, so later edits to the file do not change
+    old projects."""
+    from cli_anything_inkstitch import limits as LIM
+    if bool(limits_file) == bool(clear):
+        raise UserError("pass exactly one of --file or --clear")
+    parsed = None if clear else LIM.load(limits_file)
+    with open_project(ctx, project_path, mutate=True) as (proj, _tree):
+        before = {"limits": proj.session.get("limits")}
+        if parsed is None:
+            proj.session.pop("limits", None)
+        else:
+            proj.session["limits"] = parsed
+        _record_session_change(proj, "document set-limits", before,
+                               {"limits": proj.session.get("limits")})
+        out = {"limits": LIM.effective(parsed), "name": (parsed or {}).get("name"),
+               "source": (parsed or {}).get("source")}
+        if parsed and parsed.get("clamped"):
+            out["clamped"] = parsed["clamped"]
+        if parsed and parsed.get("ignored"):
+            out["ignored"] = parsed["ignored"]
+        if parsed and LIM.not_checked(parsed):
+            out["not_checked"] = LIM.not_checked(parsed)
+        emit(ctx, out)
+
+
 def _record_session_change(proj, command: str, before: dict, after: dict) -> None:
     """Record a session-key mutation in history so it participates in undo/redo."""
     from cli_anything_inkstitch.history import make_entry, metadata_diff
