@@ -157,3 +157,5 @@ root.add_command(_doctor.doctor, "doctor")
 from cli_anything_inkstitch.commands import machine as _machine  # noqa: E402
 _document.document.add_command(_machine.set_machine, "set-machine")
 _document.document.add_command(_machine.list_machines, "list-machines")
+from cli_anything_inkstitch.commands import name_tokens as _name_tokens  # noqa: E402
+_document.document.add_command(_name_tokens.apply_name_tokens, "apply-name-tokens")
