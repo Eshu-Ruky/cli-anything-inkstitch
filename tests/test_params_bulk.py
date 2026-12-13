@@ -90,6 +90,17 @@ class TestBulkParamsSet:
         assert [a["id"] for a in payload["applied"]] == ["r1", "r3"]
         assert svg.read_text().count("bean_stitch_repeats") == 2
 
+    def test_every_element_refused_exits_nonzero(self, tmp_path):
+        """A bulk set that writes nothing is a failure, not a success with
+        a list of refusals (P9-1 review: an unknown param on every element
+        exited 0 and the design sewed the engine defaults)."""
+        proj_path, svg = make_project(tmp_path)
+        before = svg.read_text()
+        r = set_params(proj_path, "--ids", "r1,r2", "--no_such_param=1")
+        assert r.exit_code == 1, r.output
+        assert "no element took the params" in r.output
+        assert svg.read_text() == before
+
     def test_exactly_one_of_id_and_ids(self, tmp_path):
         proj_path, _svg = make_project(tmp_path)
         r = set_params(proj_path, "--id", "r1", "--ids", "r1,r2",

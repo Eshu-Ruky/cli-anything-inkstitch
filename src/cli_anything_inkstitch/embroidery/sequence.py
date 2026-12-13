@@ -164,6 +164,26 @@ def is_laydown(e) -> bool:
     return is_laydown_id(e.get("id") if isinstance(e.tag, str) else None)
 
 
+def stops_after(unit) -> bool:
+    """The machine stops after this unit: a leaf with `stop_after` true, or a
+    `stop` command attached (the engine ORs the two: lib/elements/element.py
+    `stitch_groups[-1].stop_after |= self.has_command("stop") or
+    self.stop_after`; booleans read by `get_boolean_param`: yes/y/true/t/1).
+    A stop splits a run: nothing may be moved across it (P9-3b: `--cap` moved
+    a flat letter of the puff colour after the foam stop)."""
+    from cli_anything_inkstitch.svg.commands import find_commands
+    tree = unit.getroottree()
+    for leaf in [unit, *_leaves(unit)]:
+        if not isinstance(leaf.tag, str):
+            continue
+        v = (leaf.get(f"{{{INK_NS}}}stop_after") or "").strip().lower()
+        if v in ("yes", "y", "true", "t", "1"):
+            return True
+        if any(c["command"] == "stop" for c in find_commands(tree, leaf)):
+            return True
+    return False
+
+
 def runs(root) -> list[tuple]:
     """Every run of consecutive siblings that sew one single colour:
     [(parent, colour, units)], inner runs (inside lettering groups) before
@@ -190,7 +210,12 @@ def runs(root) -> list[tuple]:
                 run, run_color = [], None
                 continue
             colors = unit_colors(child) if name and not _is_plumbing(child) else []
-            if len(colors) == 1:
+            if len(colors) == 1 and stops_after(child):
+                # the unit the machine stops after stays where it is and
+                # nothing crosses it: the run before it ends here
+                flush()
+                run, run_color = [], None
+            elif len(colors) == 1:
                 if colors[0] != run_color:
                     flush()
                     run, run_color = [], colors[0]

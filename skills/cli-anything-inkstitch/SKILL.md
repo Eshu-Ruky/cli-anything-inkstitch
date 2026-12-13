@@ -37,7 +37,8 @@ cli-anything-inkstitch --help
 
 - Python 3.10+. Extras: `trace` (vtracer, numpy, scipy) for `document
   import-image`, `tools digitize-lineart` and `photo`; `satin` (shapely,
-  fonttools, svgelements) for `tools text-to-satin` / `shapes-to-satin`.
+  fonttools, svgelements) for `tools text-to-satin` / `shapes-to-satin`;
+  `mcp` for `mcp serve`.
 - The Ink/Stitch binary (built against 3.3.0) is found, in order, from
   `--inkstitch-binary`, `INKSTITCH_BINARY`, the project's
   `session.inkstitch_binary` (`document set-binary`), `inkstitch` on PATH,
@@ -292,6 +293,13 @@ context): `brand` `create`, `list`, `show`, `apply`; thread schemes per design:
 **multihoop** `split` · **applique** `convert|remove` · **gradient**
 `set|info|clear|blocks` · **motif** `list|run|fill` · **fishbone** `apply` ·
 **photo** `stitch|paint` · **regress** `run|compare|versus`.
+
+**doctor** (`--smoke`): engine, schema, engine debug files, Inkscape and
+`mcp` checks with a fix for each; run it first on a new machine.
+
+**mcp**: `serve` (every command above as an MCP tool, stdio; `[mcp]` extra),
+`tools` (the tool list and schemas). See "MCP server" in
+`references/commands.md`.
 
 ## More information
 

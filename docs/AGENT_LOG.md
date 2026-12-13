@@ -1436,3 +1436,43 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the engine translates the strings we match on; any English text we read from it (troubleshoot names, stderr) depends on the user's locale unless pinned.
 - Follow-up tasks added to ROADMAP: P9-2b health_check part stays open
 - Needs Ruky to test on a machine?: no
+
+### P9-3 — polish and test the skills
+- Date / agent: 2026-12-13 / Claude Code (cloud session, parallel Phase 9 thread; folded in by the Phase 9 thread)
+- Branch / PR: `claude/project-thread-f5gyj7` / PR #50
+- Status: done
+- What changed: skills/ only. Wrong flags and claims fixed (font render-test/set-advance/adjust-advances flags, `--refresh` resync, `fill_start` → `starting_point`, satin width ladder, fill underlay default, per-side `_percent` params, …); missing command rows added; cli skill split into an index body plus `references/commands.md` and `recipes.md`; the auto-digitizer lessons moved to `embroidery-digitization/references/auto-digitizer-lessons.md`; descriptions say when to use each skill; skill-creator evals in `skills/*/evals/`.
+- How it was verified: `docs/evidence/P9-3/audit_skill_commands.py` resolves every command and flag in the skills against the Click tree and the mined param schema (control: planted bad command/flag/param all reported); workflows run on the reference fixtures; 6 eval runs (new vs old skills, all pass). docs/evidence/P9-3/NOTES.md, benchmark.md.
+- Lessons / gotchas for future agents: an audit that does not join `\` continuation lines reports zero problems; check it on a planted error first. Run `tools sequence` before `tools puff`, never after. Evals where both versions pass measure nothing; write cases on the paths the fixes touch.
+- Follow-up tasks added to ROADMAP: P9-3a..e (code bugs found)
+- Needs Ruky to test on a machine?: no
+
+### P9-1r, P9-3e — Ruky's review of the MCP demo; one version
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
+- Status: done
+- What changed: `embroidery/fabric.py FILL_FABRICS`: standard gets `fill_underlay_row_spacing_mm=1`, `pull_compensation_mm=0.2`, every fabric `running_stitch_length_mm=2` (tatami only). `params set --ids` exits 1 when every element is refused. MCP instructions and the demo run `document_set_fabric`. Version: `__init__` 0.1.3, pyproject reads it.
+- How it was verified: docs/evidence/P9-1-review/measure.py through `mcp serve` (controls: defaults read 0.75 mm underlay rows, 30.0 mm); tests/test_fill_review_defaults.py (engine), test_fabric.py, test_params_bulk.py, test_version.py. Whole-design stitch-sims before/after/underpath-off looked at.
+- Lessons / gotchas for future agents: the demo first "applied" Ruky's settings and nothing changed: the bootstrap schema refused `running_stitch_length_mm` on both elements and bulk `params set` still exited 0. Check the setting landed before measuring its effect. The diagonal line through a fill is the underlay-to-top move under the top fill, not travel the travel settings control; it stays with underpath off.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional, a 30 × 20 mm fill on standard fabric with the new settings
+
+### P9-3a, P9-3b, P9-3c, P9-3d — code bugs found by the skills review
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
+- Status: done
+- What changed: (a) `path_bbox` samples arcs. (b) `sequence.runs` ends a run at an element with `stop_after` or a `stop` command (`stops_after`); `--cap --dry-run` `would_change` counts moves. (c) `tools puff` trims after the first of a column's two caps; `engine_gate.stream_stats` treats TRIM/COLOR_CHANGE/STOP anywhere since the last stitch as a cut; `cap.text_findings` skips `_puff_cap_` ids. (d) font render-test/preview/adjust-advances: engine advance order, null default kept, `_path_polylines` (flatten_path, relative movetos).
+- How it was verified: tests in test_describe.py, test_tools_sequence.py, test_puff.py (engine DST: the cap-to-cap jump trimmed, control untrimmed), test_engine_gate.py (TRIM, STOP, JUMP rows from the engine's own CSV), test_cap_text.py, test_font.py. Looked at: cap_logo describe (44.6 × 44.6, contains), small_font render-test "Hi there" before (scribbles) and after (readable).
+- Lessons / gotchas for future agents: the engine writes a stop as TRIM then STOP then JUMP; any "row before the jump" test misses the trim. Two puff caps sit at opposite ends of their column, so the move between them is the column's length. A relative `m` after the first subpath is relative to the previous subpath's end (its start after `z`); splitting `d` at M loses that.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P9-2b — `doctor` health check
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread; idea from InkStitchMCP via the P9-2 review)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR #52
+- Status: done
+- What changed: `doctor [--smoke]` (commands/doctor.py, root command; MCP tool `doctor`). SPEC §2.21, skill index and commands reference, MCP instructions start with it.
+- How it was verified: tests/test_doctor.py: a DEBUG.ini beside a fake engine is an error and exit 1 (control: none there is ok), DEBUG.toml one level up is a warning; every non-ok check carries a fix; smoke on the real engine (412 stitches, 20.0 mm on this container); control: an engine that exits 0 and writes nothing fails the smoke.
+- Lessons / gotchas for future agents: under the global `--json`, Click runs with standalone_mode=False, so `ctx.exit(1)` returns 1 instead of exiting and the process exits 0; use `sys.exit` or raise a CLIError for a non-zero exit.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional: `cli-anything-inkstitch doctor --smoke` on your own computer

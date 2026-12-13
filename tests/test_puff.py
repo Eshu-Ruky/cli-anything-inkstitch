@@ -503,3 +503,51 @@ class TestCompanions:
         assert out["travel_with_puff"] == ["run"] and out["stop_after"] == "flat"
         order = [i for i in _ids(svg) if i in ("flat", "p", "run")]
         assert order == ["flat", "p", "run"]
+
+
+@pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
+def test_move_between_a_columns_two_caps_is_trimmed(tmp_path):
+    """P9-3c: the two caps sit at opposite ends, so the move from the first
+    to the second is the column's length; it was an untrimmed 18 mm jump on
+    a 20 mm column. Measured on the engine's DST: the jump is now preceded by
+    a trim (control: the measure reads the old file's jump as untrimmed)."""
+    import math
+    import pyembroidery as pe
+    svg = tmp_path / "d.svg"
+    svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkstitch="http://inkstitch.org/namespace" '
+        'width="40mm" height="40mm" viewBox="0 0 40 40"><metadata><inkstitch_svg_version>4'
+        '</inkstitch_svg_version></metadata><path id="col" d="M 10,10 L 10,30 M 14,10 L 14,30" '
+        'inkstitch:satin_column="True" style="fill:none;stroke:#e53935;stroke-width:0.3"/></svg>')
+    proj = str(tmp_path / "p.json")
+    run = lambda *a: CliRunner().invoke(root, ["--json", *a])  # noqa: E731
+    assert run("document", "open", "--project", proj, "--svg", str(svg)).exit_code == 0
+    assert run("tools", "puff", "--project", proj, "--ids", "col").exit_code == 0
+
+    def long_moves(path):
+        last, trimmed, jumping, out = None, False, False, []
+        for x, y, c in pe.read(str(path)).stitches:
+            c &= pe.COMMAND_MASK
+            if c == pe.TRIM:
+                trimmed = True
+            elif c == pe.JUMP:
+                jumping = True
+            elif c == pe.STITCH:
+                if last and jumping and math.dist(last, (x, y)) > 30:   # > 3 mm
+                    out.append(trimmed)
+                last, jumping, trimmed = (x, y), False, False
+        return out
+
+    r = run("export", "file", "--project", proj, "--format", "dst",
+            "--out", str(tmp_path / "on.dst"), "--no-engine-check")
+    assert r.exit_code == 0, r.output
+    assert long_moves(tmp_path / "on.dst") == [True]
+    # control: without the cap's trim the same move reads as untrimmed
+    text = svg.read_text()
+    assert text.count('trim_after="True"') == 1
+    svg.write_text(text.replace(' inkstitch:trim_after="True"', ""))
+    assert run("document", "open", "--project", proj, "--svg", str(svg), "--force").exit_code == 0
+    r = run("export", "file", "--project", proj, "--format", "dst",
+            "--out", str(tmp_path / "off.dst"), "--no-engine-check")
+    assert r.exit_code == 0, r.output
+    assert long_moves(tmp_path / "off.dst") == [False]

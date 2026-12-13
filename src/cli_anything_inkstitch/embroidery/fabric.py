@@ -47,21 +47,38 @@ from cli_anything_inkstitch.embroidery import resize as rz
 #   underlay rows; towel as fleece (P7-5: it sews over a laydown). Section 6: tatami pull comp at the LOW end of the fabric
 #   table (twill 0.1-0.2, knit 0.3-0.4, fleece 0.4-0.6, towel 0.5+), the engine's rebuild
 #   already adds ~0.13 mm. "cap" = presets/cap-structured-fill.json.
+#   Ruky's review of the P9-1 demo (2026-12-13): on standard fabric the 90 deg
+#   underlay at 1.0-1.5 mm rows (the engine's default is 3 x the row spacing,
+#   0.75 mm), 0.2-0.4 mm pull compensation, and travel stitches of 1.5-2.0 mm
+#   (`running_stitch_length_mm`, default 2.5, the underpath/edge travel
+#   tatami_fill sews between sections: FillStitch.do_tatami_fill and
+#   do_underlay pass running_stitch_length to stitches/fill.py tatami_fill) so
+#   travel follows curves closely. Measured on the demo (docs/evidence/
+#   P9-1-review): underlay rows 0.75 -> 1.0 mm, longest travel stitch
+#   4.0 -> 2.0 mm, rectangle 30.0 -> 30.6 mm along the rows. The travel length
+#   is fabric-independent, so every fabric gets it. Running-stitch tolerance
+#   stays the engine's 0.1 mm (inside Ruky's 0.1-0.2).
+TRAVEL_MM = "2"
 FILL_FABRICS: dict[str, dict] = {
-    "standard": {},
-    "twill": {"pull_compensation_mm": "0.1"},
+    "standard": {"fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.2",
+                 "running_stitch_length_mm": TRAVEL_MM},
+    "twill": {"pull_compensation_mm": "0.1", "running_stitch_length_mm": TRAVEL_MM},
     "knit": {"row_spacing_mm": "0.3", "fill_underlay_angle": "45 -45",
-             "pull_compensation_mm": "0.3"},
+             "pull_compensation_mm": "0.3", "running_stitch_length_mm": TRAVEL_MM},
     "fleece": {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
-               "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4"},
+               "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4",
+               "running_stitch_length_mm": TRAVEL_MM},
     "towel": {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
-              "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.5"},
+              "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.5",
+              "running_stitch_length_mm": TRAVEL_MM},
     "cap": {"fill_underlay_angle": "45 -45", "fill_underlay_row_spacing_mm": "1",
-            "pull_compensation_mm": "0.15"},
+            "pull_compensation_mm": "0.15", "running_stitch_length_mm": TRAVEL_MM},
 }
 FILL_KEYS = ("row_spacing_mm", "fill_underlay_angle", "fill_underlay_row_spacing_mm",
-             "pull_compensation_mm")
-TATAMI_ONLY = ("row_spacing_mm", "pull_compensation_mm")
+             "pull_compensation_mm", "running_stitch_length_mm")
+# running_stitch_length_mm is read by the tatami path (above); other fill
+# methods are left alone rather than assumed to read it the same way
+TATAMI_ONLY = ("row_spacing_mm", "pull_compensation_mm", "running_stitch_length_mm")
 NO_UNDERLAY_METHODS = ("legacy_fill", "cross_stitch")
 SHORT_KEYS = ("short_stitch_inset", "short_stitch_distance_mm")
 

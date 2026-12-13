@@ -129,8 +129,8 @@ def stream_from_dst(path: str) -> list[tuple[str, float, float]]:
 def stream_stats(stream: list[tuple[str, float, float]]) -> dict[str, Any]:
     """Totals, longest stitch and untrimmed travel moves from a command stream.
 
-    A travel move is a run of consecutive JUMPs. It is "cut" when the command
-    just before it is TRIM or COLOR_CHANGE. The first move (machine origin to
+    A travel move is a run of consecutive JUMPs. It is "cut" when a TRIM,
+    COLOR_CHANGE or STOP comes between the last stitch and it. The first move (machine origin to
     the first stitch) leaves no float -- no thread is laid before the first
     stitch -- so it is reported as `entry_jump_mm`, not as an untrimmed move.
     """
@@ -141,12 +141,21 @@ def stream_stats(stream: list[tuple[str, float, float]]) -> dict[str, Any]:
     prev: tuple[float, float] | None = None
     last_cmd = None
     in_jump = False
+    # cut since the last stitch: the engine writes a stop as TRIM, STOP, JUMP
+    # (CSV of a stop_after + trim_after element), so the row just before the
+    # jump is STOP and the trim is one row earlier (P9-3c: the gate called a
+    # trimmed 14.4 mm move at a puff stop untrimmed)
+    cut = False
     for cmd, x, y in stream:
+        if cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
+            cut = True
+        elif cmd == "STITCH":
+            cut = False
         if cmd == "JUMP":
             # the first move starts at the machine origin (the design centre)
             d = math.hypot(x - prev[0], y - prev[1]) if prev else math.hypot(x, y)
             if not in_jump:
-                moves.append({"cut": last_cmd in ("TRIM", "COLOR_CHANGE"),
+                moves.append({"cut": cut,
                               "mm": d, "at": [round(x, 2), round(y, 2)],
                               "first": prev is None})
             else:

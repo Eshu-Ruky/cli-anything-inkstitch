@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from click.testing import CliRunner
 from lxml import etree
 
@@ -34,6 +36,19 @@ def test_path_bbox_relative_lineto():
 def test_path_bbox_implicit_lineto_after_m():
     # M then more coords = implicit L
     assert path_bbox("M0,0 10,0 10,10 0,10 z") == (0, 0, 10, 10)
+
+
+def test_path_bbox_arcs_include_their_bulge():
+    """P9-3a: a disc drawn as two arcs measured 2r x 0 (only the endpoints
+    were read), so `element describe` said the cap logo's 44.6 mm disc was
+    44.6 x 0 mm and called the letters on it "intersects", not "contains"."""
+    # control: the two endpoints alone span 80 x 0
+    disc = "M 10 50 A 40 40 0 1 1 90 50 A 40 40 0 1 1 10 50 Z"
+    bb = path_bbox(disc)
+    assert bb == pytest.approx((10, 10, 90, 90), abs=1e-6)
+    assert path_bbox("m 10 50 a 40 40 0 1 1 80 0 a 40 40 0 1 1 -80 0 z") == pytest.approx(bb)
+    # half an ellipse (ry 5) bulges 5 to one side only
+    assert path_bbox("M 0 0 A 10 5 0 0 1 20 0") == pytest.approx((0, -5, 20, 0), abs=1e-6)
 
 
 def test_path_bbox_horizontal_vertical():

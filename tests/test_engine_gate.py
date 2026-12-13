@@ -313,3 +313,19 @@ def test_real_engine_one_column(tmp_path, monkeypatch):
     assert result["engine"]["stitches"] > 50
     assert result["engine"]["satin_columns"] == 1
     assert all(f["check"] != "satin_multi_pass" for f in result["errors"])
+
+
+def test_a_trim_before_a_stop_cuts_the_move():
+    """P9-3c: the engine writes a stop as TRIM, STOP, JUMP (rows 352-354 of
+    its CSV for a stop_after + trim_after fill), so the row before the jump
+    is STOP. The gate read the trimmed move as untrimmed. Control: without
+    the TRIM row, a STOP alone still counts as cut (the machine stops, like
+    a colour change), and with neither the move is untrimmed."""
+    from cli_anything_inkstitch.artifact.engine_gate import stream_stats
+    head = [("STITCH", 0.0, 0.0), ("STITCH", 1.0, 0.0)]
+    tail = [("JUMP", 8.0, 0.0), ("JUMP", 15.4, 0.0), ("STITCH", 15.4, 0.0)]
+    real = stream_stats(head + [("TRIM", 1.0, 0.0), ("STOP", 1.0, 0.0)] + tail)
+    assert real["untrimmed_moves"] == []
+    assert stream_stats(head + [("STOP", 1.0, 0.0)] + tail)["untrimmed_moves"] == []
+    bare = stream_stats(head + tail)["untrimmed_moves"]
+    assert [m["mm"] for m in bare] == [14.4]

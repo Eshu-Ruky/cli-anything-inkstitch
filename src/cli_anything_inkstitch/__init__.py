@@ -1,3 +1,4 @@
 """cli-anything-inkstitch — stateful CLI for machine-embroidery digitization."""
 
-__version__ = "0.1.0"
+# the single source of the version: pyproject reads it ([tool.hatch.version])
+__version__ = "0.1.3"

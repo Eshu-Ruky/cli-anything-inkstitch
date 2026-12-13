@@ -34,6 +34,8 @@ async def main(d: Path) -> None:
         for name, args in [
             ("document_open", {"svg": str(d / "d.svg")}),
             ("params_set", {"ids": "sq,dot", "stitch_type": "auto_fill"}),
+            # Ruky's review: underlay 1.0 mm rows, 0.2 mm pull comp, 2.0 mm travel
+            ("document_set_fabric", {"fabric": "standard"}),
             ("export_file", {"format": "dst", "out": str(d / "o.dst")}),
             ("preview_stitch_sim", {"dst": str(d / "o.dst"), "out": str(d / "sim.png"),
                                     "width": 800, "height": 700}),
