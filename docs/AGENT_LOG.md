@@ -1546,3 +1546,33 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a plain-namespace stamp is invisible to the engine's "is this an Ink/Stitch document" test, so a fresh import sewed right and only broke once an engine tool added its own namespaced stamp next to it. The engine reads the FIRST stamp. Any builder of a new document must use `stamp_current_version`.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### P1-26c, P9-2j — join split strokes everywhere; letter census
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Improve satin lettering joins"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-x7zeaf` / PR #55
+- Status: done
+- What changed: the P1-26b join runs on every letter, kept only when `trace/satin_sim.py` (the engine's satin zigzag re-done from the plan) shows no new self-crossings; `regress census` with the ratchet file `regress/census_baseline.json` and contact sheets.
+- How it was verified: satin_sim vs the engine on all 36 join plans and 175 of 181 random open-column letters; survey 0 newly failing; census measures judged blind by eye. tests/test_census.py. Evidence docs/evidence/P1-26c, P9-2j.
+- Lessons / gotchas for future agents: plan-geometry measures (quad convexity, rail turn, fan ratio, hub rule) all misjudged some letters; only following the engine's own satin steps worked. After the merge, CI's census result for Lora differed from the dev container's ('W' 15 mm folds 5 → 9), so the ratchet is environment-sensitive; handed back to the lettering thread.
+- Follow-up tasks added to ROADMAP: none (follow-up ideas listed on P9-2j)
+- Needs Ruky to test on a machine?: no
+
+### P9-2c, P9-2d, P9-2e, P9-2f — shop limits, new lint checks, travel in sight, fixes
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Strengthen lint checks"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-cf7tva` / PR #56
+- Status: done
+- What changed: `validate lint --limits` / `document set-limits` read zigzag's stitch-limits v1 file (limits.py; without a file lint is unchanged). New checks fill_small, fill_narrow, gap_narrow, covered, jump_untrimmed, piece_short, travel_in_sight. Every lint and gate finding has fix / by_hand / fix_note (fixes.py).
+- How it was verified: each check has a known-answer control (tests/test_lint_p92.py); the fix test parses every suggested command through the Click tree (it caught a bad `doctor --project` suggestion). Evidence docs/evidence/P9-2-lint.
+- Lessons / gotchas for future agents: travel in sight needs to know where each element's stitches end, which no engine output says; a second render with trim_after on every element and ties off gives it (the premise, same stitches with only locks missing, is tested). small_lettering has a real 39.8 mm untrimmed jump between its two lines (confirmed by engine_gate on the same CSV).
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P7-9f, P8-10a — guided-fill stagger; imported satin halves and insets
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Fix satin halves and fill rows"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-tsc1jj` / PR #58
+- Status: done
+- What changed: `tools guide-fill --stitch-position` (default flexible_stagger) and `tools wide-satins` write `stitch_position_method=flexible_stagger`; `document import-machine` joins satin halves and drops the engine's short-stitch insets from the rails.
+- How it was verified: nearest penetration on wide_shape's band 0.38 → 0.75 mm (tatami controls: staggers 4 → 1.0 mm, staggers 1 → 0.25 mm); tight_curves 2 satins → 1, thread ratio 1.04 → 0.99; ALEXANDER 50 → 47 satins. tests/test_guided_stagger.py and import tests. Evidence docs/evidence/P7-9f, P8-10a.
+- Lessons / gotchas for future agents: the engine's default "flexible" stitch positions stretch each row's stitches to fit, which lines the penetrations up. Map a re-sew's excess thread before blaming one cause: ALEXANDER's was underlay.
+- Follow-up tasks added to ROADMAP: P8-10b (underlay recognition on import)
+- Needs Ruky to test on a machine?: no

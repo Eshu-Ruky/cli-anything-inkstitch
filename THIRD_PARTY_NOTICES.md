@@ -173,3 +173,12 @@ Licensed under the Apache License, Version 2.0.
 The rest of that NOTICE credits code ported into zigzag itself (Respira, Ember
 Bridge, Brother Embroidery Connect, pyembroidery, VectorCraft); none of that
 code is in this repository, only the profile data above.
+
+## zigzag stitch-limits format
+
+`src/cli_anything_inkstitch/limits.py` reads the "stitch-limits" JSON format
+(version 1) defined in zigzag's `docs/stitch-limits.md`
+(https://github.com/simpsoka/zigzag, commit 89012b5): its key names, usual
+values, ranges and reader rules. No zigzag code is used. zigzag is licensed
+under the Apache License, Version 2.0; its NOTICE file reads in part:
+"zigzag / Licensed under the Apache License, Version 2.0."
