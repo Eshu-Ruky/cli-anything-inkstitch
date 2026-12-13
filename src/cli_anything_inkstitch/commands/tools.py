@@ -1067,7 +1067,9 @@ def sequence_cmd(ctx, project_path, cap_mode, branch, keep_order, same_color_onl
         after_xml = etree.tostring(tree.getroot()).decode("utf-8")
         if dry_run:
             # the branch pass edits the tree to plan; nothing is saved
-            payload["would_change"] = after_xml != before_xml
+            # a --cap dry run plans without editing the tree, so its moves
+            # count too (P9-3b: it said false while listing moved units)
+            payload["would_change"] = after_xml != before_xml or moved > 0
         elif after_xml != before_xml:
             label = "tools sequence " + " ".join(
                 f for f, on in (("--cap", cap_mode), ("--branch", branch)) if on)

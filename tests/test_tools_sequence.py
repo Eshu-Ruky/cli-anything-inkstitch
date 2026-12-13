@@ -163,3 +163,35 @@ def test_reordered_words_lay_no_untrimmed_thread(tmp_path):
     assert _order(svg)[:2] == ["b0", "b1"] or _order(svg)[:2] == ["b1", "b0"]
     after = longest("after")
     assert after < 8.5          # measured 22.0 -> 4.0
+
+
+def test_nothing_crosses_a_stop(tmp_path):
+    """P9-3b: a flat element of the puff colour moved after the foam stop.
+    Control: without the stop the same squares are reordered."""
+    body = (sq("tl", 10, 10) + sq("tc", 46, 10).replace("/>", ' inkstitch:stop_after="True"/>')
+            + sq("bl", 10, 40) + sq("bc", 46, 40))
+    proj, svg = _project(tmp_path, body)
+    r = _cli("tools", "sequence", "--project", proj, "--cap", "--dry-run")
+    assert r.exit_code == 0, r.output
+    _cli("tools", "sequence", "--project", proj, "--cap")
+    order = _order(svg)
+    # tl and tc stay before the stop; bl/bc (after it) reorder among themselves
+    assert order[:2] == ["tl", "tc"]
+    assert set(order[2:]) == {"bl", "bc"}
+    proj2, svg2 = _project(tmp_path, body.replace(' inkstitch:stop_after="True"', ""), "ctl")
+    _cli("tools", "sequence", "--project", proj2, "--cap")
+    assert set(_order(svg2)[:2]) == {"bc", "bl"}   # control: the bottom row moves first
+
+
+def test_a_stop_command_is_a_stop_too(tmp_path):
+    proj, svg = _project(tmp_path, sq("tl", 10, 10) + sq("tc", 46, 10) + sq("bc", 46, 40))
+    r = _cli("commands", "attach", "--project", proj, "--id", "tc", "--command", "stop")
+    assert r.exit_code == 0, r.output
+    _cli("tools", "sequence", "--project", proj, "--cap")
+    assert _order(svg)[:2] == ["tl", "tc"]
+
+
+def test_cap_dry_run_reports_would_change(tmp_path):
+    proj, svg = _project(tmp_path, BODY)
+    data = json.loads(_cli("tools", "sequence", "--project", proj, "--cap", "--dry-run").output)
+    assert data["moved"] > 0 and data["would_change"] is True
