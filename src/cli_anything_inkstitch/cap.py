@@ -159,9 +159,16 @@ def text_findings(root, design: dict, scale: float, uu_per_mm: float, ctx: dict,
                             "e.g. font compose with small_font)",
                             height_mm=round(cap_h, 2), limit_mm=min_text))
         no_walk, narrow = [], []
+        from cli_anything_inkstitch.commands.puff import CAP_SUFFIX
         for e in g.iter():
             obj = by_id.get(e.get("id")) if isinstance(e.tag, str) else None
             if obj is None:
+                continue
+            if CAP_SUFFIX in obj["id"]:
+                # a puff end cap (`tools puff`): a short satin across the
+                # column's end with no underlay on purpose, so it seals the
+                # foam without a walk perforating it (P9-3c: the cap checks
+                # flagged every cap of a puff word)
                 continue
             w = _median_width_mm(obj, scale)
             if w is None:

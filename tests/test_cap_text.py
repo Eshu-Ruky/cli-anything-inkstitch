@@ -114,3 +114,14 @@ def test_small_lettering_on_a_cap(tmp_path, monkeypatch):
     again = cli("validate", "lint", "--project", proj)["warnings"]
     assert not [f for f in again if f["check"] == "cap_text_narrow"
                 and f["object"] == "text1"]
+
+
+def test_puff_end_caps_are_not_cap_lettering_columns():
+    """P9-3c: a puff cap has no underlay on purpose; the cap checks flagged
+    every one. Control: the same column under its own id is flagged."""
+    root, design = _doc(8, 1.5)
+    assert "cap_text_underlay" in _checks(root, design)
+    cap_id = "c0_puff_cap_start"
+    root.find(".//{*}path").set("id", cap_id)
+    design["objects"][0]["id"] = cap_id
+    assert "cap_text_underlay" not in _checks(root, design)

@@ -375,6 +375,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                 if anchor is not None:
                     _move_after(elem, anchor)
                 colour = _satin_colour(elem)
+                made = [rec for rec in c["caps"] if rec.get("cap")]
                 for rec in c["caps"]:
                     if not rec.get("cap"):
                         continue
@@ -387,6 +388,14 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                     for k, v in cap_vals.items():
                         if v != "":
                             cap.set(qname(k), v)
+                    if len(made) == 2 and rec is made[0]:
+                        # the two caps sit at opposite ends of the column, so
+                        # the move from the first to the second is the
+                        # column's length: trim it (P9-3c: an 18 mm untrimmed
+                        # jump on a 20 mm column; the gate called it an error
+                        # and both skill-eval runs added the trim by hand).
+                        # Reader: lib/elements/element.py trim_after.
+                        cap.set(qname("trim_after"), "True")
                     # Ruky's 2nd review: the cap sews first and the column's
                     # end covers its inner part (tucked under the column)
                     par = elem.getparent()
