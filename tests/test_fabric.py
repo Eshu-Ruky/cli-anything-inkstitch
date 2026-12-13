@@ -47,7 +47,8 @@ class TestRules:
     def test_tatami_fill_and_other_methods(self):
         r = fb.recalc_fill({}, "fleece", "standard")
         assert r["set"] == {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
-                            "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4"}
+                            "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4",
+                            "running_stitch_length_mm": "2"}
         r = fb.recalc_fill({"fill_method": "contour_fill"}, "fleece", "standard")
         assert set(r["set"]) == {"fill_underlay_angle", "fill_underlay_row_spacing_mm"}
         r = fb.recalc_fill({"fill_method": "cross_stitch"}, "fleece", "standard")
@@ -56,7 +57,8 @@ class TestRules:
     def test_small_fill_keeps_a_single_underlay(self):
         # skill section 12: under 5 mm in any dimension, no cross-hatch (P7-9 gate)
         r = fb.recalc_fill({}, "fleece", "standard", size_mm=(4.9, 6.0))
-        assert set(r["set"]) == {"row_spacing_mm", "pull_compensation_mm"} and r["small_fill"]
+        assert set(r["set"]) == {"row_spacing_mm", "pull_compensation_mm",
+                                 "running_stitch_length_mm"} and r["small_fill"]
         big = fb.recalc_fill({}, "fleece", "standard", size_mm=(5.0, 6.0))["set"]
         assert big["fill_underlay_angle"] == "45 -45"
         # a fill set for fleece before, now small: the cross-hatch is taken back off
@@ -64,9 +66,24 @@ class TestRules:
         assert r["set"] == {"fill_underlay_angle": None, "fill_underlay_row_spacing_mm": None}
 
     def test_going_back_removes_what_the_fabric_added(self):
-        knit = fb.recalc_fill({}, "knit", "standard")["set"]
-        back = fb.recalc_fill(knit, "standard", "knit")["set"]
-        assert back == {k: None for k in knit}
+        # standard -> knit -> standard lands on what standard sets from scratch
+        std = fb.recalc_fill({}, "standard", "standard", overwrite=True)["set"]
+        start = {**std}
+        knit = {**start, **fb.recalc_fill(start, "knit", "standard")["set"]}
+        back = {**knit, **fb.recalc_fill(knit, "standard", "knit")["set"]}
+        assert {k: v for k, v in back.items() if v is not None} == std
+
+    def test_standard_fill_follows_rukys_review(self):
+        """Ruky's review of the P9-1 demo: 90 deg underlay at 1.0-1.5 mm rows,
+        0.2-0.4 mm pull compensation, 1.5-2.0 mm travel stitches. Engine-measured
+        in docs/evidence/P9-1-review (underlay rows 0.75 -> 1.0 mm, longest
+        travel 4.0 -> 2.0 mm)."""
+        std = fb.FILL_FABRICS["standard"]
+        assert 1.0 <= float(std["fill_underlay_row_spacing_mm"]) <= 1.5
+        assert 0.2 <= float(std["pull_compensation_mm"]) <= 0.4
+        assert "fill_underlay_angle" not in std     # engine default: fill angle + 90
+        for fabric, p in fb.FILL_FABRICS.items():
+            assert 1.5 <= float(p["running_stitch_length_mm"]) <= 2.0, fabric
 
 
 ENGINE_DEFAULTS = {"zigzag_underlay": "false", "zigzag_spacing_mm": "0.4",

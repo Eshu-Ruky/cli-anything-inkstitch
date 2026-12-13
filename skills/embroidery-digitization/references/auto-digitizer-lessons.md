@@ -359,3 +359,15 @@ the reference designs (`docs/evidence/P7-9/`):
    English text read from the engine needs `LANGUAGE=en_US` (P9-2a).
 3. **A server on stdio must close stdin for every child.** Its stdin is the
    protocol stream; an engine child that inherits it can eat bytes or hang.
+4. **Every tatami fill gets a stabilizing base and a short travel** (Ruky's
+   review of the MCP demo): 90° underlay at 1.0-1.5 mm rows (the engine's
+   default is 0.75 mm), 0.2-0.4 mm pull compensation along the rows (the
+   engine adds ~0.1 mm a side on top), travel stitches 1.5-2.0 mm so travel
+   follows curves. `document set-fabric standard` sets these. The line that
+   crosses a fill's middle is the move from the underlay's end to the top's
+   start, hidden under the top; shorten it with a starting point, not with
+   travel settings.
+5. **A setting that did not land is a failure.** Check that the params are
+   in the SVG (or that the call failed) before judging a plan: an all-refused
+   bulk `params set` used to exit 0, and the plan quietly used the defaults.
+   Run `schema extract` before setting non-core params.

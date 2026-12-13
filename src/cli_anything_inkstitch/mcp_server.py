@@ -525,10 +525,12 @@ Machine-embroidery digitizing with Ink/Stitch. Every tool is one command of the
 `cli-anything-inkstitch` CLI and returns its --json payload; a failing command
 returns isError with the CLI's error body and stderr.
 
-Typical flow: document_new or document_open (creates the project file; pass its
-path as `project` on later calls, unless the server was started with --project)
--> element_list -> params_set / tools_* -> validate_run -> preview_generate
-(returns the preview image) -> export_file.
+Typical flow: document_open (creates the project file; pass its path as
+`project` on later calls, unless the server was started with --project) ->
+schema_extract once if a payload mentions the bootstrap schema -> element_list
+-> params_set / tools_* -> document_set_fabric (underlay, pull compensation and
+travel for the fabric; "standard" if unknown) -> validate_run -> export_file ->
+preview_stitch_sim (returns the needle-path image).
 
 Read the skill resources first (skill://cli-anything-inkstitch and its
 references for every command, skill://embroidery-digitization for parameter

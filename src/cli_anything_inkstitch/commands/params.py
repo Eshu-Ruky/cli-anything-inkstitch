@@ -229,6 +229,15 @@ def set_cmd(ctx, project_path, svg_id, ids_csv, stitch_type, force, refresh_sche
             applied.append({"id": one_id, "stitch_type": classify(elem),
                             "changed": changed})
 
+        if bulk and errors and not applied:
+            # every element refused: nothing was written, so exit 1 like the
+            # single --id form would (an all-refused bulk set used to exit 0
+            # with the refusals in `errors`; an agent reading the exit code,
+            # or an MCP client reading isError, saw success and sewed the
+            # engine defaults: P9-1 review demo)
+            raise UserError("no element took the params: " + "; ".join(
+                f"{e['id']}: {e['error']}" for e in errors))
+
         if patches:
             if bulk:
                 record(proj.history, f"params set --ids {','.join(ids)}",

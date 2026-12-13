@@ -1446,3 +1446,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: an audit that does not join `\` continuation lines reports zero problems; check it on a planted error first. Run `tools sequence` before `tools puff`, never after. Evals where both versions pass measure nothing; write cases on the paths the fixes touch.
 - Follow-up tasks added to ROADMAP: P9-3a..e (code bugs found)
 - Needs Ruky to test on a machine?: no
+
+### P9-1r, P9-3e — Ruky's review of the MCP demo; one version
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Status: done
+- What changed: `embroidery/fabric.py FILL_FABRICS`: standard gets `fill_underlay_row_spacing_mm=1`, `pull_compensation_mm=0.2`, every fabric `running_stitch_length_mm=2` (tatami only). `params set --ids` exits 1 when every element is refused. MCP instructions and the demo run `document_set_fabric`. Version: `__init__` 0.1.3, pyproject reads it.
+- How it was verified: docs/evidence/P9-1-review/measure.py through `mcp serve` (controls: defaults read 0.75 mm underlay rows, 30.0 mm); tests/test_fill_review_defaults.py (engine), test_fabric.py, test_params_bulk.py, test_version.py. Whole-design stitch-sims before/after/underpath-off looked at.
+- Lessons / gotchas for future agents: the demo first "applied" Ruky's settings and nothing changed: the bootstrap schema refused `running_stitch_length_mm` on both elements and bulk `params set` still exited 0. Check the setting landed before measuring its effect. The diagonal line through a fill is the underlay-to-top move under the top fill, not travel the travel settings control; it stays with underpath off.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional, a 30 × 20 mm fill on standard fabric with the new settings
