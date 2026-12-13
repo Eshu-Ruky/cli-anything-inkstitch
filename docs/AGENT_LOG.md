@@ -1516,3 +1516,33 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: only installs without the engine source hit this; on the dev container the extracted schema hides bootstrap gaps, so test bootstrap behaviour by patching `load_schema` to `bootstrap_schema()`.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### P9-2g, P9-2h — explain each trim, map each stitch to its element
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Explain trims and stitch origins"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-7i0wtm` / PR #54
+- Status: done
+- What changed: new `engine_trace.py`, `embroidery/plan_trace.py` (`explain_trims`), `preview trims`, `export stitch-map`, warm-worker `element_map` + `trace` mode, headless wx stand-in, `scripts/setup_engine_source.sh`, doctor `trace_engine`.
+- How it was verified: tests/test_engine_trace.py (each trim reason driven two ways; traced DST/PES/EXP byte-identical to the binary's export). Evidence docs/evidence/P9-2g, P9-2h.
+- Lessons / gotchas for future agents: both commands need Ink/Stitch run from source: `scripts/setup_engine_source.sh`, then set `INKSTITCH_SRC_PYTHON` (or a warm engine). The binary's StitchGroup carries no element reference.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### P9-2i, P9-2k, P9-2l — machine profiles, layer-name tokens, simplify report
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Add machine profiles and layer tokens"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-kk885t` / PR #53
+- Status: done
+- What changed: `document set-machine` / `list-machines` (zigzag profiles, Apache-2.0, THIRD_PARTY_NOTICES.md) and lint `machine_hoop` / `machine_stitch_record`; `document apply-name-tokens`; `tools simplify` with merge-travel warnings. Fixed on the way: undo restores collapse_len / min_stitch_len in the SVG metadata; `optimize-trims` read jumps 3.78x short in mm-unit documents.
+- How it was verified: tests/test_machines.py, test_name_tokens.py (token route byte-identical to `params set`), test_simplify.py (after-row equals `export file` of the result; merge travel checked against the engine plan, 1.5 mm vs 10 mm control). Evidence docs/evidence/P9-2i, P9-2k, P9-2l.
+- Lessons / gotchas for future agents: the machine profile data is not an engine fact: 86 of 91 entries come from product pages. Merging two threads can turn a colour change into sewn-through travel that no jump count shows; look at the plan.
+- Follow-up tasks added to ROADMAP: P9-2n (version stamp, done in the follow-ups thread)
+- Needs Ruky to test on a machine?: no
+
+### P9-2n — importers' stale version stamp changed designs after engine tools
+- Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread; found by the P9-2l thread)
+- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Status: done
+- What changed: `svg/document.py stamp_current_version` (namespaced, current version) replaces the hand-written plain "3" in trace/image_import.py, lineart.py, photo_stitch.py; `save_svg` normalises to one stamp (the engine's) like `load_svg`; photo_stitch writes `max_stitch_length_mm=3` explicitly.
+- How it was verified: tests/test_svg_version.py: import → export → `tools cleanup` → export sews the same (3459 / 3459; before the fix 3459 / 4273), one stamp left; control: the double-stamped file handed to the engine directly sews > 10 % more. Photo stitch tests unchanged (its longest-thread check caught the 3 mm dependency).
+- Lessons / gotchas for future agents: a plain-namespace stamp is invisible to the engine's "is this an Ink/Stitch document" test, so a fresh import sewed right and only broke once an engine tool added its own namespaced stamp next to it. The engine reads the FIRST stamp. Any builder of a new document must use `stamp_current_version`.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
