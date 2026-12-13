@@ -274,3 +274,94 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm, knockout, overlay):
         ws.render_pdf(sheet, segments, out)
         emit(ctx, {"out": out, "bytes": Path(out).stat().st_size, **sheet,
                    "knockout": ko if ko is not None else "off"})
+
+
+# ---------------------------------------------------------------- P9-2h
+@export.command("stitch-map")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--format", "fmt", default="dst", show_default=True)
+@click.option("--out", required=True, type=click.Path(),
+              help="JSON map to write (e.g. design.objects.json).")
+@click.option("--file", "file_out", type=click.Path(), default=None,
+              help="Also write the machine file the map describes (the same bytes `export file` writes).")
+@click.option("--id", "ids", multiple=True)
+@click.option("--plan", "with_plan", is_flag=True,
+              help="Also map the stitch plan (simulator / CSV numbering), not only the machine file.")
+@knockout_options
+@click.pass_context
+def stitch_map_cmd(ctx, project_path, fmt, out, file_out, ids, with_plan, knockout, overlay):
+    """Map every record of the machine file to the element it came from.
+
+    `machine[i]` is record i of the file as pyembroidery reads it: [x_mm, y_mm,
+    command, element index]. Readers do not give back exactly what the encoder
+    wrote (a DST STOP reads as a colour change, PES is re-centred), so the read
+    records are matched to the encoded ones by needle position; `aligned` is
+    false if any encoded stitch or read record went unmatched. Needs the engine from source (INKSTITCH_SRC_PYTHON
+    or a warm engine)."""
+    import json as _json
+    import tempfile
+
+    from cli_anything_inkstitch.binary import run_trace
+    from cli_anything_inkstitch.embroidery.plan_trace import (
+        align_records,
+        element_summary,
+    )
+    out = require_absolute(out, "out")
+    if file_out:
+        file_out = require_absolute(file_out, "file")
+    with open_project(ctx, project_path) as (proj, tree):
+        require_ids(tree, ids)
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            trace = run_trace(svg, fmt, list(ids))
+    data = bytes.fromhex(trace.pop("file_hex", "") or "")
+    if not data:
+        raise BinaryError("trace", 1, "the engine wrote no machine file")
+    import pyembroidery
+    names = pyembroidery.get_common_name_dictionary()
+    with tempfile.TemporaryDirectory(prefix="stitch-map-") as td:
+        path = Path(td) / f"design.{fmt}"
+        path.write_bytes(data)
+        pat = pyembroidery.read(str(path))
+    records = [(x, y, names.get(c & pyembroidery.COMMAND_MASK, str(c)))
+               for x, y, c in (pat.stitches if pat else [])]
+    check = align_records(trace, records)
+    per_record = check.pop("elements")
+    elements = element_summary(trace)
+    for e in elements:                       # counts in the file's own numbering
+        e["machine_stitches"] = 0
+        e["first_machine_i"] = e["last_machine_i"] = None
+    for i, (rec, el) in enumerate(zip(records, per_record)):
+        if el is None:
+            continue
+        e = elements[el]
+        if rec[2] == "STITCH":
+            e["machine_stitches"] += 1
+        if e["first_machine_i"] is None:
+            e["first_machine_i"] = i
+        e["last_machine_i"] = i
+    doc = {
+        "format": fmt,
+        "aligned": check["aligned"],
+        "check": check,
+        "elements": elements,
+        "machine_columns": ["x_mm", "y_mm", "command", "element"],
+        "machine": [[round(r[0] / 10, 2), round(r[1] / 10, 2), r[2], el]
+                    for r, el in zip(records, per_record)],
+    }
+    if with_plan:
+        doc["plan_columns"] = ["x_mm", "y_mm", "command", "role", "element", "color"]
+        doc["plan"] = [[p["x_mm"], p["y_mm"], p["cmd"], p["role"], p["element"], p["color"]]
+                       for p in trace["plan"]]
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(_json.dumps(doc), encoding="utf-8")
+    if file_out:
+        Path(file_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(file_out).write_bytes(data)
+    unknown = sum(1 for p in trace["plan"] if p["role"] == "unknown")
+    emit(ctx, {"out": out, "file": file_out, "format": fmt, "aligned": check["aligned"],
+               "records": len(records), "check": check,
+               "unattributed_plan_stitches": unknown,
+               "elements": [{k: e[k] for k in ("id", "type", "machine_stitches",
+                                                "first_machine_i", "last_machine_i")}
+                            for e in elements],
+               "knockout": ko if ko is not None else "off"})

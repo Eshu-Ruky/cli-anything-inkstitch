@@ -224,3 +224,76 @@ def _warm_call(sock_path: str, extension: str, args: dict | None, ids: list[str]
         return data
     finally:
         s.close()
+
+
+# ---------------------------------------------------------------- P9-2h
+# The element behind each stitch. The frozen binary cannot tell (the engine's
+# StitchGroup carries no element), so the trace runs Ink/Stitch from source
+# (engine_trace.py, through warm_worker.py's bootstrap): a warm engine if one is
+# configured, else a one-shot child of INKSTITCH_SRC_PYTHON. There is no binary
+# fallback: an answer without the element would be a guess.
+
+TRACE_SETUP_HINT = (
+    "the stitch trace runs Ink/Stitch from source: set INKSTITCH_SRC_PYTHON to a Python "
+    "that can import Ink/Stitch's requirements (scripts/setup_engine_source.sh builds one) "
+    "and INKSTITCH_SRC (or INKSTITCH_SOURCE) to an Ink/Stitch v3.3.0 checkout, or point "
+    "INKSTITCH_WARM_SOCKET / INKSTITCH_WARM_REMOTE at a warm engine")
+
+
+def trace_source() -> str | None:
+    from cli_anything_inkstitch.schema.extract import find_inkstitch_source
+    src = os.environ.get("INKSTITCH_SRC")
+    if src:
+        return src if os.path.exists(os.path.join(src, "lib", "elements", "element.py")) else None
+    found = find_inkstitch_source()
+    return str(found) if found else None
+
+
+def trace_available() -> bool:
+    if os.environ.get("INKSTITCH_WARM_REMOTE"):
+        return True
+    sock = os.environ.get("INKSTITCH_WARM_SOCKET")
+    if sock and os.path.exists(sock):
+        return True
+    py = os.environ.get("INKSTITCH_SRC_PYTHON")
+    return bool(py and os.path.exists(py) and trace_source())
+
+
+def run_trace(svg_path: str, fmt: str = "dst", ids: list[str] | None = None,
+              timeout: float = 900) -> dict:
+    """Export `svg_path` as `fmt` with the engine from source and return
+    engine_trace.trace()'s dict (plan + machine stream, each stitch with its
+    element, and the file bytes as hex)."""
+    import json as _json
+    import sys as _sys
+    args = {"format": fmt}
+    remote = os.environ.get("INKSTITCH_WARM_REMOTE")
+    if remote:
+        try:
+            return _json.loads(_warm_call(remote, "element_map", args, ids, svg_path, timeout,
+                                          token=os.environ.get("INKSTITCH_WARM_TOKEN", "")))
+        except Exception as e:  # noqa: BLE001 - the local engine is the fallback
+            print(f"remote warm engine failed ({e}); trying local", file=_sys.stderr)
+    sock = os.environ.get("INKSTITCH_WARM_SOCKET")
+    if sock and os.path.exists(sock):
+        try:
+            return _json.loads(_warm_call(sock, "element_map", args, ids, svg_path, timeout))
+        except Exception as e:  # noqa: BLE001 - the one-shot child is the fallback
+            print(f"warm engine failed ({e}); trying a one-shot source run", file=_sys.stderr)
+    py = os.environ.get("INKSTITCH_SRC_PYTHON")
+    src = trace_source()
+    if not (py and os.path.exists(py) and src):
+        from cli_anything_inkstitch.errors import UserError
+        raise UserError(TRACE_SETUP_HINT)
+    worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "warm_worker.py")
+    cmd = [py, worker, "trace", os.path.abspath(svg_path), fmt, *(ids or [])]
+    env = {**engine_env(), "INKSTITCH_SRC": src}
+    try:
+        result = subprocess.run(cmd, env=env, capture_output=True, check=False,
+                                timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired as e:
+        raise BinaryError("trace", 124, f"timeout after {timeout}s") from e
+    err = result.stderr.decode("utf-8", "replace")
+    if result.returncode != 0 or not result.stdout.strip():
+        raise BinaryError("trace", result.returncode or 1, err[-4000:])
+    return _json.loads(result.stdout)
