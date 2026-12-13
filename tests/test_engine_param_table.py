@@ -57,6 +57,19 @@ def test_bootstrap_contract_equals_the_extracted_one():
     assert checked > 80
 
 
+@needs_source
+def test_bootstrap_lists_every_param_the_engine_reads_for_its_types():
+    """P8-3a: the bootstrap once listed 5 of linear_gradient_fill's 34 params,
+    so `params set` refused fill_underlay, which the engine reads for every
+    fill method (lib/elements/fill_stitch.py FillStitch.fill_underlay)."""
+    from cli_anything_inkstitch.schema.extract import extract_schema
+    mined = extract_schema(ENGINE)["stitch_types"]
+    boot = bootstrap_schema()["stitch_types"]
+    for st, body in boot.items():
+        assert set(mined[st]["params"]) <= set(body["params"]), st
+    assert "fill_underlay" in boot["linear_gradient_fill"]["params"]
+
+
 def test_known_wrong_hand_values_are_corrected():
     s = bootstrap_schema()["stitch_types"]
     assert s["auto_fill"]["params"]["max_stitch_length_mm"]["default"] == 4.0

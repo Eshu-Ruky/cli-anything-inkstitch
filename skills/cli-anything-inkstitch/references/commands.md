@@ -411,7 +411,7 @@ What to know:
 * **Two ways to sew a blend.** `set` (blend) keeps one element; the engine interleaves the stop colours row by row, rows perpendicular to the blend (`inkstitch:angle` is ignored). `set --method keep` then `blocks` gives editable solid blocks with ramped density; the engine notes it may add density mid-blend.
 * **The gradient line spans the shape's own outline** (curves flattened), so the first and last stops sit on its edges. Off the bounding box a circle's end colour never went solid.
 * **userSpaceOnUse only.** The engine reads `x1..y2` as user-space coordinates (`linear_gradient_fill.py gradient_start_end`); a gradient in the SVG default objectBoundingBox units is read as a 1 px line and sews nearly all one colour. `info` warns about such gradients from other tools; `set` rewrites them.
-* **Underlay is the first colour.** With underlay on, the engine sews it in the first stop colour across the whole shape (`fill_stitch.py do_underlay`); `set` warns, `--no-underlay` turns it off. `params set` cannot reach `fill_underlay` on this stitch type yet (the param table lists only the bootstrap params).
+* **Underlay is the first colour.** With underlay on, the engine sews it in the first stop colour across the whole shape (`fill_stitch.py do_underlay`); `set` warns, `--no-underlay` turns it off. `params set --fill_underlay=false` reaches it too (P8-3a).
 * **A gradient on a tatami fill sews only the first stop colour** (`FillStitch.color`). `info` says so.
 * **`blocks` must not keep the gradient method:** the engine copies every `inkstitch:*` attribute onto the blocks, and blocks sewn with `linear_gradient_fill` ignore `end_row_spacing` (measured: evenly spaced, no ramp).
 
@@ -472,4 +472,4 @@ Each tool carries `readOnlyHint` / `destructiveHint`, worked out from what the c
 
 | Command | Description |
 |---|---|
-| `doctor` | One check list, each `ok` / `warning` / `error` with a `fix`: engine binary and version; param schema (a "bootstrap" warning means `params set` refuses most params: run `schema extract`); `DEBUG.toml` / `DEBUG.ini` left beside the engine (the engine exits on a DEBUG.ini; a DEBUG.toml can stall a headless run); Inkscape (only realistic renders and `--raster` need it); the `mcp` package. `--smoke` exports a 20 × 10 mm fill and checks the DST really holds it. Exit 1 on any error. |
+| `doctor` | One check list, each `ok` / `warning` / `error` with a `fix`: engine binary and version; param schema (a "bootstrap" warning means no extension schemas and params from packaging time: run `schema extract`); `DEBUG.toml` / `DEBUG.ini` left beside the engine (the engine exits on a DEBUG.ini; a DEBUG.toml can stall a headless run); Inkscape (only realistic renders and `--raster` need it); the `mcp` package. `--smoke` exports a 20 × 10 mm fill and checks the DST really holds it. Exit 1 on any error. |

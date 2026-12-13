@@ -255,3 +255,40 @@ class TestBlocks:
         assert even["#0000cc"] == pytest.approx(12.5, abs=0.6)
         assert ramp["#0000cc"] > even["#0000cc"] + 1.0
         assert ramp["#cc0000"] < even["#cc0000"] - 0.5
+
+
+# ---- P8-3a: underlay params reachable through `params set`, bootstrap too ----
+
+@pytest.fixture
+def bootstrap_only(monkeypatch):
+    """Run `params set` on the packaged bootstrap schema, as an install with no
+    engine source does (the case P8-3a found refusing fill_underlay)."""
+    import cli_anything_inkstitch.commands.params as params_mod
+    from cli_anything_inkstitch.schema.bootstrap import bootstrap_schema
+    monkeypatch.setattr(params_mod, "load_schema", lambda *a, **k: bootstrap_schema())
+
+
+def test_bootstrap_accepts_underlay_params_on_a_gradient_fill(tmp_path, bootstrap_only):
+    proj, svg = _project(tmp_path, RECT)
+    r = _cli("params", "set", "--project", proj, "--id", "r",
+             "--stitch-type", "linear_gradient_fill", "--fill_underlay=true",
+             "--fill_underlay_row_spacing_mm=1.0")
+    assert r.exit_code == 0, r.output
+    a = _attrs(svg, "r")
+    assert a["fill_underlay"] == "True" and a["fill_underlay_row_spacing_mm"] == "1"
+
+
+@needs_engine
+def test_underlay_set_through_params_reaches_the_engine(tmp_path, bootstrap_only):
+    """Differential (rule 3): the same blend with fill_underlay set true vs
+    false by `params set`; the underlay sews in the first stop colour."""
+    proj, svg = _project(tmp_path, RECT)
+    _run(proj, "set", "--id", "r", "--colors", "#cc0000,#0000cc", "--no-underlay")
+
+    def plan_with(v):
+        r = _cli("params", "set", "--project", proj, "--id", "r", f"--fill_underlay={v}")
+        assert r.exit_code == 0, r.output
+        return {c: n for c, n, *_ in _plan(svg)}
+    off, on = plan_with("false"), plan_with("true")
+    assert on["#0000cc"] == pytest.approx(off["#0000cc"], rel=0.02)
+    assert on["#cc0000"] > off["#cc0000"] + 200

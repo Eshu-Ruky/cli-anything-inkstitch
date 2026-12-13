@@ -100,8 +100,9 @@ def schema_warning(schema: dict, binary_version: str | None = None) -> str | Non
     """
     if is_bootstrap(schema):
         return (
-            "using built-in bootstrap schema (core stitch types only; param "
-            "coverage is incomplete). For the full schema, make Ink/Stitch "
+            "using built-in bootstrap schema (core stitch types, with the params "
+            "mined at packaging time; no extension schemas, and params may lag the "
+            "installed engine). For the full schema, make Ink/Stitch "
             "source available (sibling clone, INKSTITCH_SOURCE env var, or "
             "an Ink/Stitch install) and run: schema extract"
         )
