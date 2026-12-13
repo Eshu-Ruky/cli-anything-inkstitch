@@ -464,6 +464,8 @@ Tool names are `<group>_<command>` with `-` as `_` (`tools auto-satin` → `tool
 
 A call runs the CLI with `--json` and returns its body (text and structured content). A failing command returns isError with the CLI's error body, stderr and exit code. Image files a successful payload names (`preview stitch-sim`, `--raster` PNGs) come back as images, up to four. Each call is one history entry, so `session_undo` reverts it. `artifact serve` and the `mcp` group are not tools. Resources: each skill as `skill://<name>` and its reference files as `skill://<name>/references/<file>`.
 
+Each tool carries `readOnlyHint` / `destructiveHint`, worked out from what the command's code writes, not its name. Read-only tools (describe, info, get, list-*, stats, schema) change no file. Tools that change the design are destructive (undo still reverts them). Exports and previews with an output option are additive. `mcp tools` shows each tool's `annotations` and the write that decided it (`effect`).
+
 ## Doctor
 
 | Command | Description |

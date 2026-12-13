@@ -34,6 +34,8 @@ from typing import Any
 
 import click
 
+from cli_anything_inkstitch.mcp_effects import command_effects
+
 # Commands that cannot work as a request/response tool. Each one names why;
 # `tests/test_mcp_server.py` asserts every entry still exists, so a rename
 # cannot silently re-expose it.
@@ -80,6 +82,15 @@ class ToolSpec:
     extra_options: bool = False   # command takes free `--name=value` options
     project_option: str | None = None   # the command's own --project, if any
     project_required: bool = False
+    read_only: bool = False             # P9-1a, mined by mcp_effects
+    destructive: bool = True
+    effect_reason: str = ""
+
+    def annotations(self) -> dict:
+        """MCP tool annotations (camelCase, as on the wire)."""
+        return {"readOnlyHint": self.read_only,
+                "destructiveHint": self.destructive,
+                "openWorldHint": False}
 
     def input_schema(self) -> dict:
         props: dict[str, dict] = {}
@@ -270,11 +281,15 @@ def build_tool_specs(root: click.Group | None = None, *,
         extra = bool(cs.get("allow_extra_args") and cs.get("ignore_unknown_options"))
         own = next((p for p in cmd.params
                     if isinstance(p, click.Option) and "--project" in p.opts), None)
+        eff = command_effects(cmd)
         specs.append(ToolSpec(name=tool_name(path), path=path,
                               description=_description(cmd, path), params=params,
                               extra_options=extra,
                               project_option="--project" if own else None,
-                              project_required=bool(own and own.required)))
+                              project_required=bool(own and own.required),
+                              read_only=eff.read_only,
+                              destructive=(not eff.read_only) and eff.destructive,
+                              effect_reason=eff.reason))
 
     for name in sorted(root.commands):
         if groups and name not in groups:
@@ -554,7 +569,12 @@ def make_server(*, project: str | None = None, binary: str | None = None,
 
     specs = {s.name: s for s in build_tool_specs(groups=groups, exclude=exclude)}
     tools = [types.Tool(name=s.name, description=s.description,
-                        input_schema=s.input_schema()) for s in specs.values()]
+                        input_schema=s.input_schema(),
+                        annotations=types.ToolAnnotations(
+                            read_only_hint=s.read_only,
+                            destructive_hint=s.destructive,
+                            open_world_hint=False))
+             for s in specs.values()]
 
     async def on_list_tools(ctx, params):
         return types.ListToolsResult(tools=tools)

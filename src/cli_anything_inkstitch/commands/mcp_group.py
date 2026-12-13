@@ -84,6 +84,8 @@ def tools_cmd(ctx, groups, exclude, names_only):
                    "excluded": EXCLUDED,
                    "tools": [{"name": s.name, "command": " ".join(s.path),
                               "description": s.description,
+                              "annotations": s.annotations(),
+                              "effect": s.effect_reason,
                               "inputSchema": s.input_schema()} for s in specs]}
 
     def human(console):
