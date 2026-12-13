@@ -257,7 +257,7 @@ class TestInProcessClient:
         async def go():
             async with Client(make_server()) as c:
                 tools = (await c.list_tools()).tools
-                assert {t.name for t in tools} == set(SPECS)
+                assert {t.name for t in tools} == set(SPECS) | {"batch"}
                 ok = await c.call_tool("schema_list_stitch_types", {})
                 assert not ok.is_error
                 assert "stitch_types" in ok.structured_content

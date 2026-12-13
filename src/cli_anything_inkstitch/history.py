@@ -95,6 +95,41 @@ def multi_patch(patches: list[dict]) -> dict:
     return {"type": "multi", "patches": patches}
 
 
+def has_metadata(patch: dict) -> bool:
+    """True if the patch, or any patch inside a multi, is a metadata_diff
+    (applied to the project's session, not the SVG tree)."""
+    if patch.get("type") == "metadata_diff":
+        return True
+    return any(has_metadata(p) for p in patch.get("patches", []))
+
+
+def fold_new_entries(history: dict, before_ids: set, label: str) -> dict | None:
+    """Replace the entries pushed since `before_ids` with ONE multi entry.
+
+    Used by the MCP `batch` tool (P9-1b) so a batch is one undo step. The
+    new entries must be the contiguous tail ending at the cursor (nothing was
+    undone in between). Metadata entries may be folded: `session undo`
+    walks a multi and reverses each part, metadata included. An oversize
+    entry has no patch to replay, so a batch containing one is not folded.
+    Returns the merged entry, or None if nothing was folded."""
+    entries = history.get("entries", [])
+    cursor = history.get("cursor", len(entries) - 1)
+    live = entries[: cursor + 1]
+    new = [e for e in live if e.get("id") not in before_ids]
+    if len(new) < 2 or live[-len(new):] != new:
+        return None
+    if any(e["patch"].get("type") == "oversize" for e in new):
+        return None
+    scopes = {e.get("scope", "svg") for e in new}
+    merged = make_entry(command=label,
+                        patch=multi_patch([e["patch"] for e in new]),
+                        scope=scopes.pop() if len(scopes) == 1 else "mixed")
+    history["entries"] = live[: -len(new)]
+    history["cursor"] = len(history["entries"]) - 1
+    push(history, merged)
+    return merged
+
+
 # ---- entry construction + ring buffer ----
 
 def _patch_xml_bytes(patch: dict) -> int:

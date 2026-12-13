@@ -34,6 +34,8 @@ from typing import Any
 
 import click
 
+from cli_anything_inkstitch.mcp_effects import command_effects
+
 # Commands that cannot work as a request/response tool. Each one names why;
 # `tests/test_mcp_server.py` asserts every entry still exists, so a rename
 # cannot silently re-expose it.
@@ -80,6 +82,16 @@ class ToolSpec:
     extra_options: bool = False   # command takes free `--name=value` options
     project_option: str | None = None   # the command's own --project, if any
     project_required: bool = False
+    read_only: bool = False             # P9-1a, mined by mcp_effects
+    destructive: bool = True
+    writes_project: bool = True
+    effect_reason: str = ""
+
+    def annotations(self) -> dict:
+        """MCP tool annotations (camelCase, as on the wire)."""
+        return {"readOnlyHint": self.read_only,
+                "destructiveHint": self.destructive,
+                "openWorldHint": False}
 
     def input_schema(self) -> dict:
         props: dict[str, dict] = {}
@@ -270,11 +282,16 @@ def build_tool_specs(root: click.Group | None = None, *,
         extra = bool(cs.get("allow_extra_args") and cs.get("ignore_unknown_options"))
         own = next((p for p in cmd.params
                     if isinstance(p, click.Option) and "--project" in p.opts), None)
+        eff = command_effects(cmd)
         specs.append(ToolSpec(name=tool_name(path), path=path,
                               description=_description(cmd, path), params=params,
                               extra_options=extra,
                               project_option="--project" if own else None,
-                              project_required=bool(own and own.required)))
+                              project_required=bool(own and own.required),
+                              read_only=eff.read_only,
+                              writes_project=eff.writes_project,
+                              destructive=(not eff.read_only) and eff.destructive,
+                              effect_reason=eff.reason))
 
     for name in sorted(root.commands):
         if groups and name not in groups:
@@ -408,6 +425,184 @@ async def run_cli(argv: list[str], *, timeout: float | None = None,
                      parse_payload(stdout))
 
 
+# ---------------------------------------------------------------- batch (P9-1b)
+
+BATCH_TOOL = "batch"
+MAX_BATCH_CALLS = 50
+# Tools a batch refuses even though they only write the project: they move
+# the history cursor or the checkpoint index themselves (folding the batch
+# into one entry would fight them), or they change which SVG the project
+# points at (the rollback snapshot covers the files named when it started).
+BATCH_REFUSED_GROUPS = ("session_",)
+BATCH_REFUSED = {"document_new", "document_open", "document_import_image",
+                 "document_import_machine", "artifact_gate"}
+
+
+def batch_input_schema(tool_names: list[str]) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "calls": {
+                "type": "array", "minItems": 1, "maxItems": MAX_BATCH_CALLS,
+                "description": "Tool calls to run in order on one project.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool": {"type": "string", "enum": sorted(tool_names)},
+                        "arguments": {"type": "object"},
+                    },
+                    "required": ["tool"],
+                    "additionalProperties": False,
+                },
+            },
+            GLOBAL_PROJECT: {"type": "string",
+                             "description": "The project every call runs on "
+                                            "(default: the server's --project)."},
+        },
+        "required": ["calls"],
+        "additionalProperties": False,
+    }
+
+
+BATCH_DESCRIPTION = (
+    "Run several tool calls on one project, all or nothing, as ONE undo step. "
+    "Every call is checked before any runs. If a call fails, the project file and "
+    "its SVG are restored byte for byte and the error names the failing call. On "
+    "success the history entries the calls recorded are folded into one, so a "
+    "single session_undo reverts the whole batch. Only read-only tools and tools "
+    "that write the project are allowed (not exports, font or library writes, "
+    "session_* history tools, or document_open/new/import). The calls run one "
+    "after another; another client writing the same project mid-batch is not "
+    "locked out.")
+
+
+def batch_tool_names(specs: dict[str, ToolSpec]) -> list[str]:
+    return [n for n, s in specs.items() if _batch_refusal(s) is None]
+
+
+def _batch_refusal(spec: ToolSpec) -> str | None:
+    if spec.name in BATCH_REFUSED or spec.name.startswith(BATCH_REFUSED_GROUPS):
+        return "manages history or which files the project is"
+    if not spec.read_only and not spec.writes_project:
+        return f"writes files a rollback cannot restore ({spec.effect_reason})"
+    return None
+
+
+def _project_files(project: str) -> list[Path]:
+    files = [Path(project)]
+    try:
+        data = json.loads(Path(project).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return files
+    svg = data.get("svg_path")
+    if svg:
+        files.append(Path(svg))
+    return files
+
+
+def _restore(snapshot: dict[Path, bytes | None]) -> None:
+    for path, data in snapshot.items():
+        if data is None:
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            continue
+        tmp = path.with_name(path.name + ".batch-restore")
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+
+
+def _history_ids(project: str) -> set:
+    data = json.loads(Path(project).read_text(encoding="utf-8"))
+    return {e.get("id") for e in (data.get("history") or {}).get("entries", [])}
+
+
+def _fold(project: str, before_ids: set, label: str) -> dict | None:
+    from cli_anything_inkstitch.history import fold_new_entries
+    from cli_anything_inkstitch.project import ProjectFile, project_lock
+    with project_lock(project):
+        proj = ProjectFile.load(project)
+        merged = fold_new_entries(proj.history, before_ids, label)
+        if merged is not None:
+            proj.save()
+        return merged
+
+
+async def run_batch(specs: dict[str, ToolSpec], arguments: dict, *,
+                    project: str | None = None, binary: str | None = None,
+                    timeout: float | None = None, cwd: str | None = None) -> dict:
+    """The `batch` tool. Returns the plain-dict CallToolResult (see shape_result)."""
+    def fail(msg: str, structured: dict | None = None) -> dict:
+        out = {"content": [{"type": "text", "text": msg}], "isError": True}
+        if structured is not None:
+            out["structuredContent"] = structured
+        return out
+
+    args = dict(arguments or {})
+    proj = args.pop(GLOBAL_PROJECT, None) or project
+    calls = args.pop("calls", None)
+    if args:
+        return fail(f"batch: unknown argument(s) {', '.join(sorted(args))}; "
+                    f"accepted: calls, {GLOBAL_PROJECT}")
+    if not proj:
+        return fail(f"batch: needs `{GLOBAL_PROJECT}` (or start the server with --project)")
+    if not isinstance(calls, list) or not calls:
+        return fail("batch: `calls` must be a non-empty list")
+    if len(calls) > MAX_BATCH_CALLS:
+        return fail(f"batch: at most {MAX_BATCH_CALLS} calls")
+    if cwd and not Path(proj).is_absolute():
+        proj = str(Path(cwd) / proj)
+    if not Path(proj).is_file():
+        return fail(f"batch: project file not found: {proj}")
+
+    plan: list[tuple[str, list[str]]] = []
+    for i, call in enumerate(calls):
+        if not isinstance(call, dict) or not isinstance(call.get("tool"), str):
+            return fail(f"batch: call {i} must be {{\"tool\": name, \"arguments\": {{...}}}}")
+        name = call["tool"]
+        spec = specs.get(name)
+        if spec is None:
+            return fail(f"batch: call {i}: unknown tool {name!r}")
+        why = _batch_refusal(spec)
+        if why:
+            return fail(f"batch: call {i}: {name} cannot run in a batch: {why}")
+        cargs = dict(call.get("arguments") or {})
+        own = cargs.pop(GLOBAL_PROJECT, None)
+        if own and Path(cwd or ".", own).resolve() != Path(proj).resolve():
+            return fail(f"batch: call {i}: every call runs on the batch's project")
+        try:
+            plan.append((name, build_argv(spec, cargs, project=proj, binary=binary)))
+        except ToolArgumentError as e:
+            return fail(f"batch: call {i}: {e}")
+
+    files = _project_files(proj)
+    snapshot = {f: (f.read_bytes() if f.is_file() else None) for f in files}
+    before_ids = _history_ids(proj)
+    results: list[Any] = []
+    for i, (name, argv) in enumerate(plan):
+        res = await run_cli(argv, timeout=timeout, cwd=cwd)
+        shaped = shape_result(res, attach_images=False, cwd=cwd)
+        if shaped["isError"]:
+            _restore(snapshot)
+            text = shaped["content"][0]["text"]
+            return fail(f"batch: call {i} ({name}) failed; all {i} earlier call(s) "
+                        f"rolled back, nothing changed.\n\n{text}",
+                        {"failed_call": i, "tool": name, "rolled_back": True,
+                         "results": results, "error": res.payload})
+        results.append(res.payload)
+
+    names = [n for n, _ in plan]
+    label = f"batch: {names[0]}" + (f" (+{len(names) - 1} more)" if len(names) > 1 else "")
+    merged = _fold(proj, before_ids, label)
+    after_ids = _history_ids(proj)
+    body = {"calls": len(plan), "tools": names, "results": results,
+            "history_entry": merged["id"] if merged else None,
+            "undo_steps": 1 if merged else len(after_ids - before_ids)}
+    return {"content": [{"type": "text", "text": json.dumps(body, indent=2, default=str)}],
+            "structuredContent": body, "isError": False}
+
+
 def find_images(payload: Any, *, base: Path | None = None) -> list[Path]:
     """Existing image files named anywhere in the payload, in order, deduped."""
     found: list[Path] = []
@@ -533,6 +728,10 @@ schema_extract once if a payload mentions the bootstrap schema -> element_list
 travel for the fabric; "standard" if unknown) -> validate_run -> export_file ->
 preview_stitch_sim (returns the needle-path image).
 
+`batch` runs several project edits all or nothing as one undo step. Tool
+annotations say which tools only read (readOnlyHint) and which change the
+design (destructiveHint); `session_undo` reverts one call or one batch.
+
 Read the skill resources first (skill://cli-anything-inkstitch and its
 references for every command, skill://embroidery-digitization for parameter
 choices). Look at previews, not
@@ -554,12 +753,29 @@ def make_server(*, project: str | None = None, binary: str | None = None,
 
     specs = {s.name: s for s in build_tool_specs(groups=groups, exclude=exclude)}
     tools = [types.Tool(name=s.name, description=s.description,
-                        input_schema=s.input_schema()) for s in specs.values()]
+                        input_schema=s.input_schema(),
+                        annotations=types.ToolAnnotations(
+                            read_only_hint=s.read_only,
+                            destructive_hint=s.destructive,
+                            open_world_hint=False))
+             for s in specs.values()]
+    tools.append(types.Tool(
+        name=BATCH_TOOL, description=BATCH_DESCRIPTION,
+        input_schema=batch_input_schema(batch_tool_names(specs)),
+        annotations=types.ToolAnnotations(read_only_hint=False, destructive_hint=True,
+                                          open_world_hint=False)))
 
     async def on_list_tools(ctx, params):
         return types.ListToolsResult(tools=tools)
 
     async def on_call_tool(ctx, params):
+        if params.name == BATCH_TOOL and BATCH_TOOL not in specs:
+            shaped = await run_batch(specs, dict(params.arguments or {}), project=project,
+                                     binary=binary, timeout=timeout, cwd=cwd)
+            return types.CallToolResult(
+                content=[types.TextContent(text=c["text"]) for c in shaped["content"]],
+                is_error=shaped["isError"],
+                structured_content=shaped.get("structuredContent"))
         spec = specs.get(params.name)
         if spec is None:
             return types.CallToolResult(
@@ -613,3 +829,63 @@ def serve_stdio(server) -> None:
             await server.run(read, write, server.create_initialization_options())
 
     anyio.run(main)
+
+
+# ---------------------------------------------------------------- HTTP (P9-1c)
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+TOKEN_ENV = "INKSTITCH_MCP_TOKEN"
+
+
+class HTTPSetupError(ValueError):
+    pass
+
+
+def _bearer_guard(app, token: str):
+    """Pure-ASGI wrapper: every HTTP request needs `Authorization: Bearer
+    <token>` (constant-time compare); lifespan and other scopes pass through
+    so the session manager still starts."""
+    import hmac
+    want = f"Bearer {token}".encode()
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http":
+            got = dict(scope.get("headers") or []).get(b"authorization", b"")
+            if not hmac.compare_digest(got, want):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"text/plain"),
+                                        (b"www-authenticate", b"Bearer")]})
+                await send({"type": "http.response.body",
+                            "body": b"missing or wrong bearer token\n"})
+                return
+        await app(scope, receive, send)
+    return guarded
+
+
+def http_app(server, *, host: str = "127.0.0.1", path: str = "/mcp",
+             token: str | None = None):
+    """The Streamable HTTP ASGI app for `server`.
+
+    A tool call runs CLI commands that read and write files on this machine,
+    so the server is local-only unless a token guards it: a non-loopback
+    host without a token is refused. On loopback the SDK's DNS-rebinding
+    protection stays on (Host/Origin must be localhost); on another host the
+    bearer token is the guard and Host checking is left to the token."""
+    from mcp.server.transport_security import TransportSecuritySettings
+    if host not in LOOPBACK and not token:
+        raise HTTPSetupError(
+            f"--host {host} exposes every tool (file reads and writes on this machine) "
+            f"to the network; set a bearer token with --token or {TOKEN_ENV}")
+    security = None
+    if host not in LOOPBACK:
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    app = server.streamable_http_app(streamable_http_path=path, host=host,
+                                     transport_security=security)
+    return _bearer_guard(app, token) if token else app
+
+
+def serve_http(server, *, host: str = "127.0.0.1", port: int = 8765,
+               path: str = "/mcp", token: str | None = None) -> None:
+    import uvicorn
+    uvicorn.run(http_app(server, host=host, path=path, token=token),
+                host=host, port=port, log_level="warning")

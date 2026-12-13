@@ -1314,7 +1314,8 @@ def apply_history_step(project_file: str, *, redo: bool = False) -> dict[str, An
         if entry is None:
             return {"applied": None, "cursor": proj.history.get("cursor", -1)}
         patch = entry["patch"]
-        if patch["type"] == "metadata_diff":
+        from cli_anything_inkstitch.history import has_metadata
+        if has_metadata(patch):
             raise UserError(
                 "next history entry is a session-metadata change; "
                 "use `session undo` in the CLI for it"

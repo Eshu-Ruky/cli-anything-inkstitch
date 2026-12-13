@@ -15,12 +15,69 @@
         "default": true,
         "type": "boolean"
       },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "end_row_spacing_mm": {
+        "gui_text": "End row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "expand_mm": {
         "default": 0.0,
         "gui_text": "Expand",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_method": {
+        "default": "tatami_fill",
+        "enum": [
+          "tatami_fill",
+          "circular_fill",
+          "contour_fill",
+          "cross_stitch",
+          "guided_fill",
+          "linear_gradient_fill",
+          "meander_fill",
+          "tartan_fill",
+          "legacy_fill"
+        ],
+        "gui_text": "Fill method",
+        "option_labels": [
+          "Tatami Fill",
+          "Circular Fill",
+          "Contour Fill",
+          "Cross Stitch",
+          "Guided Fill",
+          "Linear Gradient Fill",
+          "Meander Fill",
+          "Tartan Fill",
+          "Legacy Fill"
+        ],
+        "options": [
+          "tatami_fill",
+          "circular_fill",
+          "contour_fill",
+          "cross_stitch",
+          "guided_fill",
+          "linear_gradient_fill",
+          "meander_fill",
+          "tartan_fill",
+          "legacy_fill"
+        ],
+        "type": "combo",
+        "value_kind": "string"
       },
       "fill_underlay": {
         "default": true,
@@ -56,9 +113,92 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "gap_fill_rows": {
+        "default": 0,
+        "gui_text": "Gap Filling",
+        "type": "int",
+        "unit": "rows",
+        "value_kind": "int"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": 4.0,
         "gui_text": "Maximum fill stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -77,6 +217,19 @@
         "unit": "% (each side)",
         "value_kind": "multi_float"
       },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
       "row_spacing_mm": {
         "default": 0.25,
         "gui_text": "Spacing between rows",
@@ -90,6 +243,19 @@
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
       },
       "staggers": {
         "default": 4,
@@ -130,6 +296,18 @@
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "bean_stitch": {
@@ -138,6 +316,95 @@
         "gui_text": "Bean stitch number of repeats",
         "type": "str",
         "value_kind": "multi_int"
+      },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
       },
       "repeats": {
         "default": 1,
@@ -151,6 +418,18 @@
         "type": "string",
         "unit": "mm",
         "value_kind": "multi_float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "satin_column": {
+        "gui_text": "Running stitch along paths",
+        "type": "boolean",
+        "value_kind": "boolean"
       },
       "stop_after": {
         "default": false,
@@ -208,9 +487,40 @@
       }
     },
     "circular_fill": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
       "clockwise": {
         "default": true,
         "type": "boolean"
+      },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "end_row_spacing_mm": {
+        "gui_text": "End row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
       },
       "fill_method": {
         "default": "tatami_fill",
@@ -251,13 +561,153 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": 3.0,
         "type": "float"
       },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "repeats": {
+        "default": 1,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
       "row_spacing_mm": {
         "default": 0.25,
         "gui_text": "Spacing between rows",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -268,9 +718,39 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "underpath": {
+        "default": true,
+        "gui_text": "Underpath",
         "type": "boolean",
         "value_kind": "boolean"
       }
@@ -282,6 +762,53 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "clockwise": {
+        "default": true,
+        "gui_text": "Clockwise",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "contour_strategy": {
+        "default": "Inner to Outer",
+        "enum": [
+          "Inner to Outer",
+          "Single spiral",
+          "Double spiral"
+        ],
+        "gui_text": "Contour Fill Strategy",
+        "options": [
+          "Inner to Outer",
+          "Single spiral",
+          "Double spiral"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -321,6 +848,117 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "join_style": {
+        "default": "Round",
+        "enum": [
+          "Round",
+          "Mitered",
+          "Beveled"
+        ],
+        "gui_text": "Join Style",
+        "options": [
+          "Round",
+          "Mitered",
+          "Beveled"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": 4.0,
         "gui_text": "Maximum fill stitch length",
@@ -328,9 +966,47 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "repeats": {
+        "default": 1,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
       "row_spacing_mm": {
         "default": 0.25,
         "gui_text": "Spacing between rows",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -348,14 +1024,58 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "cross_stitch": {
+      "canvas_grid_origin": {
+        "default": true,
+        "gui_text": "Align grid with canvas",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "cross_offset_mm": {
+        "default": 0.0,
+        "gui_text": "Grid Offset",
+        "type": "float",
+        "unit": "mm (x y)",
+        "value_kind": "multi_float"
+      },
+      "cross_rotation": {
+        "default": 0.0,
+        "gui_text": "Grid Rotation",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "float"
+      },
       "cross_stitch_method": {
         "default": "simple_cross",
         "enum": [
@@ -404,6 +1124,25 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "cross_thread_count": {
+        "default": 4,
+        "gui_text": "Thread count",
+        "type": "int",
+        "value_kind": "int"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_coverage": {
         "default": 50,
         "gui_text": "Fill coverage",
@@ -450,9 +1189,116 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_cross_stitch_length_mm": {
         "default": 11.0,
         "gui_text": "Maximum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -470,20 +1316,300 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "e_stitch": {
+      "center_walk_underlay": {
+        "gui_text": "Center-walk underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "center_walk_underlay_position": {
+        "default": 50.0,
+        "gui_text": "Position",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "center_walk_underlay_repeats": {
+        "default": 2,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
+      "center_walk_underlay_stitch_length_mm": {
+        "default": 3.0,
+        "gui_text": "Stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "center_walk_underlay_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "contour_underlay": {
+        "gui_text": "Contour underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "contour_underlay_inset_mm": {
+        "default": 0.4,
+        "gui_text": "Inset distance (fixed)",
+        "type": "float",
+        "unit": "mm (each side)",
+        "value_kind": "multi_float"
+      },
+      "contour_underlay_inset_percent": {
+        "default": 0.0,
+        "gui_text": "Inset distance (proportional)",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "contour_underlay_stitch_length_mm": {
+        "default": 3.0,
+        "gui_text": "Stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "contour_underlay_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "end_at_nearest_point": {
+        "default": true,
+        "gui_text": "End at nearest point",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "max_stitch_length_mm": {
+        "gui_text": "Maximum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_random_split_length_mm": {
+        "default": "",
+        "gui_text": "Minimum length for random-phase split",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "pull_compensation_mm": {
         "default": 0.0,
         "gui_text": "Pull compensation",
         "type": "float",
         "unit": "mm (each side)",
         "value_kind": "multi_float"
+      },
+      "pull_compensation_percent": {
+        "default": 0.0,
+        "gui_text": "Pull compensation percentage",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "push_compensation_mm": {
+        "default": 0.0,
+        "gui_text": "Push compensation",
+        "type": "float",
+        "unit": "mm (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_split_jitter_percent": {
+        "default": 0.0,
+        "gui_text": "Random jitter for split stitches",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "random_split_phase": {
+        "default": false,
+        "gui_text": "Random phase for split stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "random_width_decrease_percent": {
+        "default": 0.0,
+        "gui_text": "Random percentage of satin width decrease",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_width_increase_percent": {
+        "default": 0.0,
+        "gui_text": "Random percentage of satin width increase",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_zigzag_spacing_percent": {
+        "default": 0.0,
+        "gui_text": "Random zig-zag spacing percentage",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "reverse_rails": {
+        "default": "automatic",
+        "enum": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "gui_text": "Reverse rails",
+        "option_labels": [
+          "Automatic",
+          "Don't reverse",
+          "Reverse first rail",
+          "Reverse second rail",
+          "Reverse both rails"
+        ],
+        "options": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_position": {
+        "default": 50.0,
+        "gui_text": "Running Stitch Position",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
       },
       "satin_column": {
         "default": true,
@@ -515,11 +1641,82 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "short_stitch_distance_mm": {
+        "default": 0.25,
+        "gui_text": "Short stitch distance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "short_stitch_inset": {
+        "default": 15.0,
+        "gui_text": "Short stitch inset",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "multi_float"
+      },
+      "split_method": {
+        "default": "default",
+        "enum": [
+          "default",
+          "simple",
+          "staggered"
+        ],
+        "gui_text": "Split Method",
+        "option_labels": [
+          "Default",
+          "Simple",
+          "Staggered"
+        ],
+        "options": [
+          "default",
+          "simple",
+          "staggered"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "split_staggers": {
+        "default": 4.0,
+        "gui_text": "Stagger split stitches this many times before repeating",
+        "type": "float",
+        "value_kind": "float"
+      },
+      "start_at_nearest_point": {
+        "default": true,
+        "gui_text": "Start at nearest point",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "swap_satin_rails": {
+        "default": "false",
+        "gui_text": "Swap rails",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
       },
       "trim_after": {
         "default": false,
@@ -533,9 +1730,67 @@
         "type": "float",
         "unit": "mm/cycle",
         "value_kind": "float"
+      },
+      "zigzag_underlay": {
+        "gui_text": "Zig-zag underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "zigzag_underlay_inset_mm": {
+        "default": "",
+        "gui_text": "Inset amount (fixed)",
+        "type": "float",
+        "unit": "mm (each side)",
+        "value_kind": "multi_float"
+      },
+      "zigzag_underlay_inset_percent": {
+        "default": "",
+        "gui_text": "Inset amount (proportional)",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "zigzag_underlay_max_stitch_length_mm": {
+        "default": "",
+        "gui_text": "Maximum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "zigzag_underlay_spacing_mm": {
+        "default": 3.0,
+        "gui_text": "Zig-Zag spacing (peak-to-peak)",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
       }
     },
     "guided_fill": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -575,6 +1830,55 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "guided_fill_angle": {
+        "gui_text": "Guide copy angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "float"
+      },
       "guided_fill_strategy": {
         "default": "Copy",
         "enum": [
@@ -591,11 +1895,88 @@
         "type": "dropdown",
         "value_kind": "int"
       },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": 4.0,
         "gui_text": "Maximum fill stitch length",
         "type": "float",
         "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
         "value_kind": "float"
       },
       "row_spacing_mm": {
@@ -605,15 +1986,96 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "smoothness_mm": {
+        "default": 0.0,
+        "gui_text": "Smoothness",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "staggers": {
+        "default": 4,
+        "gui_text": "Stagger rows this many times before repeating",
+        "type": "int",
+        "value_kind": "float"
+      },
+      "stitch_position_method": {
+        "default": "flexible",
+        "enum": [
+          "flexible",
+          "flexible_stagger"
+        ],
+        "gui_text": "Stitch position method",
+        "option_labels": [
+          "Flexible",
+          "Flexible (stagger)"
+        ],
+        "options": [
+          "flexible",
+          "flexible_stagger"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "underpath": {
+        "default": true,
+        "gui_text": "Underpath",
         "type": "boolean",
         "value_kind": "boolean"
       }
@@ -633,6 +2095,19 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -672,11 +2147,106 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "flip": {
         "default": false,
         "gui_text": "Flip fill (start right-to-left)",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
       },
       "max_stitch_length_mm": {
         "default": 4.0,
@@ -685,12 +2255,36 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "reverse": {
+        "default": false,
+        "gui_text": "Reverse fill",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "row_spacing_mm": {
         "default": 0.25,
         "gui_text": "Spacing between rows",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
+      },
+      "skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
       },
       "staggers": {
         "default": 4,
@@ -704,14 +2298,57 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "linear_gradient_fill": {
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -751,11 +2388,131 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": 4.0,
         "gui_text": "Maximum fill stitch length",
         "type": "float",
         "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
         "value_kind": "float"
       },
       "row_spacing_mm": {
@@ -765,20 +2522,163 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "staggers": {
+        "default": 4,
+        "gui_text": "Stagger rows this many times before repeating",
+        "type": "int",
+        "value_kind": "float"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "stop_at_ending_point": {
+        "default": false,
+        "gui_text": "Stop at ending point",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "manual_stitch": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "satin_column": {
+        "gui_text": "Running stitch along paths",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
@@ -809,6 +2709,24 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
@@ -817,6 +2735,31 @@
       }
     },
     "meander_fill": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "clip": {
+        "default": false,
+        "gui_text": "Clip path",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -855,6 +2798,101 @@
         ],
         "type": "combo",
         "value_kind": "string"
+      },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
       },
       "meander_angle": {
         "default": 0.0,
@@ -1107,31 +3145,377 @@
         "unit": "%",
         "value_kind": "multi_float"
       },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "repeats": {
+        "default": 1,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "smoothness_mm": {
+        "default": 0.0,
+        "gui_text": "Smoothness",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "zigzag_spacing_mm": {
+        "default": 0.0,
+        "gui_text": "Zig-zag spacing (peak-to-peak)",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "zigzag_width_mm": {
+        "default": 3.0,
+        "gui_text": "Zig-zag width",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
       }
     },
     "ripple_stitch": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "exponent": {
         "default": 1.0,
         "gui_text": "Line distance exponent",
         "type": "float",
         "value_kind": "float"
       },
+      "flip_copies": {
+        "default": true,
+        "gui_text": "Flip every second line",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "flip_exponent": {
+        "default": false,
+        "gui_text": "Flip exponent",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "grid_first": {
+        "default": false,
+        "gui_text": "Stitch grid first",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "grid_size_mm": {
+        "default": 0.0,
+        "gui_text": "Grid size",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "join_style": {
+        "default": "flat",
+        "enum": [
+          "flat",
+          "point"
+        ],
+        "gui_text": "Join style",
+        "options": [
+          "flat",
+          "point"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "line_count": {
         "default": 10,
         "gui_text": "Number of lines",
         "type": "int",
         "value_kind": "int"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "manual_pattern_placement": {
+        "default": false,
+        "gui_text": "Manual stitch placement",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_line_dist_mm": {
+        "gui_text": "Minimum line distance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "repeats": {
+        "default": 1,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
+      "reverse": {
+        "default": false,
+        "gui_text": "Reverse",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "reverse_rails": {
+        "default": "automatic",
+        "enum": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "gui_text": "Reverse rails",
+        "option_labels": [
+          "Automatic",
+          "Don't reverse",
+          "Reverse first rail",
+          "Reverse second rail",
+          "Reverse both rails"
+        ],
+        "options": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "rotate_ripples": {
+        "default": true,
+        "gui_text": "Rotate",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "running_stitch_length_mm": {
+        "default": "2.5",
+        "gui_text": "Running stitch length",
+        "type": "string",
+        "unit": "mm",
+        "value_kind": "multi_float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "satin_column": {
+        "gui_text": "Running stitch along paths",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "satin_guide_pattern_position": {
+        "default": "default",
+        "enum": [
+          "default",
+          "render_at_rungs",
+          "adaptive"
+        ],
+        "gui_text": "Pattern position",
+        "option_labels": [
+          "Line count / Minimum line distance",
+          "Render at rungs",
+          "Adaptive + minimum line distance"
+        ],
+        "options": [
+          "default",
+          "render_at_rungs",
+          "adaptive"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "scale_axis": {
+        "default": "X Y",
+        "enum": [
+          "X Y",
+          "X",
+          "Y",
+          "None"
+        ],
+        "gui_text": "Scale axis",
+        "options": [
+          "X Y",
+          "X",
+          "Y",
+          "None"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
+      "scale_end": {
+        "default": 0.0,
+        "gui_text": "Ending scale",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "scale_start": {
+        "default": 100.0,
+        "gui_text": "Starting scale",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
       },
       "skip_end": {
         "default": 0,
@@ -1144,6 +3528,12 @@
         "gui_text": "Skip first lines",
         "type": "int",
         "value_kind": "int"
+      },
+      "staggers": {
+        "default": 0,
+        "gui_text": "Stagger lines this many times before repeating",
+        "type": "int",
+        "value_kind": "float"
       },
       "stop_after": {
         "default": false,
@@ -1175,6 +3565,30 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "swap_satin_rails": {
+        "default": "false",
+        "gui_text": "Swap rails",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
@@ -1189,6 +3603,95 @@
         "type": "str",
         "value_kind": "multi_int"
       },
+      "enable_random_stitch_length": {
+        "default": false,
+        "gui_text": "Randomize stitch length",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
+      },
+      "random_stitch_length_jitter_percent": {
+        "default": 10.0,
+        "gui_text": "Random stitch length jitter",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
       "repeats": {
         "default": 1,
         "gui_text": "Repeats",
@@ -1202,11 +3705,47 @@
         "unit": "mm",
         "value_kind": "multi_float"
       },
+      "running_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "satin_column": {
+        "gui_text": "Running stitch along paths",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "stroke_method": {
+        "default": "running_stitch",
+        "enum": [
+          "running_stitch",
+          "ripple_stitch",
+          "zigzag_stitch",
+          "manual_stitch"
+        ],
+        "gui_text": "Method",
+        "option_labels": [
+          "Running Stitch / Bean Stitch",
+          "Ripple Stitch",
+          "ZigZag Stitch",
+          "Manual Stitch"
+        ],
+        "options": [
+          "running_stitch",
+          "ripple_stitch",
+          "zigzag_stitch",
+          "manual_stitch"
+        ],
+        "type": "combo",
+        "value_kind": "string"
       },
       "ties": {
         "default": "Both",
@@ -1240,9 +3779,29 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "center_walk_underlay_position": {
+        "default": 50.0,
+        "gui_text": "Position",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "center_walk_underlay_repeats": {
+        "default": 2,
+        "gui_text": "Repeats",
+        "type": "int",
+        "value_kind": "int"
+      },
       "center_walk_underlay_stitch_length_mm": {
         "default": 3.0,
         "gui_text": "Stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "center_walk_underlay_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -1260,9 +3819,23 @@
         "unit": "mm (each side)",
         "value_kind": "multi_float"
       },
+      "contour_underlay_inset_percent": {
+        "default": 0.0,
+        "gui_text": "Inset distance (proportional)",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
       "contour_underlay_stitch_length_mm": {
         "default": 3.0,
         "gui_text": "Stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "contour_underlay_stitch_tolerance_mm": {
+        "default": 0.2,
+        "gui_text": "Stitch tolerance",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -1273,9 +3846,73 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
       "max_stitch_length_mm": {
         "default": null,
         "gui_text": "Maximum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
         "type": "float",
         "unit": "mm",
         "value_kind": "float"
@@ -1287,12 +3924,38 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "pull_compensation_mm": {
         "default": 0.0,
         "gui_text": "Pull compensation",
         "type": "float",
         "unit": "mm (each side)",
         "value_kind": "multi_float"
+      },
+      "pull_compensation_percent": {
+        "default": 0.0,
+        "gui_text": "Pull compensation percentage",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "push_compensation_mm": {
+        "default": 0.0,
+        "gui_text": "Push compensation",
+        "type": "float",
+        "unit": "mm (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_seed": {
+        "default": "",
+        "gui_text": "Random seed",
+        "type": "random_seed",
+        "value_kind": "string"
       },
       "random_split_jitter_percent": {
         "default": 0.0,
@@ -1307,11 +3970,104 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "random_width_decrease_percent": {
+        "default": 0.0,
+        "gui_text": "Random percentage of satin width decrease",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_width_increase_percent": {
+        "default": 0.0,
+        "gui_text": "Random percentage of satin width increase",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
+      "random_zigzag_spacing_percent": {
+        "default": 0.0,
+        "gui_text": "Random zig-zag spacing percentage",
+        "type": "float",
+        "unit": "\u00b1 %",
+        "value_kind": "float"
+      },
+      "reverse_rails": {
+        "default": "automatic",
+        "enum": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "gui_text": "Reverse rails",
+        "option_labels": [
+          "Automatic",
+          "Don't reverse",
+          "Reverse first rail",
+          "Reverse second rail",
+          "Reverse both rails"
+        ],
+        "options": [
+          "automatic",
+          "none",
+          "first",
+          "second",
+          "both"
+        ],
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_position": {
+        "default": 50.0,
+        "gui_text": "Running Stitch Position",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "satin_column": {
         "default": true,
         "gui_text": "Custom satin column",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "satin_method": {
+        "default": "satin_column",
+        "enum": [
+          "satin_column",
+          "e_stitch",
+          "s_stitch",
+          "zigzag"
+        ],
+        "gui_text": "Method",
+        "option_labels": [
+          "Satin Column",
+          "\"E\" Stitch",
+          "\"S\" Stitch",
+          "Zig-zag"
+        ],
+        "options": [
+          "satin_column",
+          "e_stitch",
+          "s_stitch",
+          "zigzag"
+        ],
+        "type": "combo",
+        "value_kind": "string"
       },
       "short_stitch_distance_mm": {
         "default": 0.25,
@@ -1366,6 +4122,12 @@
         "type": "boolean",
         "value_kind": "boolean"
       },
+      "swap_satin_rails": {
+        "default": "false",
+        "gui_text": "Swap rails",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "ties": {
         "default": "Both",
         "enum": [
@@ -1410,6 +4172,13 @@
         "unit": "mm (each side)",
         "value_kind": "multi_float"
       },
+      "zigzag_underlay_inset_percent": {
+        "default": "",
+        "gui_text": "Inset amount (proportional)",
+        "type": "float",
+        "unit": "% (each side)",
+        "value_kind": "multi_float"
+      },
       "zigzag_underlay_max_stitch_length_mm": {
         "default": "",
         "gui_text": "Maximum stitch length",
@@ -1426,6 +4195,25 @@
       }
     },
     "tartan_fill": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "expand_mm": {
+        "default": 0.0,
+        "gui_text": "Expand",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill": {
+        "default": true,
+        "gui_text": "Fill stitching",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "fill_method": {
         "default": "tatami_fill",
         "enum": [
@@ -1465,6 +4253,49 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "fill_underlay": {
+        "default": true,
+        "gui_text": "Underlay",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "fill_underlay_angle": {
+        "gui_text": "Fill angle",
+        "type": "float",
+        "unit": "deg",
+        "value_kind": "string"
+      },
+      "fill_underlay_inset_mm": {
+        "default": 0.0,
+        "gui_text": "Inset",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_max_stitch_length_mm": {
+        "gui_text": "Max stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_row_spacing_mm": {
+        "gui_text": "Row spacing",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "fill_underlay_skip_last": {
+        "default": false,
+        "gui_text": "Skip last stitch in each row",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
       "herringbone_width_mm": {
         "default": 0,
         "gui_text": "Herringbone width",
@@ -1472,9 +4303,119 @@
         "unit": "mm",
         "value_kind": "float"
       },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "max_stitch_length_mm": {
+        "default": 4.0,
+        "gui_text": "Maximum fill stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "row_spacing_mm": {
+        "default": 0.25,
+        "gui_text": "Spacing between rows",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "rows_per_thread": {
+        "default": 2,
+        "gui_text": "Rows per tartan thread",
+        "type": "int",
+        "value_kind": "int"
+      },
+      "running_stitch_length_mm": {
+        "default": 2.5,
+        "gui_text": "Running stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "running_stitch_tolerance_mm": {
+        "default": 0.1,
+        "gui_text": "Running stitch tolerance",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "staggers": {
+        "default": 4,
+        "gui_text": "Stagger rows this many times before repeating",
+        "type": "int",
+        "value_kind": "float"
+      },
       "stop_after": {
         "default": false,
         "gui_text": "Stop After",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "stop_at_ending_point": {
+        "default": false,
+        "gui_text": "Stop at ending point",
         "type": "boolean",
         "value_kind": "boolean"
       },
@@ -1485,14 +4426,114 @@
         "unit": "deg",
         "value_kind": "float"
       },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "underlay_underpath": {
+        "default": true,
+        "gui_text": "Underpath",
+        "type": "boolean",
+        "value_kind": "boolean"
       }
     },
     "zigzag_stitch": {
+      "bean_stitch_repeats": {
+        "default": 0,
+        "gui_text": "Bean stitch number of repeats",
+        "type": "str",
+        "value_kind": "multi_int"
+      },
+      "force_lock_stitches": {
+        "default": false,
+        "gui_text": "Force lock stitches",
+        "type": "boolean",
+        "value_kind": "boolean"
+      },
+      "lock_custom_end": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_custom_start": {
+        "default": "",
+        "gui_text": "Custom path",
+        "type": "string",
+        "value_kind": "string"
+      },
+      "lock_end": {
+        "default": "half_stitch",
+        "gui_text": "Lock stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_end_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_end_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale lock stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "lock_start": {
+        "default": "half_stitch",
+        "gui_text": "Tack stitch",
+        "type": "combo",
+        "value_kind": "string"
+      },
+      "lock_start_scale_mm": {
+        "default": 0.7,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "lock_start_scale_percent": {
+        "default": 100.0,
+        "gui_text": "Scale tack stitch",
+        "type": "float",
+        "unit": "%",
+        "value_kind": "float"
+      },
+      "min_jump_stitch_length_mm": {
+        "gui_text": "Minimum jump stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
+      "min_stitch_length_mm": {
+        "gui_text": "Minimum stitch length",
+        "type": "float",
+        "unit": "mm",
+        "value_kind": "float"
+      },
       "repeats": {
         "default": 1,
         "gui_text": "Repeats",
@@ -1539,11 +4580,43 @@
         "type": "combo",
         "value_kind": "string"
       },
+      "stroke_pull_compensation_mm": {
+        "default": 0.0,
+        "gui_text": "Pull compensation",
+        "type": "float",
+        "unit": "mm (each side)",
+        "value_kind": "multi_float"
+      },
+      "ties": {
+        "default": "Both",
+        "enum": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "gui_text": "Allow lock stitches",
+        "options": [
+          "Both",
+          "Before",
+          "After",
+          "Neither"
+        ],
+        "type": "dropdown",
+        "value_kind": "int"
+      },
       "trim_after": {
         "default": false,
         "gui_text": "Trim After",
         "type": "boolean",
         "value_kind": "boolean"
+      },
+      "zigzag_angle": {
+        "default": 0.0,
+        "gui_text": "Zig-zag angle",
+        "type": "float",
+        "unit": "\u00b0",
+        "value_kind": "float"
       },
       "zigzag_spacing_mm": {
         "default": "0.4",

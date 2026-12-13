@@ -4,8 +4,8 @@ One call an agent (or the MCP server's client) can make first. Each check is
 `ok`, `warning` or `error` with a fix:
 
 * engine binary found, and its version (binary.discover, detect_binary_version);
-* param schema: extracted for that version, or the built-in bootstrap that
-  refuses most params (schema/cache.py schema_warning);
+* param schema: extracted for that version, or the built-in bootstrap (params
+  mined at packaging time, no extension schemas) (schema/cache.py schema_warning);
 * debug files left next to the engine's `inkstitch.py`: the engine reads
   `DEBUG.toml` (debugger/profiler hooks that can wait for a debugger on a
   headless run) and exits with an error when an old `DEBUG.ini` is there

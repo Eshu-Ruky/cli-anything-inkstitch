@@ -131,8 +131,26 @@ def write_svg_atomic(tree, path: str | Path, *, pretty: bool = False) -> str:
 
 
 def save_svg(tree, path: str | Path) -> str:
-    """Write tree to path atomically. Returns the new sha256 of the saved file."""
+    """Write tree to path atomically. Returns the new sha256 of the saved file.
+
+    The version stamp is normalised on the way out as on the way in: a
+    document an engine tool returns can carry the engine's
+    inkstitch:inkstitch_svg_version next to an older plain one. The engine
+    reads the first (lib/update.py findone) and, finding its own namespaced
+    stamp, takes the file for an old Ink/Stitch document and upgrades it on
+    every run (_update_to_four: fills to 3 mm stitches; an imported design
+    sewed 3459 -> 4273 stitches after `tools cleanup`)."""
+    _ensure_inkstitch_version(tree.getroot())
     return write_svg_atomic(tree, path, pretty=False)
+
+
+def stamp_current_version(metadata) -> None:
+    """Stamp a NEW document's <metadata> with the engine's current version,
+    written the way the engine writes it (lib/metadata.py InkStitchMetadata:
+    inkstitch:<name>). For builders of fresh documents (importers); a stale
+    plain "3" here was the double-stamp bug above."""
+    etree.SubElement(metadata, f"{{{_INK_NS}}}inkstitch_svg_version").text = \
+        str(INKSTITCH_SVG_VERSION)
 
 
 def sha256_of(path: str | Path) -> str:

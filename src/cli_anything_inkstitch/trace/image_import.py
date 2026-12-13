@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 from lxml import etree
 
+from cli_anything_inkstitch.svg.document import stamp_current_version
 from cli_anything_inkstitch.svg.curvefit import FIT_TOL_MM
 from cli_anything_inkstitch.trace.lineart import (
     INKSTITCH_NS,
@@ -810,8 +811,7 @@ def build_document(result: ImportResult, width_mm=None, height_mm=None,
     out.set("height", f"{height_mm:g}mm")
     out.set("viewBox", f"0 0 {doc_w:.3f} {doc_h:.3f}")
     meta = etree.SubElement(out, f"{{{SVG_NS}}}metadata")
-    ver = etree.SubElement(meta, "inkstitch_svg_version")
-    ver.text = "3"
+    stamp_current_version(meta)
     n = 0
     nodes = [0, 0]
     for k, layer in enumerate(result.layers, start=1):

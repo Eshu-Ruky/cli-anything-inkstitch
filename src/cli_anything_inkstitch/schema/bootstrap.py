@@ -436,7 +436,8 @@ def usual_range(spec: dict, default) -> tuple:
 
 
 def _with_engine_params(types: dict, table: dict) -> dict:
-    """Copy of `types` whose listed params take the table's mined contract.
+    """Copy of `types` whose params take the table's mined contract, plus
+    every mined param the hand list lacks.
 
     Every PARAM_TABLE_KEYS key of a mined param comes from the table (a stale
     hand-written enum must not survive a mined type change). The usual
@@ -451,6 +452,9 @@ def _with_engine_params(types: dict, table: dict) -> dict:
             continue
         for name, contract in mined.items():
             if name not in params:
+                # a param the engine reads that the hand list never had
+                # (P8-3a): it comes in with the mined contract alone
+                params[name] = copy.deepcopy(contract)
                 continue
             spec = {k: v for k, v in params[name].items() if k not in PARAM_TABLE_KEYS}
             spec.update(copy.deepcopy(contract))
