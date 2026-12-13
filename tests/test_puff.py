@@ -77,16 +77,18 @@ class TestSettings:
         # shortening only where penetrations bunch closer than the spacing
         assert float(s["short_stitch_distance_mm"]) < 0.18
 
-    def test_cap_settings_feather_the_outer_rail_only(self):
+    def test_cap_settings_tight_and_clean(self):
+        # Ruky's 2nd review: a standard tight cap (0.25-0.30 mm), a clean edge
         c = pf.cap_settings()
-        assert c["random_width_decrease_percent"] == "0 25"
+        assert c["zigzag_spacing_mm"] == "0.28"
+        assert c["random_width_decrease_percent"] == ""
         assert pf.cap_settings(feather_percent=20)["random_width_decrease_percent"] == "0 20"
         assert c["center_walk_underlay"] == "False"
         assert c["short_stitch_distance_mm"] == "0"
 
     @pytest.mark.parametrize("narrow,wide,checks", [
         (4, 6, []), (2.5, 4, ["narrow"]), (1.5, 4, ["too_narrow"]),
-        (4, 9, ["wide"]), (4, 13, ["too_wide"])])
+        (4, 9, ["wide"]), (4, 13, ["split"]), (4, 21, ["too_wide"])])
     def test_width_findings(self, narrow, wide, checks):
         assert [f["check"] for f in pf.width_findings(narrow, wide)] == checks
 
@@ -176,6 +178,21 @@ class TestCaps:
         assert pf.joined(stem[0]["probe"], [bar])
         assert not pf.joined(stem[1]["probe"], [bar])
 
+    def test_join_extends_the_rail_end_and_keeps_its_curve(self):
+        d = pf.extend_end("M5,10 C10,10 20,10 35,10", (5.2, 10), (-0.8, 0))
+        assert d.startswith("M 4.2000,10.0000 L 5.0000,10.0000 C")
+        d = pf.extend_end("M35,14 L5,14", (5.2, 14), (-0.8, 0))
+        assert d.endswith("L 4.2000,14.0000")
+
+    def test_bars_sew_before_the_stem_they_run_into(self):
+        assert pf.sew_order(["stem", "b1", "x", "b2"], {"stem": {"b1", "b2"}}) == \
+            ["b1", "b2", "stem", "x"]
+        assert sorted(pf.sew_order(["a", "b"], {"a": {"b"}, "b": {"a"}})) == ["a", "b"]
+
+    def test_wide_column_split_with_moving_cuts(self):
+        s = pf.split_settings(14.0)
+        assert float(s["max_stitch_length_mm"]) < 7 and s["random_split_jitter_percent"] == "40"
+
     def test_cap_path_has_a_rung_across_both_rails(self):
         d = pf.cap_d(pf.end_caps(self.A, self.B, 1.0)[0]["rails"])
         assert d.count("M") == 3
@@ -194,14 +211,21 @@ class TestCommand:
         proj, svg = _project(tmp_path, BODY)
         out = _puff(proj, "--ids", "p,t")
         assert out["reordered"] and out["stop_after"] == "late"
-        assert _ids(svg) == ["flat", "late", "p", "p_puff_cap_start", "p_puff_cap_end",
-                             "t", "t_puff_cap_end"]
+        # caps sew before their column (tucked under); t runs into p, so t sews
+        # first and p covers t's end (Ruky's 2nd review)
+        assert _ids(svg) == ["flat", "late", "t_puff_cap_end", "t",
+                             "p_puff_cap_start", "p_puff_cap_end", "p"]
         t_caps = out["columns"][1]["caps"]
         assert t_caps[0]["cap"] is None and "another puff column" in t_caps[0]["reason"]
+        assert t_caps[0]["joins"] == "p" and t_caps[0]["overlap_mm"] == 0.8
+        t_d = next(e for e in _root(svg).iter() if e.get("id") == "t").get("d")
+        assert "18.0000,13.2000" in t_d and "22.0000,13.2000" in t_d
+        assert out["sew_order"]["moved"][0]["after"] == ["t", "p"]
         assert _attrs(svg, "late")["stop_after"] == "True"
         a = _attrs(svg, "p")
         assert a["zigzag_spacing_mm"] == "0.18" and a["contour_underlay"] == "False"
-        assert _attrs(svg, "p_puff_cap_end")["random_width_decrease_percent"] == "0 25"
+        cap = _attrs(svg, "p_puff_cap_end")
+        assert cap["zigzag_spacing_mm"] == "0.28" and "random_width_decrease_percent" not in cap
         ctx = json.loads(_cli("document", "get-context", "--project", proj).output)
         assert ctx["context"]["puff"]["ids"] == ["p", "t"]
 
@@ -343,7 +367,7 @@ class TestEngine:
         # one pass, not the engine's default two
         assert sum(math.dist(a, b) for a, b in walk) < 30 * 1.3
 
-    def test_caps_cut_past_the_end_feathered_only_outside(self, tmp_path):
+    def test_caps_cut_past_the_end_with_a_clean_edge(self, tmp_path):
         nocap, _ = _project(tmp_path, _col("p"), name="nocap")
         _puff(nocap, "--ids", "p", "--no-caps")
         assert min(x for x, _ in _pts(_plan(nocap))) > 4.95
@@ -352,16 +376,66 @@ class TestEngine:
         pts = _pts(_plan(proj))
         assert min(x for x, _ in pts) == pytest.approx(4.5, abs=0.05)
         assert max(x for x, _ in pts) == pytest.approx(35.5, abs=0.05)
-        # the start cap: its inner ends on one line 1.5 mm in, across the full
-        # width; its outer ends scatter only between the end (x = 5) and the
-        # 0.5 mm overhang
+        # the start cap (Ruky's 2nd review): inner ends on one line 1.5 mm in,
+        # across the full width; outer ends on one clean line 0.5 mm past the
+        # end, no scatter; 0.28 mm apart, not the column's 0.18
         cap = [p for p in pts if p[0] < 7]
         inner = [p for p in cap if abs(p[0] - 6.5) < 0.02]
-        outer = [x for x, _ in cap if x < 5.0 - 1e-6]
+        outer = sorted(y for x, y in cap if x < 5.0 - 1e-6)
         assert inner and min(y for _, y in inner) < 10.3 and max(y for _, y in inner) > 13.7
-        assert len(outer) > 10 and min(outer) >= 4.45 and statistics.pstdev(outer) > 0.05
-        assert not [p for p in cap if 5.0 + 0.02 < p[0] < 6.48 and 10.05 < p[1] < 13.95
-                    and p not in inner and abs(p[1] - 12) > 0.05]
+        assert len(outer) > 10
+        assert max(x for x, _ in cap if x < 5.0 - 1e-6) < 4.55          # one straight edge
+        gaps = [b - a for a, b in zip(outer, outer[1:]) if b - a > 0.05]
+        assert statistics.median(gaps) == pytest.approx(0.28, abs=0.03)
+        # the cap sews first: the column's own stitches come after it
+        first_cap = next(k for k, p in enumerate(pts) if p[0] < 4.9)
+        first_col = next(k for k, p in enumerate(pts) if 15 < p[0] < 25)
+        assert first_cap < first_col
+
+    def test_wide_column_is_split_without_a_straight_cut(self, tmp_path):
+        """Ruky's 2nd review: over 10 mm a puff column is split, and the cuts
+        move every row so the needle never perforates one line through the
+        foam. Control: unsplit, no penetration lies inside the column."""
+        body = _col("w", w=14)
+        inside = lambda pts: [p for p in pts if 7 < p[0] < 33 and 11.5 < p[1] < 22.5  # noqa
+                              and abs(p[1] - 17) > 0.1]
+        ctrl, _ = _project(tmp_path, body, name="ctrl")
+        assert inside(_pts(_plan(ctrl))) == []
+        proj, _ = _project(tmp_path, body, name="w")
+        out = _puff(proj, "--ids", "w", "--no-caps", "--no-stop")
+        assert out["columns"][0]["split_mm"] < 7
+        assert [f["check"] for f in out["findings"]] == ["split"]
+        pts = _pts(_plan(proj))
+        cuts = inside(pts)
+        assert len(cuts) > 100
+        # spread across the column, not on a few lines
+        assert len({round(y * 2) for _, y in cuts}) >= 12
+        longest = max(math.dist(a, b) for a, b in zip(pts, pts[1:])
+                      if 7 < a[0] < 33 and 7 < b[0] < 33)
+        assert longest < 7.5
+
+    def test_bar_runs_into_the_stem_and_the_stem_covers_it(self, tmp_path):
+        """Ruky's 2nd review: at a T-junction the joining column runs 0.8 mm
+        into the other and sews first. Control: the same T with --keep-rungs
+        is still extended (joins always are), so compare against the drawn
+        geometry: before, t's stitches stop at y = 14."""
+        body = (_col("p") + '<path id="t" d="M18,14 L18,24 M22,14 L22,24" fill="none" '
+                'stroke="#1565c0" stroke-width="0.3" inkstitch:satin_column="True"/>')
+        ctrl, _ = _project(tmp_path, body, name="ctrl")
+        stem = lambda pts: [p for p in pts if 18.1 < p[0] < 21.9 and p[1] > 14.5]  # noqa
+        before = _pts(_plan(ctrl))
+        proj, _ = _project(tmp_path, body, name="t")
+        _puff(proj, "--ids", "p,t", "--no-stop")
+        pts = _pts(_plan(proj))
+        # the stem's zigzag reaches 0.8 mm into the bar
+        idx_stem = [k for k, p in enumerate(pts) if 18.1 < p[0] < 21.9 and p[1] > 14.5]
+        lo, hi = idx_stem[0], idx_stem[-1]
+        reach = min(p[1] for p in pts[lo:hi + 1] if 17.9 <= p[0] <= 22.1)
+        assert reach == pytest.approx(13.2, abs=0.1)
+        assert min(p[1] for p in stem(before) + [(0, 99)]) > 14.4
+        # and the bar sews after the stem: its stitches across x 5-35 come last
+        last = pts[-200:]
+        assert all(9.4 < p[1] < 14.6 for p in last)
 
     def test_arch_stitches_turn_smoothly(self, tmp_path):
         """Ruky's review of PR 44: no seam at the crown of an arch. Measure the

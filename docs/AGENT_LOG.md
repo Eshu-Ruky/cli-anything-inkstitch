@@ -1406,3 +1406,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: rebuilding a satin's rungs from a flattened copy of its rails (12 points a curve) put corners in the rails, and the stitches kinked into wedges at each corner; keep the rails' own curves and replace only the rungs. An emboss float is longer than the zone: the engine keeps the nearest penetrations outside it, so float = step × (⌊chord/step⌋ + 2) (16 mm through a 10 mm dot). A pattern-split line inside an emboss reads as a groove: split only what is over 7.5 mm.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: yes, with P8-1a (caps) and an emboss with and without --split-floats
+
+### P8-1d — Ruky's 2nd review of the puff sheet
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Status: done
+- What changed: `tools puff`: joins extend the joining column 0.8 mm (`extend_end`, rail curves kept) and order it before the column it runs into (`sew_order`, `_bars_before_stems`); `continues` (end edge + same direction within 35°) separates the satin router's cuts of one stroke from real junctions; caps 0.28 mm, no feather, inserted before their column; columns over 10 mm get the jittered split (`split_settings`), hard limit 20 mm.
+- How it was verified: tests/test_puff.py engine: a T's stem reaches y 13.2 (0.8 into the bar) and the bar's stitches come last; cap outer ends on one line (x < 4.55) at a 0.28 mm median gap, cap before column; a 14 mm column has 100+ interior cut points over 12+ half-mm bands, longest stitch < 7.5 mm. PUFF whole line and P junction zoom looked at; trims 12 before and after.
+- Lessons / gotchas for future agents: the satin router cuts one stem into pieces that meet end to end; treating those as junctions stacks overlaps along the stem. Tell them apart by direction, not by contact alone. The fan-like clusters in a 14 px/mm overview of a U bowl are moiré; zoom before chasing them.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: yes, with P8-1a

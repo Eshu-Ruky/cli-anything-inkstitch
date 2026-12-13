@@ -39,6 +39,9 @@ cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/sim.png
 | Split | off | Hatch: auto split off; a split would perforate the foam mid-column |
 | Stitch shortening | only on tight curves (distance 2/3 of the spacing) | Wilcom: use with caution; the engine's 0.25 mm default insets every other stitch of a straight 0.18 mm column (measured) |
 | End caps | a small satin on each open end, stitches along the column, built square to the column's own centre line: full column width from the cap start (1.5 mm inside the end) to the end, feathered only past the end, out to 0.5 mm; never tapered inward | Wilcom: 0.5 mm past the end. Hatch feathers inward; Ruky's review of the first version (curved U legs pinched) overrides that: full width up to the end, feather only outside, same rule on curved stems |
+| Cap spacing and order | 0.28 mm, no feather, sewn before its column so the column's end covers the cap's inner part | Ruky's 2nd review: a standard tight cap (0.25-0.30 mm) tucked under the column tears cleanest; 0.18 mm and a feather over-perforated the end |
+| Junctions | a bar that runs into a stem is extended 0.8 mm into it and sews before it | Ruky's 2nd review: foam compression and pull open a gap at T-junctions; the stem covers the overlap |
+| Over 10 mm | split, cuts moved 40 % every row | Wilcom: about 10-12 mm max; Ruky's 2nd review: split so the machine doesn't snag, never one straight cut through the foam |
 | Rungs | rebuilt every 1 mm square to the centre line (`--keep-rungs` keeps the drawn ones) | Ruky's review: the stitch angle must turn smoothly through an arch's crown, no left/right split |
 | Order | puff columns sew last | Melco: the puffed part must be the last section to sew |
 | Stop | `stop_after` on the last flat element | Hatch/emblibrary: stop and place the foam before the satins |
@@ -49,9 +52,11 @@ starting point. Change it with `--cap-depth-mm`.
 ## Shapes that puff
 
 * **Satin columns 3-7 mm wide.** Narrower columns crush the foam; wider ones
-  sew long, loose stitches that snag and let the foam bulge. Over 7 mm the
-  CLI warns but does not split the column (a split cuts the foam in the
-  middle).
+  sew long, loose stitches that snag and let the foam bulge. 7-10 mm is
+  warned, not split; over 10 mm the column is split with cuts that move
+  every row, so no straight line of holes cuts the foam in half.
+* **Density** 0.18 mm by default; Ruky's sew-out advice is 0.18-0.22 mm
+  depending on the thread weight (`--spacing-mm`).
 * **Open ends need caps.** Without one the foam pokes out of the column end.
   An end that runs into another puff column (a T's stem under its bar) needs
   none, and neither does a closed ring (an O) or a pointed end.
