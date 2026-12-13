@@ -1416,3 +1416,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the satin router cuts one stem into pieces that meet end to end; treating those as junctions stacks overlaps along the stem. Tell them apart by direction, not by contact alone. The fan-like clusters in a 14 px/mm overview of a U bowl are moiré; zoom before chasing them.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: yes, with P8-1a
+
+### P9-1 — MCP server mode
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Status: done
+- What changed: `mcp serve` / `mcp tools` (mcp_server.py, commands/mcp_group.py; extra `[mcp]`, `mcp>=2.3`). Tools mined from the Click tree, one per leaf command (162); schema keys are the options as typed; `project` covers the global and a command's own `--project`; `params_set` takes `extra_options`; unknown keys refused with the accepted list. A call is `python -m cli_anything_inkstitch --json …` in a child with stdin closed; isError with stderr on non-zero exit; image files named in a payload attached; skills as `skill://` resources (shipped in the wheel). SPEC §2.20, README.
+- How it was verified: tests/test_mcp_server.py (181): every command a tool, every option in its schema; argv round trip through each command's own Click parser for all 162 tools; real MCP client in-process and over stdio (open, list, params set, undo); engine differential: typed CLI and MCP export identical DST stitches, MCP row spacing 0.6 → 0.3 gives > 1.5× the stitches. docs/evidence/P9-1 (demo_session.py over stdio; stitch_sim_via_mcp.png is the image the server returned, looked at).
+- Lessons / gotchas for future agents: several commands declare their own `--project` as required, which the global `--project` does not satisfy (found only by the stdio test, not by the argv round trip). Key tools by the option name, not Click's dest (`--width` is `img_width` inside). A flag like `--no-engine-check` stores False into `engine_check_on`: key it by the flag so `true` means "pass it". Under stdio the server's stdin is the protocol; every child must get DEVNULL. The `mcp` package 2.x API differs from 1.x (lowlevel `Server(on_list_tools=…)`, `mcp_types`, `Client(server)` in-process).
+- Follow-up tasks added to ROADMAP: P9-1a (tool annotations), P9-1b (batch tool), P9-1c (HTTP transport)
+- Needs Ruky to test on a machine?: optional: add it to Claude Desktop (`{"command": "cli-anything-inkstitch", "args": ["mcp", "serve"]}`) and ask for a preview
+
+### P9-2a — English engine messages (from the P9-2 review)
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 9 thread; found by the P9-2 thread, PR #49)
+- Branch / PR: `claude/project-thread-u9rvhz` / PR pending
+- Status: done
+- What changed: `binary.engine_env()` pins `LANGUAGE=en_US` for engine children (`lib/i18n.py get_languages` reads LANGUAGE first); `warm_worker.py` sets it too; engine children (binary, Inkscape) get `stdin=DEVNULL` (P9-2b, part).
+- How it was verified: tests/test_engine_language.py: control, the raw binary under `LANGUAGE=de_DE:de` names a 2 px fill in German; through `run_extension_full` with the same user locale it is "Small Fill", an `AUTO_FIX_NAMES` entry.
+- Lessons / gotchas for future agents: the engine translates the strings we match on; any English text we read from it (troubleshoot names, stderr) depends on the user's locale unless pinned.
+- Follow-up tasks added to ROADMAP: P9-2b health_check part stays open
+- Needs Ruky to test on a machine?: no

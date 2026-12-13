@@ -173,7 +173,23 @@ Status key: `[ ]` open · `[~]` in progress · `[x]` done · `⚠` blocked
 
 ## Phase 9 — Agent integration & publishing
 
-- [ ] **P9-1** MCP server mode for the CLI. *Needs: P7-9*
-- [ ] **P9-2** Review GreerBK/InkStitchMCP and simpsoka/zigzag for ideas; log adoptable ones as new tasks (check licenses). *Needs: P2-6*
+- [x] **P9-1** MCP server mode for the CLI. *Needs: P7-9* — done 2026-12-13 (PR pending), branch claude/project-thread-u9rvhz: `mcp serve` (stdio, extra `[mcp]`, `mcp>=2.3`) exposes every leaf command as a tool (162), mined from the Click tree (keys = option names, Click choices/ranges/defaults; one `project` key for the global and a command's own `--project`; `params_set` takes `extra_options`); a call runs the CLI with `--json` in a child with stdin closed, failing commands come back as isError with stderr, images named in a payload as image content, skills as `skill://` resources; `mcp tools` lists the schemas. Tests: argv round trip through every command's own parser; real client in-process and over stdio; engine differential (MCP and typed CLI export identical stitches, row spacing through `extra_options` changes the plan). SPEC §2.20, README, docs/evidence/P9-1.
+  - [ ] **P9-1a** Per-tool `readOnlyHint`/`destructiveHint` annotations, derived from whether a command records history, not from its name. *Needs: P9-1*
+  - [ ] **P9-1b** Atomic `batch` tool: several calls, all or nothing, one undo step (zigzag's idea, via P9-2). *Needs: P9-1*
+  - [ ] **P9-1c** HTTP transport (`mcp serve --transport http`) for remote agents. *Needs: P9-1*
+- [x] **P9-2** Review GreerBK/InkStitchMCP and simpsoka/zigzag for ideas; log adoptable ones as new tasks (check licenses). *Needs: P2-6* — done 2026-12-13 (PR #49): InkStitchMCP is MIT, zigzag Apache-2.0, both compatible; no code copied. Findings and proposed tasks P9-2a..m in docs/evidence/P9-2/NOTES.md.
+  - [x] **P9-2a** Pin the engine's message language (bug, proven). *Needs: P9-2* — done 2026-12-13 (PR pending): `binary.engine_env` sets `LANGUAGE=en_US` (`lib/i18n.py get_languages` reads it first), the warm worker too; under a German locale troubleshoot said "Kleines Füllobjekt" and `validate fix` sorted every auto-fixable issue as manual. Differential test: raw binary German, our wrapper "Small Fill" (tests/test_engine_language.py).
+  - [~] **P9-2b** Headless safety for the MCP server. *Needs: P9-1* — stdin closed for every engine and CLI child and tool calls run as async subprocesses (PR pending); open: a `health_check` that reports a DEBUG.toml/DEBUG.ini left in the engine directory and runs a smoke export.
+  - [ ] **P9-2c** Shop limits file for `validate lint`. *Needs: P9-2*
+  - [ ] **P9-2d** Lint checks we lack. *Needs: P9-2*
+  - [ ] **P9-2e** "Travel in sight" check. *Needs: P9-2*
+  - [ ] **P9-2f** A fix suggestion on every finding. *Needs: P9-2*
+  - [ ] **P9-2g** Explain each trim. *Needs: P9-2*
+  - [ ] **P9-2h** Which element each stitch came from. *Needs: P9-2*
+  - [ ] **P9-2i** Machine profiles. *Needs: P9-2*
+  - [ ] **P9-2j** Letter census with a per-letter ratchet. *Needs: P9-2*
+  - [ ] **P9-2k** Stitch settings from layer names (Illustrator handoff). *Needs: P9-2*
+  - [ ] **P9-2l** Simplify-design report. *Needs: P9-2*
+  - [ ] **P9-2m** (low) Engraving-style photo stitch. *Needs: P9-2*
 - [ ] **P9-3** Polish and test all skills with skill-creator. *Needs: P8-1*
 - [ ] **P9-4** **(Needs Ruky)** Publish skills and package release. *Needs: P9-1, P9-3*
