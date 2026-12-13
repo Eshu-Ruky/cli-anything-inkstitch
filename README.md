@@ -84,6 +84,13 @@ Claude Desktop / Claude Code config:
 
 Each tool is one CLI command (`tools auto-satin` → `tools_auto_satin`) and returns its `--json` body; previews come back as images and the skills as `skill://` resources. Details: SPEC.md §2.20.
 
+For an agent on another machine, serve Streamable HTTP with a bearer token (required for any non-loopback address):
+
+```bash
+INKSTITCH_MCP_TOKEN=... cli-anything-inkstitch mcp serve --transport http --host 0.0.0.0 --port 8765
+# clients connect to http://HOST:8765/mcp with "Authorization: Bearer ..."
+```
+
 ## What's in here
 
 **Core CLI** (Python):

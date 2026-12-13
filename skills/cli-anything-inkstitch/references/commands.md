@@ -457,7 +457,7 @@ The planner regression suite (`regress run` writes a results JSON and contact sh
 
 | Command | Description |
 |---|---|
-| `serve` | Global `--project` / `--inkstitch-binary` become every call's default. `--groups document,params,export` exposes a subset, `--exclude tools_puff` drops tools, `--timeout` (600 s) kills a hung call, `--no-images` stops attaching images, `--cwd` sets where relative paths resolve. |
+| `serve` | `--transport http` serves Streamable HTTP at `http://HOST:8765/mcp` (`--host`, `--port`, `--path`) for remote agents; any non-loopback `--host` needs `--token` (or `INKSTITCH_MCP_TOKEN`), sent as `Authorization: Bearer`. Paths in calls are paths on the serving machine. Global `--project` / `--inkstitch-binary` become every call's default. `--groups document,params,export` exposes a subset, `--exclude tools_puff` drops tools, `--timeout` (600 s) kills a hung call, `--no-images` stops attaching images, `--cwd` sets where relative paths resolve. |
 | `tools` | The tools `serve` exposes with their input schemas (`--names-only`; same `--groups` / `--exclude`). |
 
 Tool names are `<group>_<command>` with `-` as `_` (`tools auto-satin` → `tools_auto_satin`, `session checkpoint create` → `session_checkpoint_create`). Arguments are the flags without the dashes (`--width` → `width`, `--id` → `id`; repeatable flags take arrays); a flag that stores a value is keyed by the flag (`no_engine_check: true` passes `--no-engine-check`); positional arguments by name (`validate_decode {"path": ...}`). `project` is the project file for both the global and the command's own `--project`. `params_set` takes engine params as `extra_options: {"row_spacing_mm": 0.3}`. Unknown keys are refused with the accepted list.

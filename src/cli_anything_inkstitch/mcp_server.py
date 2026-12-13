@@ -829,3 +829,63 @@ def serve_stdio(server) -> None:
             await server.run(read, write, server.create_initialization_options())
 
     anyio.run(main)
+
+
+# ---------------------------------------------------------------- HTTP (P9-1c)
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+TOKEN_ENV = "INKSTITCH_MCP_TOKEN"
+
+
+class HTTPSetupError(ValueError):
+    pass
+
+
+def _bearer_guard(app, token: str):
+    """Pure-ASGI wrapper: every HTTP request needs `Authorization: Bearer
+    <token>` (constant-time compare); lifespan and other scopes pass through
+    so the session manager still starts."""
+    import hmac
+    want = f"Bearer {token}".encode()
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http":
+            got = dict(scope.get("headers") or []).get(b"authorization", b"")
+            if not hmac.compare_digest(got, want):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"text/plain"),
+                                        (b"www-authenticate", b"Bearer")]})
+                await send({"type": "http.response.body",
+                            "body": b"missing or wrong bearer token\n"})
+                return
+        await app(scope, receive, send)
+    return guarded
+
+
+def http_app(server, *, host: str = "127.0.0.1", path: str = "/mcp",
+             token: str | None = None):
+    """The Streamable HTTP ASGI app for `server`.
+
+    A tool call runs CLI commands that read and write files on this machine,
+    so the server is local-only unless a token guards it: a non-loopback
+    host without a token is refused. On loopback the SDK's DNS-rebinding
+    protection stays on (Host/Origin must be localhost); on another host the
+    bearer token is the guard and Host checking is left to the token."""
+    from mcp.server.transport_security import TransportSecuritySettings
+    if host not in LOOPBACK and not token:
+        raise HTTPSetupError(
+            f"--host {host} exposes every tool (file reads and writes on this machine) "
+            f"to the network; set a bearer token with --token or {TOKEN_ENV}")
+    security = None
+    if host not in LOOPBACK:
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    app = server.streamable_http_app(streamable_http_path=path, host=host,
+                                     transport_security=security)
+    return _bearer_guard(app, token) if token else app
+
+
+def serve_http(server, *, host: str = "127.0.0.1", port: int = 8765,
+               path: str = "/mcp", token: str | None = None) -> None:
+    import uvicorn
+    uvicorn.run(http_app(server, host=host, path=path, token=token),
+                host=host, port=port, log_level="warning")
