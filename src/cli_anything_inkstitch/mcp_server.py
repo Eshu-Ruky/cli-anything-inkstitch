@@ -497,8 +497,12 @@ def _front_matter_description(text: str) -> str:
     return ""
 
 
-def skill_resources() -> list[dict]:
-    d = skills_dir()
+def skill_resources(d: Path | None = None) -> list[dict]:
+    """Each skill's SKILL.md as `skill://<name>` and its reference files
+    (`references/*.md`, which the SKILL.md bodies point to) as
+    `skill://<name>/references/<file>`. `evals/` (skill test cases) are not
+    served."""
+    d = d or skills_dir()
     if d is None:
         return []
     out = []
@@ -507,6 +511,12 @@ def skill_resources() -> list[dict]:
         desc = _front_matter_description(f.read_text(encoding="utf-8"))
         out.append({"uri": f"skill://{name}", "name": name, "path": f,
                     "description": desc, "mimeType": "text/markdown"})
+        for ref in sorted((f.parent / "references").glob("*.md")):
+            out.append({"uri": f"skill://{name}/references/{ref.name}",
+                        "name": f"{name}/references/{ref.name}", "path": ref,
+                        "description": f"Reference file of the {name} skill "
+                                       f"(linked from its SKILL.md).",
+                        "mimeType": "text/markdown"})
     return out
 
 
@@ -520,8 +530,9 @@ path as `project` on later calls, unless the server was started with --project)
 -> element_list -> params_set / tools_* -> validate_run -> preview_generate
 (returns the preview image) -> export_file.
 
-Read the skill resources first (skill://cli-anything-inkstitch for every command,
-skill://embroidery-digitization for parameter choices). Look at previews, not
+Read the skill resources first (skill://cli-anything-inkstitch and its
+references for every command, skill://embroidery-digitization for parameter
+choices). Look at previews, not
 stitch counts: a plausible count proves nothing about the geometry.
 """
 

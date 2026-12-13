@@ -222,6 +222,19 @@ class TestResultShape:
         assert [c["type"] for c in r["content"]] == ["text"]
 
 
+def test_skill_reference_files_are_resources_and_evals_are_not(tmp_path):
+    sk = tmp_path / "demo"
+    (sk / "references").mkdir(parents=True)
+    (sk / "evals").mkdir()
+    (sk / "SKILL.md").write_text("---\nname: demo\ndescription: >-\n  Folded\n  text.\n---\nbody")
+    (sk / "references" / "commands.md").write_text("# commands")
+    (sk / "evals" / "evals.json").write_text("{}")
+    (sk / "evals" / "notes.md").write_text("x")
+    uris = {r["uri"]: r for r in skill_resources(tmp_path)}
+    assert set(uris) == {"skill://demo", "skill://demo/references/commands.md"}
+    assert uris["skill://demo"]["description"] == "Folded text."
+
+
 def test_skills_are_resources_with_descriptions():
     names = {r["name"]: r for r in skill_resources()}
     assert "cli-anything-inkstitch" in names

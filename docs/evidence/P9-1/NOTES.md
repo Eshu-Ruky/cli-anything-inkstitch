@@ -38,7 +38,9 @@ Design decisions:
 * **Images come back as MCP image content**: any existing .png/.jpg named in a
   successful payload, ≤ 4 images, ≤ 4 MB each (CLAUDE.md rule 4: the agent
   should look, not count). `--no-images` turns it off.
-* **Skills are resources** (`skill://cli-anything-inkstitch`, …), and the
+* **Skills are resources** (`skill://cli-anything-inkstitch`, …, plus each
+  skill's `references/*.md` as `skill://<name>/references/<file>`, which P9-3
+  split the command reference into; `evals/` are not served), and the
   server's `instructions` give the typical flow and point at them. The skills
   ship in the wheel (`[tool.hatch.build.targets.wheel.force-include]`) so this
   works outside a checkout.
