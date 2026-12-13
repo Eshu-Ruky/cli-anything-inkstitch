@@ -23,6 +23,11 @@ engine's own stitch plan:
 * text_small   — lettering groups made by `tools text-to-satin` (g id
                  textN) whose capital/digit height is under TEXT_MIN_MM.
 * hoop         — the plan's extent beyond the project's hoop.
+* machine_hoop / machine_stitch_record — with `document set-machine`: no hoop
+                 of the machine holds the design (error; the payload's
+                 `machine.smallest_hoop` names the one that does), and
+                 stitches longer than one record of its file format
+                 (embroidery/machines.py).
 * cap_text_small / cap_text_underlay / cap_text_narrow — cap lettering
                  (P3-5, cap.py text_findings): taller minimum, center-walk
                  underlay on narrow columns, widening suggestions.
@@ -237,6 +242,14 @@ def lint(project_file: str) -> dict:
     findings += _plan_findings(paths, uu)
     pts = [q for p in paths for q in p]
     findings += _hoop_findings(pts, uu, proj.session.get("hoop"))
+    machine_summary = None
+    if proj.session.get("machine"):
+        from cli_anything_inkstitch.embroidery.machines import lint_findings
+        lengths = [math.dist(a, b) / uu for p in paths for a, b in zip(p, p[1:])]
+        dw = (max(q[0] for q in pts) - min(q[0] for q in pts)) / uu if pts else None
+        dh = (max(q[1] for q in pts) - min(q[1] for q in pts)) / uu if pts else None
+        mf, machine_summary = lint_findings(proj.session["machine"], dw, dh, lengths, _finding)
+        findings += mf
     context = proj.session.get("context") or {}
     if pts:
         xs = [q[0] / uu for q in pts]
@@ -248,4 +261,5 @@ def lint(project_file: str) -> dict:
     warnings = [f for f in findings if f["severity"] == "warning"]
     return {"ok": not errors, "errors": errors, "warnings": warnings,
             "checked_objects": len(design["objects"]),
-            "hoop": proj.session.get("hoop"), "cap": cap.limits(context)}
+            "hoop": proj.session.get("hoop"), "cap": cap.limits(context),
+            **({"machine": machine_summary} if machine_summary else {})}

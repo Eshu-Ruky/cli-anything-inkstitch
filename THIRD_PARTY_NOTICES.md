@@ -155,3 +155,21 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## zigzag machine profiles
+
+`src/cli_anything_inkstitch/data/machine_profiles.json` is zigzag's
+`src/machine/profiles.json`, unmodified, from https://github.com/simpsoka/zigzag
+at commit 89012b5 (2026-12-12). Used by `document set-machine` /
+`document list-machines` (P9-2i). Licensed under the Apache License, Version
+2.0 (https://www.apache.org/licenses/LICENSE-2.0). zigzag's NOTICE file reads,
+in its first lines:
+
+```
+zigzag
+Licensed under the Apache License, Version 2.0.
+```
+
+The rest of that NOTICE credits code ported into zigzag itself (Respira, Ember
+Bridge, Brother Embroidery Connect, pyembroidery, VectorCraft); none of that
+code is in this repository, only the profile data above.

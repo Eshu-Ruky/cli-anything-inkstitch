@@ -526,3 +526,49 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
     emit(ctx, {"mockup": out, "cap_style": style, "cap_color": color, **info,
                "findings": cap_mod.findings(w_mm, h_mm, gap_ctx, _finding),
                "engine": "png_realistic (x2: black and white page colour, matted)"})
+
+
+# ---------------------------------------------------------------- P9-2g
+# Every trim, stop, colour change and jump in the plan, with the elements on
+# either side and the engine rule that put it there (embroidery/plan_trace.py
+# explain_trims, from the engine trace in engine_trace.py).
+
+@preview.command("trims")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--format", "fmt", default="dst", show_default=True,
+              help="Machine format whose encoded commands are listed per event.")
+@click.option("--id", "ids", multiple=True, help="Trace only these elements.")
+@click.option("--min-jump-mm", type=float, default=None,
+              help="Leave out untrimmed jumps shorter than this (trims are always listed).")
+@knockout_options
+@click.pass_context
+def trims_cmd(ctx, project_path, fmt, ids, min_jump_mm, knockout, overlay):
+    """List each trim and jump in the stitch plan and why the engine put it there.
+
+    Reasons: color_change, trim_after, trim_command, stop_after, stop_command,
+    or, for an untrimmed jump, collapse_len / min_jump_stitch_length /
+    force_lock_stitches (the order lib/stitch_plan/stitch_plan.py decides in).
+    `avoid` says what it would take not to have it. Needs the engine from
+    source (INKSTITCH_SRC_PYTHON, or a warm engine): the binary cannot say
+    which element a stitch came from.
+    """
+    from cli_anything_inkstitch.binary import run_trace
+    from cli_anything_inkstitch.embroidery.plan_trace import explain_trims
+    with open_project(ctx, project_path) as (proj, tree):
+        require_ids(tree, ids)
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            trace = run_trace(svg, fmt, list(ids))
+    result = explain_trims(trace, long_jump_mm=min_jump_mm)
+    result["format"] = fmt
+    result["knockout"] = ko if ko is not None else "off"
+
+    def human(console):
+        from cli_anything_inkstitch.output import table
+        console.print(f"{result['trims']} trims, {result['untrimmed_jumps']} untrimmed jumps "
+                      f"(collapse_len {result['collapse_len_mm']:g} mm)")
+        rows = [{"#": e["n"], "at mm": f"{e['at_mm'][0]:.1f},{e['at_mm'][1]:.1f}",
+                 "gap mm": e["gap_mm"], "before": e["before"], "after": e["after"],
+                 "trimmed": "yes" if e["trimmed"] else "NO",
+                 "why": ", ".join(r["reason"] for r in e["reasons"])} for e in result["events"]]
+        console.print(table(rows, ["#", "at mm", "gap mm", "before", "after", "trimmed", "why"]))
+    emit(ctx, result, human=human)

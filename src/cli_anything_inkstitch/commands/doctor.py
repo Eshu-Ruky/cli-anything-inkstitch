@@ -145,6 +145,14 @@ def doctor(ctx, smoke):
         "mcp package installed" if has_mcp else "mcp package missing (only `mcp serve` needs it)",
         fix=None if has_mcp else "pip install 'cli-anything-inkstitch[mcp]'")
 
+    from cli_anything_inkstitch.binary import trace_available
+    has_trace = trace_available()
+    add("trace_engine", "ok" if has_trace else "warning",
+        "Ink/Stitch source runtime configured" if has_trace else
+        "no Ink/Stitch source runtime (only `preview trims` and `export stitch-map` need it)",
+        fix=None if has_trace else "scripts/setup_engine_source.sh, then set INKSTITCH_SRC_PYTHON "
+                                   "(and INKSTITCH_SRC to a v3.3.0 checkout)")
+
     if smoke:
         if not binary:
             add("smoke_export", "error", "skipped: no engine")

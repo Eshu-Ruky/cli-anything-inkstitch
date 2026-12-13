@@ -218,3 +218,10 @@ def _set_session_keys(proj, desired: dict, tree=None) -> None:
             # keep them in sync through undo/redo (None removes the metadata key).
             from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
             set_inkstitch_metadata(tree, "thread-palette", v)
+        if k in ("collapse_len_mm", "min_stitch_len_mm") and tree is not None:
+            # the engine reads these from <metadata> (lib/extensions/output.py
+            # self.metadata[...]); undo must take them out of the SVG too,
+            # not only the session (set-collapse-len, set-min-stitch-len,
+            # set-machine record them as session diffs)
+            from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
+            set_inkstitch_metadata(tree, k, v)

@@ -136,6 +136,8 @@ def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
            and e.get("id") and e.get("d")
            and not _is_command_use(e) and not _is_command_plumbing(e)
            and not _in_nonrendered(e)]
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    mm_per_uu = mm_per_user_unit(root)
     out = []
     for i, elem in enumerate(seq):
         if (elem.get(f"{{{INK_NS}}}trim_after") or "").lower() not in ("true",):
@@ -156,7 +158,9 @@ def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
             rec.update(action="keep", reason="no geometry", jump_mm=None)
             out.append(rec)
             continue
-        jump_mm = math.dist(exit_, entry) / PX_PER_MM
+        # user units -> mm as the engine resolves them (svg/units.py): the
+        # fixed px factor mis-measured every jump x3.78 in an mm-unit document
+        jump_mm = math.dist(exit_, entry) * mm_per_uu
         rec["jump_mm"] = round(jump_mm, 2)
         if jump_mm <= min_jump_mm:
             rec.update(action="strip", reason=f"short jump ({jump_mm:.1f}mm)")
