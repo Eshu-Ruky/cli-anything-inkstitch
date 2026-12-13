@@ -69,10 +69,17 @@ def _poly(c):
 def _outline(contours):
     from shapely.geometry import Polygon
 
+    # Outer rings add, rings they contain cut out (glyph_columns.glyph_polygon). Not "the first ring
+    # is the outline, the rest are holes": a font may list a counter first (Lato Black "Q": its
+    # outline came out with zero area, so every bare-fabric gate on it passed whatever it lost,
+    # P1-26d), and a letter with two pieces (an "i") would have had its dot cut out as a hole.
+    from cli_anything_inkstitch.trace.glyph_columns import glyph_polygon
+
     rings = [list(map(tuple, r)) for r in contours if len(r) >= 3]
     if not rings:
         return None
-    return Polygon(rings[0], rings[1:]).buffer(0)
+    g = glyph_polygon(rings)
+    return None if g is None or g.is_empty else g.buffer(0)
 
 
 def _bare(outline, cols):

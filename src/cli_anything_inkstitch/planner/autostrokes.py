@@ -32,6 +32,9 @@ from .columns import Stroke
 
 SAMPLE_MM = 0.25           # spacing of outline points
 NEIGHBOUR_ARC_MM = 1.0     # ridges between outline points closer than this along the outline are hairs
+AXIS_GRID_MM = 1e-4        # medial-axis vertices are numbered by position on this grid (P1-27a)
+TIE_MM = 1e-6              # distances closer than this are a float tie, decided by geometry (P1-27a)
+TIE_COS = 1e-6             # ...and cosines
 SPUR = 1.6                 # a terminal branch shorter than this many junction radii runs into a corner
 STUB_TAPER = 0.3           # ...unless its outer half narrows slower than this (mm per mm): a stub
 STUB_MIN_R = 0.6           # and its tip is still this wide a circle (corner spurs stop near NEIGHBOUR_ARC)
@@ -82,19 +85,42 @@ def medial_axis(contours: list[np.ndarray], glyph, step: float = SAMPLE_MM):
     pts, owner, arc = _sample(contours, step)
     perim = {ci: float(np.hypot(*np.diff(np.vstack([c, c[:1]]), axis=0).T).sum()) for ci, c in enumerate(contours)}
     vor = Voronoi(pts)
-    v = vor.vertices
-    inside = contains_xy(glyph, v[:, 0], v[:, 1])
+    # Number the vertices by where they are, not in Qhull's order, and make vertices that coincide one
+    # vertex (P1-27a). Qhull's vertex and ridge order changes with the last bits of the input: a 1e-12
+    # relative nudge of the outline, or another CPU's arithmetic, renumbers an identical axis. And where
+    # four outline samples are cocircular (evenly sampled parallel edges, a symmetric letter's axis)
+    # the Delaunay diagonal is a coin toss, so one Voronoi vertex comes out as two at the same place
+    # joined by a zero-length ridge, one way or the other. The numbering decides the order junctions
+    # are resolved in (_piece_strokes walks them as numbered, and a junction resolved earlier trims
+    # the pieces a later one measures) and the junction search's ordinals: C059 Bold "K" 15 mm came
+    # out with 9 strokes or 10 depending on the nudge. Keyed on a 0.1 um grid (far above float noise,
+    # far below anything a stitch can see).
+    # Only vertices inside the letter are numbered: the far ones (Qhull's near-infinite vertices of
+    # the hull's ridges, 1e13-1e15 mm out) come and go with the noise and would shift every number.
+    allv = vor.vertices
+    ins = contains_xy(glyph, allv[:, 0], allv[:, 1])
+    idx = np.flatnonzero(ins)
+    key = np.round(allv[idx] / AXIS_GRID_MM).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    num = np.full(len(allv), -1)
+    num[idx] = inv.reshape(-1)
+    v = allv[idx[first]]                     # np.unique sorts by (x, y) on the grid: a geometric numbering
+    ridges = []
+    for (p, q), rv in zip(vor.ridge_points.tolist(), vor.ridge_vertices):
+        a, b = (int(num[k]) if k >= 0 else -1 for k in rv[:2])
+        ridges.append((min(a, b), max(a, b), min(p, q), max(p, q)))
+    ridges.sort()
     edges = set()
-    for (p, q), (a, b) in zip(vor.ridge_points, vor.ridge_vertices):
-        if a < 0 or b < 0 or not (inside[a] and inside[b]):
+    for a, b, p, q in ridges:
+        if a == b or a < 0:                  # outside the letter (or a vertex the grid made one)
             continue
         if owner[p] == owner[q]:
             gap = abs(arc[p] - arc[q])
             if min(gap, perim[owner[p]] - gap) < NEIGHBOUR_ARC_MM:
                 continue        # two points side by side on the outline: a hair, not the axis
-        edges.add((min(a, b), max(a, b)))
+        edges.add((a, b))
     radius = np.full(len(v), np.nan)
-    for (p, q), (a, b) in zip(vor.ridge_points, vor.ridge_vertices):
+    for a, b, p, q in ridges:
         for k in (a, b):
             if k >= 0 and np.isnan(radius[k]):
                 radius[k] = np.hypot(*(v[k] - pts[p]))
@@ -105,7 +131,7 @@ def medial_axis(contours: list[np.ndarray], glyph, step: float = SAMPLE_MM):
 
 def _adjacency(edges) -> dict[int, set[int]]:
     adj: dict[int, set[int]] = {}
-    for a, b in edges:
+    for a, b in sorted(edges):         # sorted: walk order follows the (geometric) numbering, P1-27a
         adj.setdefault(a, set()).add(b)
         adj.setdefault(b, set()).add(a)
     return adj
@@ -116,7 +142,7 @@ def _branches(adj):
     seen, out = set(), []
     nodes = [n for n in adj if len(adj[n]) != 2]
     for n in nodes:
-        for m in adj[n]:
+        for m in sorted(adj[n]):
             if (n, m) in seen:
                 continue
             chain = [n, m]
@@ -166,7 +192,7 @@ def _largest_component(edges):
             if x in comp:
                 continue
             comp.add(x)
-            stack += list(adj[x] - comp)
+            stack += sorted(adj[x] - comp)
         seen |= comp
         if len(comp) > len(best):
             best = comp
@@ -260,9 +286,15 @@ def _ray_to_outline(boundary, p, d, far=1000.0):
     return best
 
 
-def _edge_dir_at(contours, q) -> np.ndarray:
-    """Direction of the outline at point q (nearest contour segment)."""
-    best, bd = None, 1e9
+def _edge_dir_at(contours, q, across=None) -> np.ndarray:
+    """Direction of the outline at point q (nearest contour segment).
+
+    Where q is as near two segments as each other (it sits on the corner they share, or on a corner's
+    bisector) the nearest is a float tie, which a 1e-12 nudge of the outline flipped (Lora "W" 15 mm:
+    its first stroke's start cut came out horizontal or perpendicular, P1-27a). Ties are taken
+    together: the segment most square to `across` (the stroke's direction, so a free end is cut
+    across the stroke), else the longest."""
+    found = []
     for c in contours:
         ring = np.vstack([c, c[:1]])
         a, b = ring[:-1], ring[1:]
@@ -270,10 +302,17 @@ def _edge_dir_at(contours, q) -> np.ndarray:
         t = np.clip(((q - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0, 1)
         proj = a + ab * t[:, None]
         dist = np.hypot(*(proj - q).T)
-        i = int(np.argmin(dist))
-        if dist[i] < bd:
-            bd, best = dist[i], ab[i] / (np.hypot(*ab[i]) or 1)
-    return best
+        found += [(float(dist[i]), ab[i]) for i in range(len(ab))]
+    bd = min(d for d, _ in found)
+    tied = [ab for d, ab in found if d <= bd + TIE_MM and np.hypot(*ab) > 0]
+    if not tied:
+        return found[0][1] / (np.hypot(*found[0][1]) or 1)
+    if across is not None and len(tied) > 1:
+        t = np.asarray(across, float) / (np.hypot(*across) or 1)
+        best = min(tied, key=lambda ab: (round(abs(float(np.dot(ab, t))) / np.hypot(*ab) / TIE_COS) , -np.hypot(*ab)))
+    else:
+        best = max(tied, key=lambda ab: np.hypot(*ab))
+    return best / np.hypot(*best)
 
 
 INSIDE_CORNER_DEG = 40.0   # the outline turns at least this much, inwards, within INSIDE_CORNER_SPAN_MM
@@ -435,11 +474,11 @@ def _end_edge_dir(boundary, contours, p, d, half: float) -> np.ndarray:
     for sgn in (1, -1):
         h = _ray_to_outline(boundary, p + sgn * n * END_EDGE_SHARE * half, d)
         if h is None:
-            return _edge_dir_at(contours, p)
+            return _edge_dir_at(contours, p, d)
         hits.append(h[1])
     v = hits[0] - hits[1]
     if np.hypot(*v) < 1e-6:
-        return _edge_dir_at(contours, p)
+        return _edge_dir_at(contours, p, d)
     return v / np.hypot(*v)
 
 

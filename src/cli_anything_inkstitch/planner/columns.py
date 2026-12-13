@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 DEFAULT_SPACING_MM = 2.5     # between pairs along a curved column
+TIE_REL = 1e-9               # values this close (relative, or absolute below 1) are a float tie, decided by geometry (P1-27a)
 OUTLIER = 1.35               # a ray this much longer than the median for its side ran into another stroke
 OUTLIER_STRAIGHT = 1.05      # straight strokes (legs, bars) keep one width, so a little longer already means that
 END_INSET_MM = 0.02          # end samples sit this far inside, so rays don't run along an edge
@@ -545,7 +546,12 @@ def _tuck_butting_ends(line: np.ndarray, stroke: Stroke, boundary):
     from shapely.geometry import Point
 
     tucked = set()
-    cuts = {0: stroke.start_cut, len(line) - 1: stroke.end_cut}
+    # The end is named -1, not len(line) - 1: tucking the start first prepends a point, and the end's
+    # old index then named the point before it. A stroke tucked at both ends had its end extension
+    # measured from that point and appended after the real end, so the centreline doubled back and
+    # the end's rung, cast square to the reversed tangent, swapped sides and ran 2.5 mm along the
+    # stroke it butts (Caladea "X" 8 mm: both arms meeting the diagonal; a 1.06 mm pinch, P1-26d).
+    cuts = {0: stroke.start_cut, -1: stroke.end_cut}
     d = line[-1] - line[0]
     L = float(np.hypot(*d))
     if L < 1e-6:
@@ -892,12 +898,19 @@ def _simplify(pairs, tol: float):
     stack = [(0, len(pairs) - 1)]
     while stack:
         i, j = stack.pop()
-        worst, k = 0.0, None
+        errs = []
         for m in range(i + 1, j):
             e = max(off(pairs[m][0], pairs[i][0], pairs[j][0]), off(pairs[m][1], pairs[i][1], pairs[j][1])) / tol
-            e = max(e, turn_off(m, i, j) / STRAIGHT_TURN_TOL_DEG)
-            if e > worst:
-                worst, k = e, m
+            errs.append((max(e, turn_off(m, i, j) / STRAIGHT_TURN_TOL_DEG), m))
+        worst, k = 0.0, None
+        if errs:
+            # The worst pair, with near-equal errors a tie broken by place, not by float noise (P1-27a:
+            # along a straight edge every pair is off by the same rounding-level amount, and which one
+            # came out worst decided Lato Regular "X" 15 mm's rungs, 14, 13 or 12 of them, on a 1e-12
+            # nudge). Of the tied, the one nearest the middle of the span.
+            top = max(e for e, _ in errs)
+            worst, k = top, min((m for e, m in errs if e >= top - TIE_REL * max(1.0, top)),
+                                key=lambda m: (abs(2 * m - i - j), m))
         if k is not None and worst > 1.0:
             keep.add(k)
             stack += [(i, k), (k, j)]

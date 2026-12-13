@@ -425,6 +425,13 @@ def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -
     sewn_after = sum(satin_sim.column_crossings(c) for c in new.columns)
     if JOIN_SEWN_GATE and sewn_after > sewn_before:
         return None
+    # ...and a joined column must sew no fold at all (the census's joined_folds gate, Ruky's review of
+    # P9-2j): fewer crossings than the split plan is not enough when the join itself folds.
+    # Liberation Serif "9" 15 mm joined its two bowl pieces into one column that folded 9 times
+    # (the split plan: 0 and 12), and the census failed it on every run (P1-26d).
+    if JOIN_SEWN_GATE and any(satin_sim.column_crossings(new.columns[g]) for g, grp in enumerate(groups)
+                              if len(grp) > 1 and g < len(new.columns) and not new.columns[g].closed):
+        return None
     new.check["joined_strokes"] = [list(grp) for grp in groups if len(grp) > 1]
     new.check["join_quality"] = q
     new.check["join_sewn_crossings"] = [sewn_before, sewn_after]
@@ -499,13 +506,93 @@ def clamp_pinch(pairs, keep_mm: float | None = None) -> tuple[list, list]:
     return out, moved
 
 
+RECUT_STEPS = (-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75)   # recut_pinched_end: shares of the last rail segment tried per side
+RECUT_DROP = 2                         # ...after dropping up to this many end pairs
+
+
+def recut_pinched_end(pairs, keep_mm: float | None = None, bare=None) -> tuple[list, list]:
+    """pairs of one open column (left, right) whose end comes back over its own start at an angle
+    (P1-26d). Returns (new pairs, moved). Lato Black "Q": the column starts on the tail's inner part
+    and runs round the ring; its last rung is cut along the start's edge but 9 degrees off it, so
+    the end band lay up to 1 mm over the start and the two crossed in a 0.94-1.05 mm pinch. Neither
+    rung end is inside the start (its outer end runs on below the start's flat first rung), so
+    clamp_pinch, which pulls a spiking rung end back along its rung, doesn't apply: the rung itself
+    is turned wrong. Here each end of the first and last rung is slid back along its rail by a share
+    of that rail's last segment (RECUT_STEPS, both sides independently: the rung turns), and the
+    zigzag the engine would sew is re-done for each (satin_sim): the try with the fewest pinch
+    clusters, then fewest crossings, then least moved, wins, if it has fewer pinches than the
+    column had. bare (optional): pairs -> mm2 of fabric the try leaves bare beyond the column as it was;
+    a try over joins.BARE_TOL_MM2 is not taken (sliding the end back alone opened a wedge between the
+    end rung and the start: Lato Black "Q" 8 mm bare 2.3 -> 4.1 %, which is why a negative share,
+    running that side on past the end along its rail, is tried too: the rung turns to lie along the
+    start's edge). keep_mm is unused (the pinch depth decides); it keeps clamp_pinch's signature."""
+    from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2
+    from cli_anything_inkstitch.trace import satin_sim
+
+    P = [(tuple(map(float, a)), tuple(map(float, b))) for a, b in pairs]
+    if len(P) < 6:
+        return P, []
+
+    def score(Q):
+        L = [q[0] for q in Q]
+        R = [q[1] for q in Q]
+        pts = satin_sim.stitches(L, R)
+        cl = satin_sim.crossing_clusters(pts)
+        return (sum(1 for c in cl if c["depth_mm"] > satin_sim.PINCH_DEPTH_MM), sum(c["n"] for c in cl))
+
+    base = score(P)
+    if base[0] == 0:
+        return P, []
+
+    def slide(p, q, f):
+        return (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)
+
+    best, best_key, best_moved = P, (base[0], 0, base[1], 0.0), []
+    for end in (-1, 0):
+        for drop in range(RECUT_DROP + 1):
+            # the end's last `drop` pairs dropped (a small letter's end rung is one short segment
+            # from the start: Lato Black "Q" 8 mm), then the new end rung slid
+            R0 = P[:len(P) - drop] if end == -1 else P[drop:]
+            if len(R0) < 4:
+                break
+            prev = -2 if end == -1 else 1
+            gone = sum(math.dist(*(((P[k][0][0] + P[k][1][0]) / 2, (P[k][0][1] + P[k][1][1]) / 2),
+                                    ((P[k + 1][0][0] + P[k + 1][1][0]) / 2, (P[k + 1][0][1] + P[k + 1][1][1]) / 2)))
+                       for k in (range(len(P) - 1 - drop, len(P) - 1) if end == -1 else range(drop)))
+            for fl in RECUT_STEPS:
+                for fr in RECUT_STEPS:
+                    if fl == fr == 0.0 and not drop:
+                        continue
+                    Q = list(R0)
+                    a, b = R0[end]
+                    Q[end] = (slide(a, R0[prev][0], fl), slide(b, R0[prev][1], fr))
+                    gap = 0.0 if bare is None else bare(Q)
+                    if gap > BARE_TOL_MM2:
+                        continue
+                    sc = score(Q)
+                    mv = gone + abs(fl) * math.dist(a, R0[prev][0]) + abs(fr) * math.dist(b, R0[prev][1])
+                    # bare fabric before crossings: a gap crosses nothing, so ranking by crossings
+                    # first chose the try that opened the widest wedge (to 0.05 mm2: noise ranks equal)
+                    key = (sc[0], round(max(gap, 0.0) / 0.05), sc[1], mv)
+                    if key < best_key:
+                        i = len(R0) - 1 if end == -1 else 0
+                        best, best_key = Q, key
+                        best_moved = ([("dropped", drop)] if drop else []) + \
+                            [(i, r, round(f * math.dist(R0[end][r], R0[prev][r]), 3)) for r, f in ((0, fl), (1, fr)) if f]
+    if best_key[0] >= base[0]:
+        return P, []
+    return best, best_moved
+
+
 def clamp_letter_pinches(planned: PlannedLetter) -> PlannedLetter:
     """clamp_pinch on every open column of a passing letter, each kept only if the engine's zigzag
     (satin_sim) crosses itself less and bare fabric grows by no more than joins.BARE_TOL_MM2.
     The clamp is tried at the joint overlap (joins.KEEP_MM) first; where that leaves a pinch
     cluster (satin_sim.column_pinches: a rail tip short of KEEP_MM into the other part still sews
-    deeper once both sides' pull compensation is added; DejaVu Serif "9" at 15 mm), at half of it.
-    The first try that leaves no pinch is kept, else the first that passes.
+    deeper once both sides' pull compensation is added; DejaVu Serif "9" at 15 mm), at half of it,
+    then the end re-cut (recut_pinched_end, P1-26d: an end rung lying over the column's own start at
+    an angle, no rail spike to clamp; Lato Black "Q"). The first try that leaves no pinch is kept,
+    else the first that passes.
     Lists kept clamps in check["pinch_clamped"] as [column, crossings before, after]."""
     from cli_anything_inkstitch.trace import satin_sim
     from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, KEEP_MM, _bare, _outline
@@ -519,8 +606,20 @@ def clamp_letter_pinches(planned: PlannedLetter) -> PlannedLetter:
             continue
         before = None
         chosen = None
-        for keep in (KEEP_MM, KEEP_MM / 2):
-            new, moved = clamp_pinch(list(zip(c.left, c.right)), keep)
+        tries = [(clamp_pinch, KEEP_MM), (clamp_pinch, KEEP_MM / 2), (recut_pinched_end, KEEP_MM)]
+        base_bare = None
+        for fn, keep in tries:
+            if fn is recut_pinched_end:
+                if base_bare is None:
+                    base_bare = _bare(outline, planned.columns)
+
+                def extra(Q, k=k):
+                    t = list(planned.columns)
+                    t[k] = PlannedColumn(left=[p[0] for p in Q], right=[p[1] for p in Q], closed=False)
+                    return _bare(outline, t) - base_bare
+                new, moved = fn(list(zip(c.left, c.right)), keep, bare=extra)
+            else:
+                new, moved = fn(list(zip(c.left, c.right)), keep)
             if not moved:
                 continue
             nc = PlannedColumn(left=[p[0] for p in new], right=[p[1] for p in new], closed=c.closed)
