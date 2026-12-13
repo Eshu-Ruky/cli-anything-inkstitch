@@ -14,6 +14,7 @@ from cli_anything_inkstitch.engine_output import (
     engine_check,
 )
 from cli_anything_inkstitch.errors import BinaryError, UserError
+from cli_anything_inkstitch.export_knockout import engine_svg, knockout_options, wanted
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.project import require_absolute
 
@@ -53,8 +54,9 @@ def formats(ctx):
 @click.option("--no-engine-check", "engine_check_on", flag_value=False, default=True,
               help="Skip the engine's own validation pass (troubleshoot) after "
                    "writing; saves one engine run.")
+@knockout_options
 @click.pass_context
-def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on):
+def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on, knockout, overlay):
     out = require_absolute(out, "out")
     if require_gate:
         from cli_anything_inkstitch.artifact.gate import require_gate as _require
@@ -64,19 +66,21 @@ def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on):
     with open_project(ctx, project_path) as (proj, _tree):
         require_ids(_tree, ids)
         binary = require(ctx.obj.get("binary_override"), proj.session)
-        stdout, stderr = run_extension_full(binary, "output", proj.svg_path,
-                                            args={"format": fmt}, ids=list(ids),
-                                            capture_stdout=True)
-        # exit 0 proves nothing: an empty design exits 0 with no output
-        # (engine_output.py). Check before writing, so no bad file is left behind.
-        stitches = check_machine_file(stdout, fmt, stderr)
-        Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_bytes(stdout)
-        result = {"out": out, "format": fmt, "bytes": len(stdout)}
-        if stitches is not None:
-            result["stitches"] = stitches     # decoded from the file just written
-        if engine_check_on:
-            result["engine_check"] = _engine_check(ctx, binary, proj.svg_path, list(ids))
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            stdout, stderr = run_extension_full(binary, "output", svg,
+                                                args={"format": fmt}, ids=list(ids),
+                                                capture_stdout=True)
+            # exit 0 proves nothing: an empty design exits 0 with no output
+            # (engine_output.py). Check before writing, so no bad file is left behind.
+            stitches = check_machine_file(stdout, fmt, stderr)
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_bytes(stdout)
+            result = {"out": out, "format": fmt, "bytes": len(stdout)}
+            if stitches is not None:
+                result["stitches"] = stitches     # decoded from the file just written
+            result["knockout"] = ko if ko is not None else "off"
+            if engine_check_on:
+                result["engine_check"] = _engine_check(ctx, binary, svg, list(ids))
         emit(ctx, result)
 
 
@@ -116,10 +120,11 @@ def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on):
 @click.option("--no-engine-check", "engine_check_on", flag_value=False, default=True,
               help="Skip the engine's own validation pass (troubleshoot) after "
                    "writing; saves one engine run.")
+@knockout_options
 @click.pass_context
 def zip_cmd(ctx, project_path, fmts, out, png_realistic, include_svg, threadlist,
             png_simple, png_simple_line_width_mm, dpi_realistic, dpi_simple, x_repeats, y_repeats,
-            x_spacing_mm, y_spacing_mm, engine_check_on):
+            x_spacing_mm, y_spacing_mm, engine_check_on, knockout, overlay):
     out = require_absolute(out, "out")
     args = {f"format-{f.strip()}": "true" for f in fmts.split(",") if f.strip()}
     if png_realistic:
@@ -146,29 +151,30 @@ def zip_cmd(ctx, project_path, fmts, out, png_realistic, include_svg, threadlist
     args["y-spacing"] = str(y_spacing_mm)
     with open_project(ctx, project_path) as (proj, _tree):
         binary = require(ctx.obj.get("binary_override"), proj.session)
-        try:
-            stdout, stderr = run_extension_full(binary, "zip", proj.svg_path, args=args,
-                                                capture_stdout=True)
-        except BinaryError as e:
-            # png_simple.py generate_png shells out to `inkscape`; without it the
-            # engine dies with inkex CommandNotFound at the end of a long
-            # traceback that BinaryError's message truncates away.
-            if (png_realistic or png_simple) and "CommandNotFound" in (e.stderr or ""):
-                flag = "--png-realistic" if png_realistic else "--png-simple"
-                raise UserError(f"{flag} needs Inkscape on PATH (Ink/Stitch calls it to "
-                                f"render the PNG); install Inkscape or drop {flag}") from e
-            raise
-        # an empty design makes the engine echo the input SVG (exit 0); no
-        # formats makes an empty zip -- check the archive holds what was asked
-        requested = [k[len("format-"):] for k, v in args.items()
-                     if k.startswith("format-") and v == "true"]
-        files = check_zip(stdout, requested, stderr)
-        Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_bytes(stdout)
-        result = {"out": out, "formats": list(args.keys()), "bytes": len(stdout),
-                  "files": files}
-        if engine_check_on:
-            result["engine_check"] = _engine_check(ctx, binary, proj.svg_path, [])
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            try:
+                stdout, stderr = run_extension_full(binary, "zip", svg, args=args,
+                                                    capture_stdout=True)
+            except BinaryError as e:
+                # png_simple.py generate_png shells out to `inkscape`; without it the
+                # engine dies with inkex CommandNotFound at the end of a long
+                # traceback that BinaryError's message truncates away.
+                if (png_realistic or png_simple) and "CommandNotFound" in (e.stderr or ""):
+                    flag = "--png-realistic" if png_realistic else "--png-simple"
+                    raise UserError(f"{flag} needs Inkscape on PATH (Ink/Stitch calls it to "
+                                    f"render the PNG); install Inkscape or drop {flag}") from e
+                raise
+            # an empty design makes the engine echo the input SVG (exit 0); no
+            # formats makes an empty zip -- check the archive holds what was asked
+            requested = [k[len("format-"):] for k, v in args.items()
+                         if k.startswith("format-") and v == "true"]
+            files = check_zip(stdout, requested, stderr)
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_bytes(stdout)
+            result = {"out": out, "formats": list(args.keys()), "bytes": len(stdout),
+                      "files": files, "knockout": ko if ko is not None else "off"}
+            if engine_check_on:
+                result["engine_check"] = _engine_check(ctx, binary, svg, [])
         emit(ctx, result)
 
 
@@ -201,8 +207,9 @@ def _engine_check(ctx, binary, svg_path, ids):
 @click.option("--title", default=None, help="Design name on the sheet (default: the SVG's name).")
 @click.option("--spm", type=int, default=800, show_default=True,
               help="Machine speed, stitches per minute, for the run-time estimate.")
+@knockout_options
 @click.pass_context
-def worksheet_cmd(ctx, project_path, out, fmt, title, spm):
+def worksheet_cmd(ctx, project_path, out, fmt, title, spm, knockout, overlay):
     """Write a one-page production worksheet PDF for the machine operator (P7-6).
 
     Thread order with swatches, names and numbers, stitches per thread, total
@@ -241,8 +248,9 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm):
             raise UserError("the engine stitched nothing, so there is no worksheet to write"
                             + (f": {engine_message(tl_err)}" if tl_err else ""))
         # the machine file the operator sews: same call as `export file`
-        data, stderr = run_extension_full(binary, "output", proj.svg_path,
-                                          args={"format": fmt}, capture_stdout=True)
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            data, stderr = run_extension_full(binary, "output", svg,
+                                              args={"format": fmt}, capture_stdout=True)
         check_machine_file(data, fmt, stderr)
         fd, tmp = tempfile.mkstemp(suffix=f".{fmt}")
         try:
@@ -264,4 +272,5 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm):
                     for blk in thread_blocks(pattern, fmt)]
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         ws.render_pdf(sheet, segments, out)
-        emit(ctx, {"out": out, "bytes": Path(out).stat().st_size, **sheet})
+        emit(ctx, {"out": out, "bytes": Path(out).stat().st_size, **sheet,
+                   "knockout": ko if ko is not None else "off"})

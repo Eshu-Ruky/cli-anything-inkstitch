@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 
 from cli_anything_inkstitch.binary import require, run_extension_full
+from cli_anything_inkstitch.export_knockout import engine_svg, knockout_options, wanted
 from cli_anything_inkstitch.engine_output import check_plan_svg
 from cli_anything_inkstitch.commands._helpers import open_project, require_ids
 from cli_anything_inkstitch.errors import UserError
@@ -88,8 +89,10 @@ def preview():
                    "alongside --out with .png extension.")
 @click.option("--dpi", type=int, default=150, show_default=True,
               help="Rasterization DPI (only used with --raster).")
+@knockout_options
 @click.pass_context
-def generate(ctx, project_path, out, ids, render_mode, needle_points, visual_commands, render_jumps, insensitive, raster, dpi):
+def generate(ctx, project_path, out, ids, render_mode, needle_points, visual_commands, render_jumps, insensitive, raster, dpi,
+             knockout, overlay):
     out = require_absolute(out, "out")
     with open_project(ctx, project_path) as (proj, _tree):
         require_ids(_tree, ids)
@@ -101,13 +104,15 @@ def generate(ctx, project_path, out, ids, render_mode, needle_points, visual_com
             "render-jumps": str(render_jumps).lower(),
             "insensitive": str(insensitive).lower(),
         }
-        stdout, stderr = run_extension_full(binary, "stitch_plan_preview", proj.svg_path,
-                                            args=args, ids=list(ids), capture_stdout=True)
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            stdout, stderr = run_extension_full(binary, "stitch_plan_preview", svg,
+                                                args=args, ids=list(ids), capture_stdout=True)
         # an empty design echoes the input SVG with no plan in it (exit 0)
         check_plan_svg(stdout, stderr)
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         Path(out).write_bytes(stdout)
-        result = {"preview": out, "bytes": len(stdout)}
+        result = {"preview": out, "bytes": len(stdout),
+                  "knockout": ko if ko is not None else "off"}
         if raster:
             from cli_anything_inkstitch.inkscape import rasterize
             png_path = str(Path(out).with_suffix(".png"))
@@ -346,19 +351,22 @@ def density_cmd(ctx, project_path, cell_mm, warn, error_, out_path):
 @click.option("--id", "ids", multiple=True)
 @click.option("--spm", "spm", type=int, default=800,
               help="Stitches per minute (for runtime estimate).")
+@knockout_options
 @click.pass_context
-def stats(ctx, project_path, ids, spm):
+def stats(ctx, project_path, ids, spm, knockout, overlay):
     """Run stitch_plan_preview and parse counts out of the generated SVG."""
     with open_project(ctx, project_path) as (proj, _tree):
         require_ids(_tree, ids)
         binary = require(ctx.obj.get("binary_override"), proj.session)
-        stdout, stderr = run_extension_full(binary, "stitch_plan_preview", proj.svg_path,
-                                            args={"render-mode": "simple"},
-                                            ids=list(ids), capture_stdout=True)
+        with engine_svg(proj, wanted(knockout, overlay)) as (svg, ko):
+            stdout, stderr = run_extension_full(binary, "stitch_plan_preview", svg,
+                                                args={"render-mode": "simple"},
+                                                ids=list(ids), capture_stdout=True)
         # no plan layer = the engine stitched nothing (it exits 0); don't
         # report that as a 0-stitch design
         root = check_plan_svg(stdout, stderr)
-        emit(ctx, _parse_stitch_stats(root, spm))
+        emit(ctx, {**_parse_stitch_stats(root, spm),
+                   "knockout": ko if ko is not None else "off"})
 
 
 # ---------------------------------------------------------------- P7-7
@@ -366,7 +374,8 @@ def stats(ctx, project_path, ids, spm):
 # realistic render (lib/extensions/png_realistic.py PngRealistic); the pure
 # logic (page colour, matting, cap model) is embroidery/mockup.py.
 
-def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None) -> bytes:
+def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None,
+                          knock: bool = True) -> bytes:
     """Run png_realistic on a temporary copy of the project SVG whose
     sodipodi:namedview/@pagecolor is `pagecolor` (None: the document's own).
 
@@ -376,7 +385,8 @@ def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None) -> by
     import tempfile
     from cli_anything_inkstitch.embroidery.mockup import MockupError, check_png, set_pagecolor
     binary = require(ctx.obj.get("binary_override"), proj.session)
-    src = Path(proj.svg_path).read_bytes()
+    with engine_svg(proj, knock) as (svg, _ko):     # automatic knockout (P8 review 3b)
+        src = Path(svg).read_bytes()
     if pagecolor is not None:
         src = set_pagecolor(src, pagecolor)
     with tempfile.TemporaryDirectory() as td:
@@ -416,8 +426,9 @@ def _norm(value: str, what: str) -> str:
 @click.option("--fabric-color", default=None,
               help="Background fabric colour #RRGGBB. Default: context garment_color, "
                    "else the document's page colour (white).")
+@knockout_options
 @click.pass_context
-def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color):
+def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color, knockout, overlay):
     """The engine's realistic thread render as a PNG, on the fabric colour.
 
     Same picture as `export zip --png-realistic`: thread palette applied,
@@ -429,7 +440,7 @@ def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color):
         require_ids(tree, ids)
         color = fabric_color or _context_color(proj, "garment_color", "fabric_color")
         color = _norm(color, "fabric colour") if color else None
-        png = _engine_realistic_png(ctx, proj, ids, dpi, color)
+        png = _engine_realistic_png(ctx, proj, ids, dpi, color, wanted(knockout, overlay))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_bytes(png)
     from PIL import Image
@@ -460,9 +471,10 @@ def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color):
               help="Mockup image scale.")
 @click.option("--elevation", type=float, default=12.0, show_default=True,
               help="View angle above the cap, degrees (0 = straight on).")
+@knockout_options
 @click.pass_context
 def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_mm,
-                   show_limits, dpi, px_per_mm, elevation):
+                   show_limits, dpi, px_per_mm, elevation, knockout, overlay):
     """The design on a cap front: the engine's realistic render wrapped onto
     the crown by arc length, as a cap frame sews it.
 
@@ -491,8 +503,9 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
                       or "#D8D2C4", "cap colour")
         if bill_gap_mm is None and context.get("cap_bill_gap_mm") not in (None, ""):
             bill_gap_mm = float(context["cap_bill_gap_mm"])
-        on_black = _engine_realistic_png(ctx, proj, ids, dpi, "#000000")
-        on_white = _engine_realistic_png(ctx, proj, ids, dpi, "#FFFFFF")
+        knock = wanted(knockout, overlay)
+        on_black = _engine_realistic_png(ctx, proj, ids, dpi, "#000000", knock)
+        on_white = _engine_realistic_png(ctx, proj, ids, dpi, "#FFFFFF", knock)
     design = matte(on_black, on_white)
     lim_ctx = {**context, "cap_style": style}
     lim = cap_mod.limits(lim_ctx)
