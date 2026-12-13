@@ -53,10 +53,13 @@ green while the output was visibly wrong. So:
    PDF-compatible .ai. Check letter by letter; that comparison is what exposed
    both the filled counters and two letters that had come through as traces of
    their own stitches.
-3. **Then check the engine's stitch plan**, for coverage and trims:
-   `inkstitch --extension=stitch_plan_preview design.svg`, or
+3. **Then check the engine's stitch plan**, for coverage and trims. Through
+   the CLI: `export file --format dst`, then `validate decode` (trims, jumps,
+   `longest_thread_mm`) and `preview stitch-sim` on the DST. Or the engine
+   directly: `inkstitch --extension=stitch_plan_preview design.svg`, or
    `--extension=output --format=csv` and read the `COMMAND_TRIM` /
-   `COMMAND_JUMP` counts in the header.
+   `COMMAND_JUMP` counts in the header. Neither shows thread stitched
+   through a gap under `collapse_len`; see "Travel between shapes" below.
 4. **Re-measure the corpus** if you touched the converter:
    `python3 tools/rde_regress.py record base.json tests/fixtures/rde`, make the
    change, then `check`. Name every design that moved.

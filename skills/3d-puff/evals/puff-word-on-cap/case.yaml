@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: puff-word-on-cap
+expected_outcome: |
+  HI set as satin columns, made puff with tools puff (or raise-lettering --style puff); the flat bar
+  sews before the stop, the puff columns and their caps after it; a DST exported; the report tells the
+  operator to stop and lay 3-4 mm foam, then tear it away.
+context:
+  scaffold_script: place-files.sh

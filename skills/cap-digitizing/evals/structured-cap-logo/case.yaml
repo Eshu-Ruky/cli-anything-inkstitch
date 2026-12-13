@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: structured-cap-logo
+expected_outcome: |
+  A cap-ready DST of the logo for a structured cap on a standard cap frame: cap context recorded,
+  cap presets applied, sequenced bottom-up and centre-out, trims optimized, lint and decode run, a
+  needle-path picture of the whole design, and a short list of what to watch at the sew-out.
+context:
+  scaffold_script: place-files.sh
