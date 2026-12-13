@@ -1596,3 +1596,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a turn-back split looked clean on a filtered sample and was wrong 295 of 416 times on the full one; dropped.
 - Follow-up tasks added to ROADMAP: P8-10d
 - Needs Ruky to test on a machine?: no
+
+### P9-2j CI fix, P1-26a — census noise envelope; pinch clusters and clamp
+- Date / agent: 2026-12-13 / Claude Code (parallel thread "Improve satin lettering joins"; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-x7zeaf` / PR #65
+- Status: done (P1-26a partly: P1-26d left)
+- What changed: the census ratchet holds each letter's worst value over nine outline nudges (1e-12..1e-8) and fails only past it; new faults `joined_folds`, `micro`, `pinch_clusters` (crossing groups deeper than 0.8 mm, provisional) and a `fill_reason` per filled letter; `glyph_columns.clamp_letter_pinches` stops a wrap-around column's counter-side rail at a joint overlap where it spiked into the column's own other part. CI installs fonts-urw-base35.
+- How it was verified: ε = 1e-12 reproduces CI's Lora values exactly, ε = 0 the container's; main CI green after the merge. Pinch depth control (bands overlapping 0.3 and 1.5 mm measure 0.3 and 1.5). Engine: C059 Bold 15 mm "6" 83 → 46 crossings, "9" 57 → 37, stitches and bbox unchanged; census 18 letters better, none worse, pinch clusters 7 → 3. Evidence docs/evidence/P1-26a, P9-2j.
+- Lessons / gotchas for future agents: one plan per letter is not reproducible across CPUs (467 of 1,612 letters move on a ≤ 1e-8 nudge). Blind thumbnail calls of pinches under-called; at full size four disagreements were all real spikes. The 0.8 mm threshold is not yet calibrated on zoomed crops.
+- Follow-up tasks added to ROADMAP: P1-26d (pinches the clamp doesn't reach, micro serif columns), P1-27a (float-tie planner decisions)
+- Needs Ruky to test on a machine?: no
+
+### P8-10d — sewn-back columns split at turn stitches; satin halves join off
+- Date / agent: 2026-12-13 / Claude Code (thread for P8-10d; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-tjn1cv` / PR #66
+- Status: done
+- What changed: `machine_import._split_at_turns` cuts a satin-like zigzag at every row joined to the one before through a separate turn stitch; `MERGE_SATIN_HALVES = False` (Ruky's decision; code and its tests kept).
+- How it was verified: P8-10c's labelled corpus rebuilt: satins 472 → 521 (source 544), merged 72 → 26, foreign rows 1106 → 205; ALEXANDER 31 → 35 (source 35). 21 files: excess + missing 95.4 → 93.7 m, thread ratio error 0.99 → 0.86, holes 47 → 46 mm². Engine differentials in tests/test_machine_import.py. Evidence docs/evidence/P8-10d.
+- Lessons / gotchas for future agents: an engine satin never has a separate turn stitch between rows, so one is a boundary every time. The P8-10a halves join passed its one-file test and was wrong 43 of 45 times on the labelled corpus; no file signal separates real halves from two columns.
+- Follow-up tasks added to ROADMAP: P8-10e
+- Needs Ruky to test on a machine?: no

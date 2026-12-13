@@ -407,6 +407,8 @@ the reference designs (`docs/evidence/P7-9/`):
     first, are one column** (P8-10a): the engine split it because its
     neighbour left it in the middle. Rails go through full-width needle
     points only; the engine adds the inner-curve short-stitch insets itself.
+    *Superseded by 28:* the import no longer joins them (P8-10d), because
+    nothing in the file tells real halves from two columns.
 16. **Map a re-sew's excess thread before blaming one cause** (P8-10a): mark
     the re-sew stitches with no file needle drop near them and look where
     they are. ALEXANDER's excess was underlay, not the halves first named.
@@ -440,3 +442,20 @@ the reference designs (`docs/evidence/P7-9/`):
 24. **A 0.35 mm needle-drop match is phase-sensitive for running stitch**
     (P8-10c): the right underlay side order can score worse than the wrong
     one. Read it with the thread ratio and holes, and look at the stitches.
+25. **Measure a crossing group's depth, not the crossing count** (P1-26a):
+    inside one column the count mixes a benign joint overlap (~0.5 mm, where
+    a column comes back past its own end) with a rail spiking into a counter
+    corner (a knot). A wrap-around column's counter-side rail should stop at
+    the other part's edge plus the joint overlap.
+26. **One plan per letter is not reproducible across machines** (P9-2j CI):
+    the planner decides on float ties, so a ratchet must hold each letter's
+    worst value over tiny outline nudges, not one run's value.
+27. **Look for a stitch the engine never makes** (P8-10d), not a shape that
+    is merely unusual: no engine satin has a separate turn stitch between
+    rows, so one is a column boundary every time. Column starts turn back
+    too, which is why the P8-10c turn-back split failed.
+28. **Check an old rule against labels when labels arrive; when nothing in
+    the file tells two cases apart, let the owner choose** (P8-10d): the
+    satin halves join passed its one-file test and was wrong 43 of 45 times
+    on the labelled corpus. Ties, shared cut points and the run between all
+    failed to separate them; Ruky turned the join off on the 43:2 count.
