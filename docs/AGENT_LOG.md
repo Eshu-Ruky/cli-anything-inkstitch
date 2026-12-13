@@ -1486,3 +1486,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: don't plan public release, packaging-for-distribution or publishing work for this repo.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### Sew-outs moved to another project
+- Date / agent: 2026-12-13 / Claude Code (cloud session, follow-ups thread)
+- Branch / PR: `claude/project-thread-ldrybx` / PR pending
+- Status: decision recorded
+- What changed: ROADMAP notes under the status key and on each item that the sew-out tasks P3-7, P7-1b, P7-9a, P7-9h, P8-1a, P8-2a, P8-4a and P8-8a are done in another project. Ruky, 2026-12-13: "that will be done in another project", "document it of course".
+- How it was verified: n/a (decision, no code)
+- Lessons / gotchas for future agents: don't plan or wait on sew-outs in this repo's threads; the software side of each is already done.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: in the other project
