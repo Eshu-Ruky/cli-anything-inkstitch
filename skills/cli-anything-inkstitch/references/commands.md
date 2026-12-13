@@ -466,6 +466,8 @@ A call runs the CLI with `--json` and returns its body (text and structured cont
 
 Each tool carries `readOnlyHint` / `destructiveHint`, worked out from what the command's code writes, not its name. Read-only tools (describe, info, get, list-*, stats, schema) change no file. Tools that change the design are destructive (undo still reverts them). Exports and previews with an output option are additive. `mcp tools` shows each tool's `annotations` and the write that decided it (`effect`).
 
+`batch` runs several calls on one project all or nothing, as one undo step: `{"project": P, "calls": [{"tool": "params_set", "arguments": {...}}, ...]}`. A failing call restores the project and SVG exactly and names the call. Exports, font and library writes, `session_*` and `document_open` are refused in a batch.
+
 ## Doctor
 
 | Command | Description |
