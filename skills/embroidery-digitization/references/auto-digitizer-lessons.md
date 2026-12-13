@@ -426,3 +426,17 @@ the reference designs (`docs/evidence/P7-9/`):
     run inside it (P8-10b).
 20. **Measure distance to the file both ways** (P8-10b): a measure that
     counts only added thread rewards leaving things out.
+21. **Every stitch between two engine stitch groups is a connector the
+    engine will make again** (`connect_and_add`, P8-10c). Reading a file
+    back, take it out of the object it touches: left in, it becomes geometry
+    (a rail starting at the underlay's inset) and flips which rail the
+    engine starts from.
+22. **A sample filtered to "clean" rows can hide where a rule fails**
+    (P8-10c): the turn-back split never fired inside a clean column because
+    the filter dropped column starts, where it fired 295 times.
+23. **Judge a step by the rows around it, not the object's median** (P8-10c):
+    zigzag underlay and the top it runs into share one zigzag at very
+    different spacings.
+24. **A 0.35 mm needle-drop match is phase-sensitive for running stitch**
+    (P8-10c): the right underlay side order can score worse than the wrong
+    one. Read it with the thread ratio and holes, and look at the stitches.
