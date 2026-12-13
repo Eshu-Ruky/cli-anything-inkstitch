@@ -1,0 +1,166 @@
+{
+ "Q 8 clamp=off": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 134,
+    "crossings": 82,
+    "clusters": [
+     {
+      "n": 82,
+      "depth_mm": 1.156
+     }
+    ],
+    "bbox_mm": [
+     12.49,
+     11.99,
+     21.07,
+     20.54
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 16,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     18.36,
+     19.5,
+     21.01,
+     21.99
+    ]
+   }
+  ],
+  "sim": [
+   82,
+   0
+  ],
+  "pinch_clamped": null
+ },
+ "Q 8 clamp=on": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 128,
+    "crossings": 15,
+    "clusters": [
+     {
+      "n": 15,
+      "depth_mm": 0.187
+     }
+    ],
+    "bbox_mm": [
+     12.49,
+     12.0,
+     21.07,
+     20.43
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 16,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     18.36,
+     19.5,
+     21.01,
+     21.99
+    ]
+   }
+  ],
+  "sim": [
+   15,
+   0
+  ],
+  "pinch_clamped": [
+   [
+    0,
+    82,
+    15
+   ]
+  ]
+ },
+ "Q 15 clamp=off": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 248,
+    "crossings": 199,
+    "clusters": [
+     {
+      "n": 199,
+      "depth_mm": 1.298
+     }
+    ],
+    "bbox_mm": [
+     19.23,
+     18.29,
+     34.97,
+     33.98
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 28,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     30.27,
+     32.44,
+     35.33,
+     36.7
+    ]
+   }
+  ],
+  "sim": [
+   199,
+   0
+  ],
+  "pinch_clamped": null
+ },
+ "Q 15 clamp=on": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 242,
+    "crossings": 66,
+    "clusters": [
+     {
+      "n": 66,
+      "depth_mm": 0.708
+     }
+    ],
+    "bbox_mm": [
+     19.23,
+     18.29,
+     34.98,
+     34.02
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 28,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     30.27,
+     32.44,
+     35.33,
+     36.7
+    ]
+   }
+  ],
+  "sim": [
+   66,
+   0
+  ],
+  "pinch_clamped": [
+   [
+    0,
+    199,
+    66
+   ]
+  ]
+ }
+}

@@ -1,0 +1,198 @@
+{
+ "main": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 20,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     14.35,
+     16.89,
+     17.21,
+     20.53
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 18,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     13.18,
+     20.01,
+     16.31,
+     21.2
+    ]
+   },
+   {
+    "id": "text0_l0_c2",
+    "stitches": 8,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     17.69,
+     20.04,
+     18.95,
+     21.2
+    ]
+   },
+   {
+    "id": "text0_l0_c3",
+    "stitches": 10,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     15.21,
+     12.81,
+     16.8,
+     13.96
+    ]
+   },
+   {
+    "id": "text0_l0_c4",
+    "stitches": 18,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     16.94,
+     13.3,
+     19.6,
+     16.61
+    ]
+   },
+   {
+    "id": "text0_l0_c5",
+    "stitches": 54,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     13.85,
+     12.91,
+     20.5,
+     21.09
+    ]
+   },
+   {
+    "id": "text0_l0_c6",
+    "stitches": 16,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     17.63,
+     12.71,
+     20.42,
+     13.81
+    ]
+   }
+  ],
+  "sim": [
+   0,
+   0,
+   0,
+   0,
+   23,
+   0,
+   0
+  ],
+  "pinch_clamped": null
+ },
+ "branch": {
+  "engine": [
+   {
+    "id": "text0_l0_c0",
+    "stitches": 22,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     14.2,
+     16.89,
+     17.21,
+     20.77
+    ]
+   },
+   {
+    "id": "text0_l0_c1",
+    "stitches": 18,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     13.18,
+     20.01,
+     16.31,
+     21.2
+    ]
+   },
+   {
+    "id": "text0_l0_c2",
+    "stitches": 8,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     17.69,
+     20.04,
+     18.95,
+     21.2
+    ]
+   },
+   {
+    "id": "text0_l0_c3",
+    "stitches": 10,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     15.21,
+     12.81,
+     16.8,
+     13.96
+    ]
+   },
+   {
+    "id": "text0_l0_c4",
+    "stitches": 20,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     16.94,
+     13.3,
+     19.6,
+     16.71
+    ]
+   },
+   {
+    "id": "text0_l0_c5",
+    "stitches": 54,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     13.85,
+     12.91,
+     20.5,
+     21.09
+    ]
+   },
+   {
+    "id": "text0_l0_c6",
+    "stitches": 16,
+    "crossings": 0,
+    "clusters": [],
+    "bbox_mm": [
+     17.63,
+     12.71,
+     20.42,
+     13.81
+    ]
+   }
+  ],
+  "sim": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "pinch_clamped": null
+ }
+}

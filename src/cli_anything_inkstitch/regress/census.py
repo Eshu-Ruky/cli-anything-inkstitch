@@ -35,7 +35,10 @@ that does fails the run as ``joined_folds``, whatever the baseline says.
 A filled letter has no satin measures (None). Lower is better for every fault.
 
 The ratchet file holds each letter's noise envelope (JITTERS, run_census(jitter=True)): the planner
-flips some letters on a 1e-12 nudge of the outline, which differs between machines.
+flipped 467 letters on a 1e-12..1e-8 nudge of the outline, which differs between machines. P1-27a
+removed the float ties behind that (every letter now plans the same under all nudges,
+docs/evidence/P1-27a/NOTES.md); the envelope stays as the check that it remains so: a letter that
+moves again shows up in its "unstable" list.
 """
 
 from __future__ import annotations
