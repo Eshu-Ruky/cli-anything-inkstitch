@@ -1576,3 +1576,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the engine's default "flexible" stitch positions stretch each row's stitches to fit, which lines the penetrations up. Map a re-sew's excess thread before blaming one cause: ALEXANDER's was underlay.
 - Follow-up tasks added to ROADMAP: P8-10b (underlay recognition on import)
 - Needs Ruky to test on a machine?: no
+
+### P8-10b — underlay recognition on machine-file import
+- Date / agent: 2026-12-13 / Claude Code (thread for P8-10b; folded in by the follow-ups thread)
+- Branch / PR: `claude/project-thread-fdan4f` / PR #61
+- Status: done
+- What changed: an engine-shape underlay fit (contour at a measured inset, center walk) for running pieces before a satin; non-fitting runs and covered junction zigzags stay running elements where the file sewed them; columns sewn end to end get start/end_at_nearest_point False. The regression now reports thread added and thread missing.
+- How it was verified: rebuilt ALEXANDER's source from the shipped font (byte-identical DST) and labelled every stitch by element: thread 1.118 → 1.036, outline p95 0.33 → 0.14 mm, satins 47 → 31 (source 35); small_lettering 1.096 → 0.999. Evidence docs/evidence/P8-10b.
+- Lessons / gotchas for future agents: the excess thread was mostly the font's junction zigzags read as satin columns and the engine's nearest-point cuts on columns the file sewed whole, more than underlay. P8-10a's one-way "unmatched" measure rewarded missing underlay.
+- Follow-up tasks added to ROADMAP: P8-10c
+- Needs Ruky to test on a machine?: no
