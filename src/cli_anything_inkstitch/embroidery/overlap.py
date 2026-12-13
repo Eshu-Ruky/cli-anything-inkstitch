@@ -241,7 +241,8 @@ def plan_overlaps(items: list[Item], fabric: dict, *, margin_mm: float | None = 
 
 
 def plan_knockouts(items: list[Item], fabric: dict, *, margin_mm: float | None = None,
-                   min_area_mm2: float = KNOCKOUT_MIN_MM2, uu: float
+                   min_area_mm2: float = KNOCKOUT_MIN_MM2, uu: float,
+                   clamp: tuple[float, float] | None = None
                    ) -> tuple[list[Change], list[dict]]:
     """Cut each editable fill's area hidden under later covering elements."""
     from shapely.ops import unary_union
@@ -253,7 +254,10 @@ def plan_knockouts(items: list[Item], fabric: dict, *, margin_mm: float | None =
             continue
         cover = unary_union([b.area for b in over])
         visible = a.area.difference(cover)
-        m = margin_for(a, fabric, margin_mm) * uu
+        m = margin_for(a, fabric, margin_mm)
+        if clamp is not None:
+            m = min(max(m, clamp[0]), clamp[1])
+        m *= uu
         if visible.area <= eps:
             if not a.editable:
                 skipped.append({"id": a.id, "hidden_mm2": round(a.area.area / uu / uu, 2),
@@ -411,4 +415,50 @@ def verify_knockouts(binary: str, root, items: list[Item], changes: list[Change]
 def fabric_preset(name: str) -> dict:
     from cli_anything_inkstitch.commands.tools import FABRICS
     return FABRICS[name]
+
+
+# --- automatic knockout at export (Ruky's review of PR 44, item 3b) ---------------------------
+# Ruky's rule: wherever a top fill covers an underlying fill, the underlying fill is trimmed
+# with a 0.5-0.8 mm underlap, unless the design says overlay. Ruky chose (2026-12-13) to run
+# it at export and preview time on a copy, so the design itself keeps its full shapes.
+EXPORT_MARGIN_MM = (0.5, 0.8)
+# our own flag, never read by the engine: "true" on a fill keeps it out of the automatic
+# knockout both ways (it isn't trimmed, and nothing under it is)
+OVERLAY_ATTR = "data-cli-overlay"
+
+
+def _is_overlay(e) -> bool:
+    return str(e.get(OVERLAY_ATTR) or "").strip().lower() in ("true", "1", "yes")
+
+
+def export_knockouts(root, fabric: dict) -> dict:
+    """Trim, in place, every fill under a later covering fill (fills only:
+    a satin over a fill is left as it is, Ruky's rule names fills).
+
+    The underlap is the overlap margin (``margin_for``) held to 0.5-0.8 mm.
+    A cut that would open a hole inside a fill is left out: the engine
+    breaks rows and travels round a hole, which can sew more than the hidden
+    rows save (P7-3); ``tools auto-knockout --verify`` decides those with the
+    engine. Returns a report: changes, left (with why)."""
+    uu = uu_per_mm(root)
+    items = collect(root)
+    for it in items:
+        if it.kind in SATINS:
+            it.covers = False
+        if _is_overlay(it.elem):
+            it.covers = False
+            it.editable, it.why_not = False, f"{OVERLAY_ATTR}=true"
+    changes, skipped = plan_knockouts(items, fabric, uu=uu, clamp=EXPORT_MARGIN_MM)
+    kept, left = [], [dict(s) for s in skipped]
+    for ch in changes:
+        holes_before = len(getattr(ch.before, "interiors", []))
+        parts = getattr(ch.after, "geoms", [ch.after]) if ch.after is not None else []
+        if ch.action == "knockout" and sum(len(p.interiors) for p in parts) > holes_before:
+            left.append({"id": ch.id, "under": ch.neighbours,
+                         "why": "the cut would be a hole inside the fill (more travel); "
+                                "run tools auto-knockout --verify to let the engine decide"})
+            continue
+        kept.append(ch)
+    reports = apply(root, items, kept)
+    return {"changes": reports, "left": left}
 

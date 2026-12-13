@@ -1326,3 +1326,93 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the engine's selection_to_pattern is a GUI dialog; the marker is just a style plus two attrs, read by lib/marker.py. A pattern hits its whole group.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: optional (texture look)
+
+### P8-2 — appliqué conversion
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-37fi8u` / PR #43
+- Status: done (sew-out open: P8-2a)
+- What changed: `applique convert/remove` (commands/applique.py, embroidery/applique.py): per outline (holes too) a placement run, a zigzag (or `--tackdown run`) tack-down and a cover satin centred on the outline; `stop_after` on the last placement and tack-down, `trim_after` on the others; shapes kept `display:none`; `--cut-file` (mm SVG, `--mirror-cut`); `tools sequence` treats an appliqué group as a route. Defaults from the engine's emilio_20_applique font (tack-down 1.48 mm at 1.0, cover 3.39 mm at 0.3, pull comp 0.3, placement 2.5 mm).
+- How it was verified: tests/test_applique.py (15; engine: stops present vs absent in the control, placement on the outline, tack-down ±0.75 mm, cover on both sides of the edge). Whole design plotted per stop (docs/evidence/P8-2/phases.png); DST writes stops as colour changes, PES keeps STOP.
+- Lessons / gotchas for future agents: mitre joins on the shrunk rail grew a 6 mm spike at a heart's cleft (use round joins); put a rung on each corner's bisector or stitches cut across star tips; probe each rail on its own side; start a ring satin where the column is plain width.
+- Follow-up tasks added to ROADMAP: P8-2a
+- Needs Ruky to test on a machine?: yes (P8-2a)
+
+### P8-3 — gradient fill blends
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-0s5n5a` / PR #42
+- Status: done
+- What changed: `gradient set/info/clear/blocks` (commands/gradient.py, embroidery/gradient.py): userSpaceOnUse `<linearGradient>` spanning the flattened outline, `fill_method=linear_gradient_fill`, underlay warning / `--no-underlay`; `blocks` wraps the engine's gradient_blocks and drops the copied gradient method.
+- How it was verified: tests/test_gradient.py (19, 7 engine differentials: direction flip swaps colour centroids, objectBoundingBox vs user space, rotated group, underlay colour, tatami sews only the first stop, blocks ramp). Centroid measure controlled on a flat fill. docs/evidence/P8-3.
+- Lessons / gotchas for future agents: objectBoundingBox gradients are silently wrong (read as a 1 px line); gradient_blocks copies `fill_method` and kills the ramp; box endpoints miss on curved shapes; an SVG with inkstitch attrs but no `inkstitch_svg_version` makes the binary open an update dialog (exit 1 without X, hangs under Xvfb).
+- Follow-up tasks added to ROADMAP: P8-3a (param table refuses underlay params on linear_gradient_fill)
+- Needs Ruky to test on a machine?: optional (blend smoothness)
+
+### P8-6 — motif runs and fills
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-shrrew` / PR #47
+- Status: done
+- What changed: `motif list/run/fill` (commands/motif.py, embroidery/motif.py): manual-stitch paths with `force_lock_stitches` (lib/elements/stroke.py), motifs bent point by point along the line with a smoothed normal, two-pass motifs, fills on phase-locked rows clipped segment by segment, travel only along the edge, trim past `--max-travel-mm` 30; built-ins plus `--motif-from`.
+- How it was verified: tests/test_motif.py (19 for P8-6; engine: motif node steps appear contiguously in the plan only with manual_stitch, ties only with force_lock_stitches, fill paths sew node for node with chains-1 trims). Whole demo render (docs/evidence/P8-6/whole_demo.png) caught a straight travel across the fill that every count passed.
+- Lessons / gotchas for future agents: the engine's guided ripple turns each copy by the chord to the previous one (lags a repeat of curvature); keep motif corners when clipping; an open fill shows its travel, so keep it on the edge.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional
+
+### P8-7 — fishbone satin
+- Date / agent: 2026-12-11 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-shrrew` / PR #47
+- Status: done
+- What changed: `fishbone apply` (commands/motif.py, embroidery/fishbone.py): satin columns become fishbone manual-stitch paths; hidden return on the next stitch, tan(angle) = spacing / (2 × overlap); tilt ramps to square at square ends; rails/rungs paired like `SatinColumn.rail_indices`; edge-walk underlay; warns over 7 mm.
+- How it was verified: tests/test_motif.py (fishbone part; engine: the plan follows the fishbone's node steps, longest stitch equals the reported one and is under 0.85 of the satin's). docs/evidence/P8-7 (12 mm leaf: 12 mm satin stitches → 8.1 mm).
+- Lessons / gotchas for future agents: the engine has no fishbone (satin methods are satin, e_stitch, s_stitch, zigzag); satin-guided ripples scale the pattern with the width, so density changes.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional
+
+### P8-8 — photo stitch
+- Date / agent: 2026-12-12 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-yi4zwr` / PR #46
+- Status: done (sew-out open: P8-8a)
+- What changed: `photo stitch` (commands/photo.py, trace/photo_stitch.py): pixels matched in Lab to fabric + (thread, coverage level) mixes, regions merged by similarity, one tatami fill per region at its level's row spacing, underlay off, underpath off where sparse, lightest thread first, Jump to Trim; `--check` measures the engine's plan.
+- How it was verified: tests/test_photo_stitch.py (14, 5 engine; coverage per level within 0.03 of the model). camera/chelsea/astronaut: render vs prediction ΔE 4.7-6.8, longest loose thread 3.1 mm. docs/evidence/P8-8.
+- Lessons / gotchas for future agents: coverage is measured, not w/s (dense rows saturate); space levels by lightness; average renders in linear light (sRGB averaging biased ΔE 9.2 vs 3.5); trim same-colour jumps.
+- Follow-up tasks added to ROADMAP: P8-8a
+- Needs Ruky to test on a machine?: yes (P8-8a)
+
+### P8-9 — thread painting
+- Date / agent: 2026-12-12 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-yi4zwr` / PR #46
+- Status: done (sew-out open: P8-8a)
+- What changed: `photo paint` (trace/photo_stitch.py layered=True): two sparse layers of different threads stacked at crossing row angles (180/N apart), rows optionally following the photo's strokes; stacking penalised (ΔE 4).
+- How it was verified: tests/test_photo_stitch.py (stacked layers match the model only when crossing: ΔE 3.4 at 0/90 vs 23.3 at 45/45; rows follow the photo only when asked). Four-thread chelsea ΔE 4.7 → 4.1. docs/evidence/P8-9.
+- Lessons / gotchas for future agents: stacking needs crossing rows; merge on the joint map before per thread.
+- Follow-up tasks added to ROADMAP: P8-8a
+- Needs Ruky to test on a machine?: yes (P8-8a)
+
+### P8-10 — import DST/PES as editable elements
+- Date / agent: 2026-12-12 / Claude Code (cloud session, parallel Phase 8 thread; folded in by the Phase 8 thread)
+- Branch / PR: `claude/project-thread-2tpjm3` / PR #45
+- Status: done
+- What changed: `document import-machine` (commands/machine_import.py, embroidery/machine_import.py): the engine's `input` extension reads the file; runs are cut into strokes and rebuilt as satin columns (rails through row ends, spacing measured like `_stitch_distance`), tatami fills (angle, spacing, stitch length measured; sections unioned) or running stitch; underlay, travel and ties absorbed; one origin command; file colours kept; `check` payload; `--exact`.
+- How it was verified: tests/test_machine_import.py (20; controls: self 0 mm, 1.5 mm shift reads 1.5, removed stripe reads as holes; differentials: fill angle, doubled spacing halves thread, origin moves the export). Eight reference files: outline p95 0.14-0.32 mm, thread ratio 1.01-1.13. docs/evidence/P8-10.
+- Lessons / gotchas for future agents: read stitches as rows (turn stitch = fill, shared ends = satin); ends lie (travel/tie rows pinch rails); fills come in short sections; pyembroidery and the engine disagree about where a PES sits; use the engine's reading.
+- Follow-up tasks added to ROADMAP: P8-10a
+- Needs Ruky to test on a machine?: no
+
+### P8-1b, P8-1c, P8-5a, P8-5b — Ruky's review of PR #44
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Status: done
+- What changed: (1) puff end caps in the column's own frame: inner rail on the centre-line normal at the cap depth, full width; only the outer rail, 0.5 mm past the open end, feathered (`0 25`). (2) `tools puff` rebuilds rungs every 1 mm square to the centre line (rails kept as drawn; `--keep-rungs`). (3a) `tools carve --emboss` measures the longest float on the engine's plan, warns over 8.0 mm in Ruky's words, notes under 3.0 mm, `--split-floats` adds split lines until ≤ 7.5 mm. (3b) export and previews knock out fills under later covering fills with a 0.5-0.8 mm underlap on a copy (`export_knockout.py`, `overlap.export_knockouts`), `--knockout false` / `--overlay` / `data-cli-overlay`.
+- How it was verified: tests/test_puff.py (arch: worst stitch-to-stitch turn < 3°, a third of a control with a skewed crown rung; caps cut past the end and feathered only outside; curved rails kept), tests/test_texture.py (float control 4.0 mm without emboss; 16 mm measured, 7 mm after split, split adds 20+ penetrations inside), tests/test_export_knockout.py (rule tests; engine: the under fill's block spans 30 → 20.5 mm, design file byte-identical, off == overlay). Whole-plan renders of puff_demo and PUFF lettering looked at: no pinch at the U's legs, no crown seam.
+- Lessons / gotchas for future agents: rebuilding a satin's rungs from a flattened copy of its rails (12 points a curve) put corners in the rails, and the stitches kinked into wedges at each corner; keep the rails' own curves and replace only the rungs. An emboss float is longer than the zone: the engine keeps the nearest penetrations outside it, so float = step × (⌊chord/step⌋ + 2) (16 mm through a 10 mm dot). A pattern-split line inside an emboss reads as a groove: split only what is over 7.5 mm.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: yes, with P8-1a (caps) and an emboss with and without --split-floats
+
+### P8-1d — Ruky's 2nd review of the puff sheet
+- Date / agent: 2026-12-13 / Claude Code (cloud session, Phase 8 thread)
+- Branch / PR: `claude/project-thread-d125u1` / PR pending
+- Status: done
+- What changed: `tools puff`: joins extend the joining column 0.8 mm (`extend_end`, rail curves kept) and order it before the column it runs into (`sew_order`, `_bars_before_stems`); `continues` (end edge + same direction within 35°) separates the satin router's cuts of one stroke from real junctions; caps 0.28 mm, no feather, inserted before their column; columns over 10 mm get the jittered split (`split_settings`), hard limit 20 mm.
+- How it was verified: tests/test_puff.py engine: a T's stem reaches y 13.2 (0.8 into the bar) and the bar's stitches come last; cap outer ends on one line (x < 4.55) at a 0.28 mm median gap, cap before column; a 14 mm column has 100+ interior cut points over 12+ half-mm bands, longest stitch < 7.5 mm. PUFF whole line and P junction zoom looked at; trims 12 before and after.
+- Lessons / gotchas for future agents: the satin router cuts one stem into pieces that meet end to end; treating those as junctions stacks overlaps along the stem. Tell them apart by direction, not by contact alone. The fan-like clusters in a 14 px/mm overview of a U bowl are moiré; zoom before chasing them.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: yes, with P8-1a

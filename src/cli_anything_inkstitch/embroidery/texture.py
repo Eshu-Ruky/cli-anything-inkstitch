@@ -59,6 +59,55 @@ WOBBLE_MAX_MM = 0.4
 SATIN_SPACING_JITTER = 30.0  # % ; starting point
 CARVE_SPACING_MM = 3.0       # starting point
 LONG_FLOAT_MM = 7.0          # a float longer than this snags (Wilcom split length)
+# Ruky's review of PR 44, item 3a: the emboss float guard. Over 8.0 mm warn in these words;
+# 3.0-7.5 mm is the ideal range; --split-floats cuts floats to 7.5 mm at most.
+FLOAT_MAX_MM = 8.0
+FLOAT_IDEAL_MM = (3.0, 7.5)
+FLOAT_WARNING = ("Embossed float exceeds 8.0 mm max safe satin length; risk of machine "
+                 "auto-split or snagging")
+SPLIT_START_MM = 5.0         # first split spacing tried; shrunk 1 mm a step until it holds
+SPLIT_MIN_MM = 2.0
+
+
+def zone_polygon(elem, root_matrix=None):
+    """An emboss shape as a shapely polygon in root user units, or None."""
+    from cli_anything_inkstitch.embroidery.coverage import _fill_area
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    from cli_anything_inkstitch.svg.issue_owner import _shape_d
+    d = _shape_d(elem)
+    if not d:
+        return None
+    area = _fill_area(transform_d(d, ctm_for(elem)))
+    return None if area is None or area.is_empty else area
+
+
+def longest_float(paths, zone, min_inside: float) -> float:
+    """The longest stitch the engine planned through ``zone``: consecutive
+    needle points of one stitch path whose segment runs at least
+    ``min_inside`` inside the zone. Same units as the points (root user
+    units). A jump starts a new path in the plan, so travel never counts."""
+    from shapely.geometry import LineString
+    from shapely.prepared import prep
+    pz = prep(zone)
+    best = 0.0
+    for path in paths:
+        for a, b in zip(path, path[1:]):
+            if a == b:
+                continue
+            seg = LineString([a, b])
+            if not pz.intersects(seg):
+                continue
+            if seg.intersection(zone).length >= min_inside:
+                best = max(best, seg.length)
+    return best
+
+
+def split_lines(zone, angle_deg: float, piece: float, margin: float) -> list:
+    """Lines square to the fill rows (``angle_deg``, the engine's fill angle)
+    ``piece`` apart, cut to the zone grown by ``margin``: as a stroke pattern
+    they put a penetration in every float that crosses them."""
+    grown = zone.buffer(margin)
+    return clip_lines(carve_lines(grown.bounds, angle_deg + 90.0, piece, 0.0), grown)
 
 
 def carve_lines(bbox, angle_deg: float, spacing: float, margin: float) -> list:

@@ -896,6 +896,46 @@ the reference designs (`docs/evidence/P7-9/`):
 5. **Check a render "line" at two resolutions** before believing it is in the
    stitches: png_realistic aliasing moves with dpi.
 
+### Specialty techniques (Phase 8: puff, appliqué, gradients, texture, motifs, photo, import)
+
+1. **Puff is a property of a column, not a stitch type.** Decide per column by
+   width (3-7 mm), never puff a fill. Dense columns (0.18 mm) need the
+   short-stitch distance moved with the spacing, or every other stitch insets
+   on a straight edge. Puff sews last, after an explicit stop.
+2. **Cap every open puff end in the column's own frame** (Ruky's review): full
+   width up to the cap start, feather only past the end (0 to +0.5 mm), never
+   inward; curved stems get the same rule as straight ones. Detect joins
+   geometrically and leave them uncapped.
+3. **Give curved columns evenly spaced rungs square to the centre line**, so
+   the stitch angle turns smoothly through an arch's crown; split the angle
+   hard only at a real corner. Never rebuild rungs from a flattened copy of
+   the rails: polygon corners kink the stitches into wedges.
+4. **Raised padding is cut across the column**, never rail by rail, where it
+   runs onto an earlier column (junction density 36 → 28/mm²).
+5. **An emboss float is longer than the emboss.** The penetrations nearest the
+   zone stay: float = step × (⌊chord/step⌋ + 2). Measure it on the plan; over
+   8.0 mm it snags or the machine auto-splits it, 3.0-7.5 mm is the useful
+   range; split lines inside read as a groove, so split only what is too long.
+6. **Knock out fills under later fills at export, with a 0.5-0.8 mm
+   underlap,** unless the design means an overlay; leave cuts that would make a
+   hole inside a fill to an engine check (holes can add travel).
+7. **Appliqué:** placement and tack-down are hidden, so they share one thread;
+   round joins on the shrunk rail, a rung on every corner's bisector.
+8. **Gradients:** write them in user space spanning the real outline;
+   objectBoundingBox gradients are silently read as a 1 px line. Decide the
+   underlay (it is the first stop's colour under the whole blend).
+9. **Motifs bend with the curve** (rigid copies lag a repeat of curvature); an
+   open motif fill shows its travel, so keep travel on the edge. A fishbone
+   halves a satin's stitch length (8-14 mm leaves); tan(angle) =
+   spacing / (2 × overlap) when the return hides under the next stitch.
+10. **Photo stitch carries tone by measured coverage**, levels spaced by
+    lightness, sparse fills without underpath; stacked thread-painting layers
+    blend as the model predicts only when their rows cross.
+11. **Reading a machine file back: rows, not points.** A turn stitch between
+    reversing rows is a fill, shared row ends a satin; the first and last rows
+    of a group are often travel or ties. Use the engine's reading of where the
+    design sits.
+
 ---
 
 ## 17. When this skill doesn't have the answer
