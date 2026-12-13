@@ -18,6 +18,7 @@ INKSTITCH_WARM_SOCKET from a drop-in. Parity: the DST and the editor's stitch se
 import io, json, os, socket, struct, sys, threading, time, traceback
 SRC = os.environ.get('INKSTITCH_SRC', os.path.expanduser('~/code/ext/inkstitch'))
 os.environ['INKSTITCH_OFFLINE_SCRIPT'] = 'true'
+os.environ['LANGUAGE'] = 'en_US'  # English engine messages; see binary.engine_env (P9-2a)
 sys.path.insert(0, SRC)
 os.chdir(SRC)
 _argv = sys.argv
