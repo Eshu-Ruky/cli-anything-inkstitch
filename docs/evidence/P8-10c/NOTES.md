@@ -2,7 +2,7 @@
 
 For the coordinating thread to fold into docs/AGENT_LOG.md, docs/ROADMAP.md
 and the auto-digitizer lessons (this thread leaves those files alone).
-Branch `claude/project-thread-lhces2`, from main c5b405c (after PR #62).
+Branch `claude/project-thread-lhces2`, from main c5b405c (after PR #62). PR: #63.
 
 ## Ground truth, wider than ALEXANDER
 
@@ -157,7 +157,7 @@ and 26 → 8), `dejavu_quick_brown_rails.png` (44 → 54 satins, the travel
 ## ROADMAP line
 
 - [x] **P8-10c** Import edge cases left by P8-10b. *Needs: P8-10b* — done
-  2026-12-13 (PR #NN). Checked on 19 designs labelled stitch by stitch
+  2026-12-13 (PR #63). Checked on 19 designs labelled stitch by stitch
   (regenerated Barstitch/DejaVu/Excalibur batches + the reference designs,
   each also sewn without underlay). The hook was the engine's underlay-to-top
   connector read as the first rung (263 of 432 satins): dropped when the run
@@ -172,7 +172,7 @@ and 26 → 8), `dejavu_quick_brown_rails.png` (44 → 54 satins, the travel
 
 ## AGENT_LOG entry
 
-2026-12-13 — P8-10c (PR #NN). Built a 19-design labelled corpus from shipped
+2026-12-13 — P8-10c (PR #63). Built a 19-design labelled corpus from shipped
 fonts and the reference sources (plus underlay-off copies) and labelled every
 row of every imported satin. Found the hook is `connect_and_add`'s
 underlay-to-top connector and most merges are reversing travel stitches;
