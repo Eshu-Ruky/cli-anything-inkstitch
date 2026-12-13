@@ -410,3 +410,19 @@ the reference designs (`docs/evidence/P7-9/`):
 16. **Map a re-sew's excess thread before blaming one cause** (P8-10a): mark
     the re-sew stitches with no file needle drop near them and look where
     they are. ALEXANDER's excess was underlay, not the halves first named.
+17. **Rebuild a design you can regenerate before guessing** (P8-10b): from
+    a shipped font or our own batch output, rebuild it and label the file's
+    stitches by element (one colour per element gives one colour block per
+    element in the engine's output).
+18. **A run inside a column is its underlay only if it has the engine's
+    shape** (P8-10b): contour is one rail then the other at a steady inset,
+    center walk is the centre line end to end. Hand runs and junction
+    zigzags are the digitizer's own elements; keep them where they were.
+    Measure the contour inset from the rails you write: with needle-point
+    rails it includes the source's pull compensation (Barstitch 0.4 + 0.3 →
+    0.7).
+19. **A column sewn end to end must say so** (`start/end_at_nearest_point`
+    False), or the engine cuts it near its neighbours and stitches a travel
+    run inside it (P8-10b).
+20. **Measure distance to the file both ways** (P8-10b): a measure that
+    counts only added thread rewards leaving things out.
