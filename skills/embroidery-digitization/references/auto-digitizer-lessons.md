@@ -342,7 +342,10 @@ the reference designs (`docs/evidence/P7-9/`):
    spacing / (2 × overlap) when the return hides under the next stitch.
 10. **Photo stitch carries tone by measured coverage**, levels spaced by
     lightness, sparse fills without underpath; stacked thread-painting layers
-    blend as the model predicts only when their rows cross.
+    blend as the model predicts only when their rows cross. An engraving
+    (P9-2m) varies the stitch along fixed rows instead (satin, zigzag,
+    running stitch) and is one line with nothing to trim; its tone range
+    starts at a running stitch's share of the row, never bare fabric.
 11. **Reading a machine file back: rows, not points.** A turn stitch between
     reversing rows is a fill, shared row ends a satin; the first and last rows
     of a group are often travel or ties. Use the engine's reading of where the
@@ -521,3 +524,15 @@ the reference designs (`docs/evidence/P7-9/`):
     ends margin past the rail and keep rungs apart.
 44. **A tolerance check shows the worst cases, not the fault** (P1-26g): the 5 % drift check refused
     5 letters; sweeping for the fault itself found 21.
+45. **The engine's plan render is not the thread colour** (P9-2m): the stitch-plan layer draws each
+    thread `visible_on_white` (lightness capped at 0.85), so white thread reads #D8D8D8. A thread-on-
+    fabric render built from it put white-on-navy 11 Delta-E off the model; map each block back to the
+    design's thread before rendering.
+46. **A rasteriser's round joins are part of the measurement** (P9-2m): PIL ellipse bounds are
+    inclusive, so a disc drawn with radius w/2 is one pixel wider than the line. On tatami (few
+    turns) it changed nothing (table within 0.001); on a satin (a turn every 0.2 mm) it read 0.02-0.04
+    too much coverage. Check a coverage tool against exact geometry on the stitch type at hand.
+47. **Manual stitch is the engine's way to sew computed needle points** (P9-2m):
+    `stroke_method="manual_stitch"` sews every node of the path; locks are off unless
+    `force_lock_stitches`. Prove the attribute is read by a stitch the default would change: a running
+    stitch keeps a zigzag's corners, so the difference shows only on a run longer than its 2.5 mm.

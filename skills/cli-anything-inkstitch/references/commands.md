@@ -437,11 +437,12 @@ Fishbone geometry: each stitch runs from one edge to `overlap` past the centre, 
 
 ## Photo
 
-Photo stitch (P8-8) and thread painting (P8-9). Needs the `trace` extra. Recipes and how to read `--check`: recipes.md "Photo stitch and thread painting".
+Photo stitch (P8-8), thread painting (P8-9) and engraving (P9-2m). Needs the `trace` extra. Recipes and how to read `--check`: recipes.md "Photo stitch and thread painting".
 
 | Command | Description |
 |---|---|
 | `stitch` | Each pixel one thread at one coverage level; each region a tatami fill whose row spacing gives its coverage (measured on the engine's plan), underlay off, one group per thread, lightest first, then the engine's Jump to Trim. `--image`, `--width-mm`/`--height-mm`, `--gray` (one thread) or `--thread-count N` / `--threads "#..,#.."` / `--palette NAME`, `--fabric` (colour between sparse rows), `--levels`, `--angle`, `--blur-mm`, `--min-area-mm`, `--min-width-mm`, `--preview PNG` (the model's prediction), `--check PNG` (the engine's render, with `check.fidelity`), `--no-trims`, `--svg-out`, `--force`. |
+| `engrave` | One thread in parallel rows, one unbroken line joined along the picture's edge (no jumps, no trims): each row is a satin where the photo is dark, narrowing, then a zigzag opening up, then a running stitch where it is light. Written as one manual-stitch path the engine sews node for node (forced tie-in/off). `--image`, `--width-mm`/`--height-mm`, `--thread` (default black on light fabric, white on dark), `--fabric`, `--pitch-mm` (1.6; 0.8-4: the lightest tone is 0.37/pitch covered), `--angle` (0 = rows across), `--gamma`, `--blur-mm`, `--min-swing-mm` (0.5), `--satin-step-mm` (0.2), `--run-mm` (2), `--pull-comp-mm` (0.15, whole swing), `--preview`, `--check` (render, plan stitches, `fidelity`; the render shows the needle's swing, so it reads darker by the pull), `--svg-out`, `--force`. Payload: `rows`, `needle_points`, `longest_stitch_mm`, `row_share` (satin/zigzag/run share of row length), `coverage_range`. |
 | `paint` | Like `stitch`, but up to two threads stack per pixel, each thread at its own angle (180/N apart) so the layers cross and mix; `--follow-direction` runs each region's rows along the photo's strokes. |
 
 ## Regress

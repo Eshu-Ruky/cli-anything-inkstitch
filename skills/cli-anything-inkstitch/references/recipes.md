@@ -187,3 +187,31 @@ engine's Jump to Trim then trims every same-colour jump of 3 mm or more.
   a white thread in `--gray`.
 * `paint` gives each thread its own row angle: stacked layers only mix as
   modelled when their rows cross (parallel layers measured Delta-E 23 off).
+
+### Engraving (one thread, one line)
+
+```bash
+cli-anything-inkstitch photo engrave --project /abs/p.json --image photo.jpg \
+    --width-mm 80 --angle 30 --preview /abs/pred.png --check /abs/render.png
+# hold the render to the tone model: no pull compensation
+cli-anything-inkstitch photo engrave ... --pull-comp-mm 0 --check /abs/render.png
+```
+
+Every row of the picture is sewn; tone changes how the row is sewn along
+its length (satin, narrowing; zigzag, opening; running stitch). All rows
+are one line joined along the frame, so there is nothing to trim, and the
+join shows as a running-stitch border along the picture's edge.
+
+* The row pitch is the resolution: 1.6 mm loses a thin tripod leg at
+  80 mm; 1.0 mm keeps more detail in about the same stitches (rows are
+  zigzags more of the way). The lightest tone is a running stitch, which
+  still covers 0.37/pitch of the fabric: a white sky never sews bare.
+* Mid-grey photos sew mostly satin: thread and fabric mix in linear light,
+  so sRGB mid-grey needs about 80 % coverage. `--gamma 0.7` lightens.
+* `check.fidelity.render_vs_prediction` is 0.4-0.8 at `--pull-comp-mm 0`
+  on the sample photos (docs/evidence/P9-2m). With pull on it reads
+  5-8 darker; that is the fabric's share, not a model error.
+* On a dark fabric the thread is the photo's light; the darkest the
+  picture can be is the running stitch's share of white, so shadows sew
+  as light grey lines (astronaut on navy: prediction 19 Delta-E from the
+  source, all of it the fabric's limit).

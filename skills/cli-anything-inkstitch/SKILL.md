@@ -24,7 +24,7 @@ Companion skills (read the one that fits before choosing numbers):
 Files in this skill: `references/commands.md` has every command's flags,
 defaults and payload fields; `references/recipes.md` has worked sequences
 (Illustrator prep, font import, overlaps and knockouts, wide satins, puff,
-photo stitch, before/after evidence).
+photo stitch and engraving, before/after evidence).
 
 ## Setup
 

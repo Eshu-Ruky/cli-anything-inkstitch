@@ -832,8 +832,24 @@ def preview_png(result: PhotoResult, out_path, scale: int = 2) -> None:
 
 # ---- checks against the engine's plan ------------------------------------------------
 
-def plan_blocks(svg_path: str, binary: str):
-    """The engine's stitch plan for svg_path: [{"color", "paths"}] in user units."""
+def visible_on_white(rgb) -> tuple:
+    """The colour the engine draws a thread in its stitch-plan render:
+    lightness capped at 0.85 so white thread shows on a white page
+    (lib/threads/color.py ThreadColor.visible_on_white, used by
+    lib/svg/rendering.py for the plan layer).  White comes back #D8D8D8."""
+    import colorsys
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, min(l, 0.85), s))
+
+
+def plan_blocks(svg_path: str, binary: str, threads=None):
+    """The engine's stitch plan for svg_path: [{"color", "paths"}] in user units.
+
+    The plan layer carries each thread as the engine *draws* it
+    (visible_on_white: any thread lighter than HLS 0.85 is darkened).  Give
+    the design's threads and each block gets back the thread it sews: a
+    render of white thread on navy otherwise came out light grey, 11 Delta-E
+    off (docs/evidence/P9-2m)."""
     from cli_anything_inkstitch.artifact.design_model import (
         _render_plan,
         extract_stitch_blocks,
@@ -842,7 +858,12 @@ def plan_blocks(svg_path: str, binary: str):
     out = []
     for b in blocks:
         paths = [p["points"] if isinstance(p, dict) else p for p in b["paths"]]
-        out.append({"color": b.get("color") or "#000000", "paths": paths})
+        color = b.get("color") or "#000000"
+        if threads:
+            seen = parse_hex(color)
+            color = hex_of(min(threads, key=lambda t: sum(
+                (a - b) ** 2 for a, b in zip(visible_on_white(t), seen))))
+        out.append({"color": color, "paths": paths})
     return out
 
 
@@ -863,7 +884,7 @@ def render_plan(blocks, size_mm, fabric, px_per_mm: float = 8.0, uu_per_mm: floa
     dr = ImageDraw.Draw(img)
     k = px_per_mm * ss / uu_per_mm
     wpx = max(1, round(THREAD_WIDTH_MM * px_per_mm * ss))
-    r = wpx / 2
+    r = (wpx - 1) / 2     # PIL ellipse bounds are inclusive: a wpx disc
     for b in blocks:
         col = parse_hex(b["color"]) if isinstance(b["color"], str) else b["color"]
         for path in b["paths"]:
@@ -942,7 +963,7 @@ def _coverage_at(spacing: float) -> float:
 VIEW_BLUR_MM = 1.0   # compare as seen from arm's length: rows blend at ~1 mm
 
 
-def fidelity(result: PhotoResult, render) -> dict:
+def fidelity(result: PhotoResult, render, view_blur_mm: float = VIEW_BLUR_MM) -> dict:
     """Median CIE76 Delta-E, after a VIEW_BLUR_MM blur in linear light,
     between the source, the prediction (the tone model's thread-on-fabric
     mix) and the render of the engine's plan.
@@ -961,7 +982,7 @@ def fidelity(result: PhotoResult, render) -> dict:
     R = _to_linear(np.asarray(render.convert("RGB")))
     k = R.shape[1] // W
     R = R[:H * k, :W * k].reshape(H, k, W, k, 3).mean(axis=(1, 3))
-    sig = VIEW_BLUR_MM / result.mm_per_px
+    sig = view_blur_mm / result.mm_per_px
 
     def lab(lin):
         return srgb_to_lab(_to_srgb8(gaussian_filter(lin, (sig, sig, 0))))
@@ -971,4 +992,4 @@ def fidelity(result: PhotoResult, render) -> dict:
     def med(a, b):
         return round(float(np.median(np.linalg.norm(a - b, axis=-1))), 1)
     return {"render_vs_prediction": med(r, p), "render_vs_source": med(r, s),
-            "prediction_vs_source": med(p, s), "view_blur_mm": VIEW_BLUR_MM}
+            "prediction_vs_source": med(p, s), "view_blur_mm": view_blur_mm}
