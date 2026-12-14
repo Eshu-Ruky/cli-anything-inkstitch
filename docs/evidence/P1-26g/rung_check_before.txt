@@ -1,0 +1,8 @@
+1612 letters, 4757 satins; rail misread: 7 ; rungs missing a rail: 105
+  C059-Bold_J__15.svg text0_l0_c3 [1, 6] 0
+  C059-Bold_J__8.svg text0_l0_c2 [1, 6] 0
+  C059-Bold_r_8.svg text0_l0_c3 [0, 2] 1
+  Inter-Bold_j_15.svg text0_l0_c0 [0, 3] 0
+  Inter-Bold_t_15.svg text0_l0_c2 [1, 3] 0
+  LiberationSans-Bold_j_15.svg text0_l0_c0 [0, 3] 0
+  NimbusSans-Bold_j_15.svg text0_l0_c0 [3, 0] 0

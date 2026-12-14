@@ -1,0 +1,12 @@
+1013 letters' SVG changed (besides the misread 7); sampled 100: same plan (to 0.003 mm) 97, largest move 0.0821 px
+  differs: ('Caladea-Regular_m_8.svg', False, 222, 222, 0.016)
+  differs: ('LiberationSerif-Regular_k_8.svg', False, 131, 131, 0.018)
+  differs: ('Lora[wght]_Z__15.svg', False, 287, 287, 0.0821)
+misread 7:
+   ('C059-Bold_J__15.svg', False, 260, 257, None)
+   ('C059-Bold_J__8.svg', False, 155, 153, None)
+   ('C059-Bold_r_8.svg', False, 109, 120, None)
+   ('Inter-Bold_j_15.svg', False, 155, 150, None)
+   ('Inter-Bold_t_15.svg', False, 149, 155, None)
+   ('LiberationSans-Bold_j_15.svg', False, 153, 151, None)
+   ('NimbusSans-Bold_j_15.svg', False, 155, 148, None)

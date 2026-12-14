@@ -444,6 +444,19 @@ def run_tool_core(ctx, project_path, extension_name, ids, args, *,
         # attribute (svg/units.py has the measured details) — bake it so raw
         # path data equals effective geometry for every downstream reader
         baked = bake_transforms(new_tree)
+        if extension_name == "auto_satin":
+            # auto_satin's satin cut drops a column's end piece or leaves a rung read as a rail
+            # (lib/elements/satin_column.py SatinColumn.split / _add_rung / rail_indices); rewrite
+            # those pieces from their source columns, keeping the engine's route (P1-26g)
+            import copy
+            from cli_anything_inkstitch.svg.route_repair import repair_routed_satins
+            from cli_anything_inkstitch.svg.units import mm_per_user_unit
+            given = copy.deepcopy(_tree)
+            bake_transforms(given)
+            fixed = repair_routed_satins(given, new_tree,
+                                         0.1 / mm_per_user_unit(new_tree.getroot()))
+            if any(fixed.get(k) for k in ("rebuilt", "extended", "unrepaired")):
+                extra_payload["route_repair"] = fixed
         # refuse silently-rescaled output before it reaches the document —
         # see _SCALE_GUARD for the measured engine behavior this catches
         tol = _SCALE_GUARD.get(extension_name, 0.5)

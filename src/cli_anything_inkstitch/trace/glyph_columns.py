@@ -2099,7 +2099,70 @@ def satin_d_curves(column: PlannedColumn, tx, tol: float, skew_tol: float | None
         keep = [n // 2]
     d = " ".join([f"M {_fmt(left)}", f"M {_fmt(right)}"] + [f"M {_fmt(rung(k))}" for k in keep])
     new_d, _, _ = simplify_satin_d(d, tolerance=tol)
-    return new_d
+    return _rails_read_first(new_d, tol) or satin_d(column, tx)
+
+
+def _rails_read_first(d: str, margin: float) -> str | None:
+    """`d` (two rails, then rungs) made so the engine reads its first two subpaths as the rails, or
+    None if it can't be. The engine's reader lib/elements/satin_column.py `rail_indices` counts
+    crossings (shapely `intersects`): a rung that misses a rail crosses only one other path, and
+    rungs that cross each other (a fan meeting at a rail) cross more than two, and either way it
+    falls back to the two longest subpaths, which in a short wide piece are rungs. Measured
+    (docs/evidence/P1-26g rung_check.py): 7 of 4,757 census columns were read with a rung for a rail,
+    and 105 rungs missed a rail. A rung's end within `margin` of the rail it crosses (it can miss
+    the rail as the engine flattens the curve: C059 Bold "r" 8 mm, by 0.0002 mm) is lengthened by
+    `margin`; a rung crossing a rung kept before it is dropped."""
+    import math as _m
+    import re as _re
+    from shapely.geometry import LineString
+    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
+    chunks = [c for c in _re.split(r"(?=[Mm])", d.strip()) if c.strip()]
+    if len(chunks) < 3 or any(c.lstrip()[0] == "m" for c in chunks):
+        return d
+    lines = [flatten_path(c) for c in chunks]
+    if any(len(pl) < 2 for pl in lines):
+        return None
+    ra, rb = LineString(lines[0]), LineString(lines[1])
+
+    def reach(p, q):
+        """p-q with each end that sits within margin of a rail moved margin further out."""
+        L = _m.dist(p, q) or 1e-12
+        ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+        seg = LineString([p, q])
+        a = (p[0] + ux * margin, p[1] + uy * margin)
+        b = (q[0] - ux * margin, q[1] - uy * margin)
+        inner = LineString([a, b])
+        if inner.intersects(ra) and inner.intersects(rb):
+            return [p, q], False
+        if not (seg.buffer(margin).intersects(ra) and seg.buffer(margin).intersects(rb)):
+            return [p, q], False
+        return [(p[0] - ux * margin, p[1] - uy * margin), (q[0] + ux * margin, q[1] + uy * margin)], True
+
+    rungs, changed = [], False
+    for c, pl in zip(chunks[2:], lines[2:]):
+        if len(pl) == 2:
+            pl, moved = reach(pl[0], pl[-1])
+            changed |= moved
+        rungs.append((pl, c))
+
+    def read_first(rs):
+        return bool(rs) and sorted(satin_rail_indices([lines[0], lines[1]] + [pl for pl, _ in rs])) == [0, 1]
+    kept = rungs
+    if not read_first(kept):
+        # drop the rungs that miss a rail or cross a rung kept before them
+        kept = []
+        for pl, c in rungs:
+            r = LineString(pl)
+            if r.intersects(ra) and r.intersects(rb) and \
+                    not any(r.intersects(LineString(k)) for k, _ in kept):
+                kept.append((pl, c))
+        changed = True
+        if not read_first(kept):
+            return None
+    if not changed:
+        return d
+    return " ".join(chunks[:2] + [f"M {_fmt(pl)}" if len(pl) == 2 else c for pl, c in kept])
 
 
 def fill_ds(contours, tx) -> list[str]:

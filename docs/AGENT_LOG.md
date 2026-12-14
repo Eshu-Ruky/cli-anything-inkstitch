@@ -1657,6 +1657,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Follow-up tasks added to ROADMAP: P1-26g (auto_satin shortens or extends a few letters; the drift check rightly refuses them)
 - Needs Ruky to test on a machine?: no (whether a lock in a 1 mm serif shows is a sew-out question, if it ever matters)
 
+### P1-26g — auto_satin's cut drops a column's tip or sews a rung as a rail; repaired
+- Date / agent: 2026-12-14 / Claude Code (thread "Fix shape-changing letter routing")
+- Branch / PR: `claude/project-thread-unrq0v` / PR #74
+- Status: done (follow-up P1-26h)
+- What changed: new `svg/route_repair.py repair_routed_satins`, called by `tools.run_tool_core` on every auto_satin output before the drift check: output satins matched to their source column; a piece the engine's rail rule misreads is rebuilt from the source (same cut, source rungs lengthened 0.1 mm, crossing rungs thinned, own rungs for 0/2-rung pieces), a source rail no piece covers is added to the neighbouring piece; payload `route_repair`. `svg/units.satin_rail_indices` split out of `satin_rails_d`; `_polylines_intersect` counts touches (shapely's rule). `glyph_columns._rails_read_first` (in `satin_d_curves`): rung ends within 0.05 mm of a rail lengthened, crossing rungs thinned only if the column would be misread, else `satin_d`.
+- How it was verified: engine auto_satin run from source per operation (`trace_route.py`): "Y"/"v" pieces come back None (rail under zigzag_spacing), "A"/"f"/"t" pieces read a 3x rung as a rail. Census through text-to-satin (`repair_sweep.py`): 723 routed, 21 letters repaired, 0 unrepaired, 0 refused, 0 errors; every repaired letter judged with the engine's own `SatinColumn.rails` (`engine_check.py`): before 14 letters with a misread piece and 21 with 0.5-9.3 mm of rail unsewn, after 0 and 0. Planned columns (`rung_check.py`, engine from source): 7 misread / 105 rungs missing a rail -> 0 / 11; 100 of the 1,013 rewritten letters planned both ways with the binary: same counts, 97 identical to 0.003 mm, max 0.02 mm. Whole letters looked at (images/five_letters.png, misread_columns.png). tests/test_route_repair.py (unit + engine differentials: Lora "Y" tip, C059 "f" hook, crossing-rung X). Full suite (`pytest -n auto`): all passed except the known `TestP810cEngine::test_travel_split_reaches_the_engine` (855 vs 859 + 40 mm, fails on main in this container too). Evidence docs/evidence/P1-26g.
+- Lessons / gotchas for future agents: run an engine extension from source (`scripts/setup_engine_source.sh`) to see what each step returns; the binary only shows the result. A tolerance check (5 % extent) shows the worst cases of a fault; sweep for the fault itself (5 seen, 21 real). The engine reads rails by shapely crossings on its own flattening: give rungs margin.
+- Follow-up tasks added to ROADMAP: P1-26h (C059 "J" ball planned as a fan onto a one-node rail)
+- Needs Ruky to test on a machine?: no
+
 ### M-1 — test suite speed: parallel runs, `--fast`, parallel census, font cache
 - Date / agent: 2026-12-13 / Claude Code (thread "Speed up the test suite")
 - Branch / PR: `claude/project-thread-kuexpf` / PR #72
