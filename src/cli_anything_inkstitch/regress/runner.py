@@ -29,10 +29,14 @@ def _invoke(args: list[str]) -> dict:
     if r.exit_code:
         raise RuntimeError(f"{' '.join(args[:4])} failed (exit {r.exit_code}): "
                            f"{(out or '')[-400:]} {r.exception!r}")
+    if "--json" not in args:
+        return {}                      # a command run for its side effect (document open)
     try:
-        return json.loads(out) if out.strip().startswith(("{", "[")) else {}
-    except ValueError:
-        return {}
+        return json.loads(out)
+    except ValueError as e:
+        # a --json command whose output does not parse is a broken run, not an empty report
+        # (M-4d / B9: this used to come back as {} and the case "passed" with no letters)
+        raise RuntimeError(f"{' '.join(args[:4])} printed non-JSON output: {(out or '')[-400:]!r}") from e
 
 
 def _plan(case: Case, work: Path) -> dict:

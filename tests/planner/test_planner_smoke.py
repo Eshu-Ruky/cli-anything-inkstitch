@@ -21,6 +21,11 @@ PLANNER = Path(__file__).resolve().parents[2] / "src" / "cli_anything_inkstitch"
 
 # Every name the original package's code and tests use from these modules (an AST scan of its src and
 # tests at the move, 2026-11-11). Renaming or removing one breaks it.
+# Thirteen of them (~310 lines) have no caller in this repository, only in stitchpilot: columns
+# sewing_order, svg_word_columns, plan_letter_extras, check_letter_order, ring_overlaps,
+# sewn_closeups; ring_seam seam_angle, object_run, recover_ring, ring_pairs, seam_density;
+# art_columns plan_groups, screen_pairs. They are kept (M-4d, B9 decision 2026-12-14): nothing here
+# can tell whether stitchpilot still imports them, and dropping them later is one commit.
 PUBLIC = {
     "columns": "BUILTIN CAP_DEPTH_MM CAP_OVERHANG_MM Column DEFAULT_SPACING_MM GAP_MIN_WIDTH_MM Letter "
                "PULL_IN_SHARE RING_OVERLAP_MM SPACING_FLOOR_MM Stroke _arc _crossed_pairs _uncross "

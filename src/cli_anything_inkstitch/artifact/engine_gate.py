@@ -35,6 +35,13 @@ ENGINE_CHECK_VERSION = 2
 
 # -- thresholds (mm) -----------------------------------------------------------
 
+# These overlap lint.py's jump_untrimmed (limits longest_jump, 12.1 mm) and stitch_long (machine
+# longest_stitch, 12.0 mm) on purpose and keep their own names (M-4d, B5 decision 2026-12-14):
+# the gate judges what shows on a delivered design (a float you can see, from collapse_len up),
+# lint judges what a machine or shop limit refuses. One threshold for both would either flag
+# every hidden 3 mm travel in lint or let 3-12 mm floats through the delivery gate. fixes.py
+# maps both names.
+
 # An untrimmed needle-up move leaves a thread float between the two points. Short
 # ones are hidden under later stitching; ~3 mm is the engine's own collapse
 # length (default collapse_len_mm), below which it does not bother to trim.

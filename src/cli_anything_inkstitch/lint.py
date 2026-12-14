@@ -46,7 +46,9 @@ P9-2d (thresholds from the shop limits file, limits.py):
 * covered      — a fill or satin entirely under later covering elements
                  (wasted stitches; overlap.py's coverage rules).
 * jump_untrimmed — a needle-up move longer than longest_jump with no cut
-                 before it (plan_audit.py, CSV command stream).
+                 before it (plan_audit.py, CSV command stream). The delivery
+                 gate's untrimmed_travel is the stricter visible-float check
+                 (see the note at engine_gate.py's thresholds, M-4d B5).
 * piece_short  — thread between two cuts spanning less than shortest_piece.
 * travel_in_sight (P9-2e) — a stitched-through connector or a travel run
                  lying on earlier stitching and not covered later
