@@ -661,9 +661,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
     # -- design surface (editor page, design model, previews, gate) -----------
 
     def _handle_editor_page(self, key: str) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         html = _load_editor_html(key)
         body = html.encode("utf-8")
@@ -674,17 +673,15 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _handle_design(self, key: str) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import read_design
         self._json(read_design(session["file"]))
 
     def _handle_edit(self, key: str, body: dict) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import apply_edits
         result = apply_edits(session["file"], body.get("ops") or [])
@@ -692,9 +689,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         self._json(result)
 
     def _handle_history_step(self, key: str, *, redo: bool) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import apply_history_step
         result = apply_history_step(session["file"], redo=redo)
@@ -703,9 +699,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         self._json(result)
 
     def _handle_preview(self, key: str, params: dict) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import stitch_plan_svg
         svg = stitch_plan_svg(session["file"])
@@ -718,9 +713,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
     def _handle_route(self, key: str) -> None:
         """Entry/exit points per satin column for the editor's Entry/Exit
         overlay (green = start, red = end, jumps flagged). Read-only."""
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import route_plan
         self._json(route_plan(session["file"]))
@@ -743,9 +737,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
             self._json({"palettes": list_palettes()})
 
     def _handle_history(self, key: str) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import history_entries
         self._json(history_entries(session["file"]))
@@ -755,9 +748,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         button).  Same engine invocation as `export file`: the binary's
         `output` extension (engine reader lib/output.py / lib/extensions);
         format defaults to the project's machine target."""
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         import json as _json
         from pathlib import Path as _Path
@@ -843,10 +835,18 @@ class ArtifactHandler(BaseHTTPRequestHandler):
 
     # -- checkpoints (durable flagged states; checkpoints.py) --------------------
 
-    def _session_file(self, key: str) -> str | None:
+    def _session_or_404(self, key: str):
+        """The session for `key`, or None after answering 404 (one copy of
+        the lookup the handlers each spelled out)."""
         session = self.state.store.find_by_key(key)
         if not session:
             self._json({"error": "session not found"}, 404)
+            return None
+        return session
+
+    def _session_file(self, key: str) -> str | None:
+        session = self._session_or_404(key)
+        if session is None:
             return None
         return session["file"]
 
@@ -914,9 +914,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _handle_stitches(self, key: str, query: dict | None = None) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import stitch_sequence
         # ?exclude=id1,id2 — plan WITHOUT those elements (Layers eye toggles:
@@ -929,9 +928,8 @@ class ArtifactHandler(BaseHTTPRequestHandler):
                                    exclude=sorted(exclude) or None))
 
     def _handle_gate(self, key: str) -> None:
-        session = self.state.store.find_by_key(key)
-        if not session:
-            self._json({"error": "session not found"}, 404)
+        session = self._session_or_404(key)
+        if session is None:
             return
         from cli_anything_inkstitch.artifact.gate import run_gate
         self._json(run_gate(session["file"]))
