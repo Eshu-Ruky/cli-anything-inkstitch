@@ -689,13 +689,15 @@ class TestP810cEngine:
         assert off > on + 50
 
     def test_travel_split_reaches_the_engine(self, tmp_path, monkeypatch):
-        # P8-10d's turn split cuts ALEXANDER at the same places: judge the
-        # travel rule alone
+        # P8-10d's turn split and P8-10e's corner split cut ALEXANDER at the
+        # same places (with the corner split on, this pair measured 859 vs
+        # 855 mm: no signal left to judge): judge the travel rule alone
         monkeypatch.setattr(mi, "_split_at_turns", lambda rows, turns: [rows])
+        monkeypatch.setattr(mi, "SPLIT_CORNERS", False)
         on, _t = self._both_ways(ALEXANDER, tmp_path, "on")
         monkeypatch.setattr(mi, "BREAK_STEP_SPACINGS", 1e9)
         off, _t = self._both_ways(ALEXANDER, tmp_path, "off")
-        # measured 840 mm with the rule, 917 without
+        # measured 846 mm with the rule, 921 without (P8-10c: 840 vs 917)
         assert off > on + 40
 
 

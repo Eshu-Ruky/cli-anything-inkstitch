@@ -77,3 +77,49 @@ jobs:
 
       - name: Run tests
         run: pytest -v -n auto
+
+  test-engine:
+    # The jobs above have no Ink/Stitch binary, so every engine-backed test
+    # (the `discover() is None` skipif ones: behavioural proof, CLAUDE.md
+    # rule 3) skips there. A rule that stops reaching the engine then passes
+    # CI unseen: P8-10e's corner split took over the cuts P8-10c's travel
+    # split test was judged on, and the test failed in every container for
+    # 7 merges while CI stayed green. This job installs the release CI pins.
+    name: pytest (engine, py3.12)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout inkstitch source for schema extractor
+        uses: actions/checkout@v4
+        with:
+          repository: inkstitch/inkstitch
+          ref: v3.3.0
+          path: inkstitch
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Install URW base fonts (C059 Bold for tests/test_pinch_clamp.py)
+        run: (sudo apt-get update -q && sudo apt-get install -y --no-install-recommends fonts-urw-base35) || true
+
+      - name: Install Ink/Stitch 3.3.0
+        run: |
+          mkdir -p "$HOME/.config/inkscape/extensions"
+          curl -sSL https://github.com/inkstitch/inkstitch/releases/download/v3.3.0/inkstitch-3.3.0-linux-x86_64.tar.xz \
+            | tar -xJ -C "$HOME/.config/inkscape/extensions"
+          python -c "from cli_anything_inkstitch.binary import discover; b = discover(); print(b); assert b"
+
+      - name: Run tests
+        run: pytest -n auto
