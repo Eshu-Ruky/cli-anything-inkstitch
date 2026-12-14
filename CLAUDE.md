@@ -148,6 +148,8 @@ src/cli_anything_inkstitch/
         session.py
         font.py             # Font command group (Click orchestration; pure logic lives in
                             # embroidery/ and font_format/, re-exported here for back-compat)
+        font_check.py       #   split-outs: validate/adjust-advances/set-field/align,
+        font_imports.py     #   import/import-bx-pack/import-sheet (font.py re-exports them)
         artifact.py         # Artifact command group: open/poll/reply/gate/end/stop.
                             # `poll` stdout IS the human's message — run it tracked,
                             # never `>/dev/null &` (see SKILL.md "Polling discipline")

@@ -129,3 +129,30 @@ class TestToolsFacade:
                 assert getattr(tools, name) is getattr(mod, name), (mod_name, name)
         with pytest.raises(AttributeError):
             tools.no_such_name  # noqa: B018
+
+
+class TestFontFacade:
+    """M-4f: commands/font.py was split into font_check.py and font_imports.py behind a facade."""
+
+    MOVED = {
+        "font_check": ["font_validate", "_validate_font", "font_adjust_advances", "font_set_field",
+                       "font_align"],
+        "font_imports": ["font_import", "font_import_bx_pack", "font_import_sheet", "_split_sheet"],
+    }
+
+    def test_every_command_still_registered(self):
+        from cli_anything_inkstitch.commands.font import font
+        for name in ("fonts", "batch", "suggest", "compose", "init", "add-glyph", "set-advance",
+                     "info", "remove-glyph", "import", "set-baseline", "preview", "render-test",
+                     "validate", "adjust-advances", "set-field", "import-bx-pack", "import-sheet",
+                     "align"):
+            assert name in font.commands, name
+
+    def test_moved_names_resolve_through_font(self):
+        import importlib
+
+        from cli_anything_inkstitch.commands import font
+        for mod_name, names in self.MOVED.items():
+            mod = importlib.import_module(f"cli_anything_inkstitch.commands.{mod_name}")
+            for name in names:
+                assert getattr(font, name) is getattr(mod, name), (mod_name, name)
