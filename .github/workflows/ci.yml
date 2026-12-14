@@ -86,7 +86,10 @@ jobs:
     # split test was judged on, and the test failed in every container for
     # 7 merges while CI stayed green. This job installs the release CI pins.
     name: pytest (engine, py3.12)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04, which no longer ships libraries the
+    # 3.3.0 bundle links (libxml2.so.2 among them). The suite is known to pass
+    # with this bundle on 24.04 (the dev containers).
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
@@ -119,8 +122,9 @@ jobs:
           # The bundle imports wx (lib/gui) for every extension, even headless
           # ones, and wx links the system GTK 3 / SDL2 / X11 libraries the
           # runner image does not ship: without them every engine call exits 1.
-          sudo apt-get install -y --no-install-recommends \
-            libgtk-3-0t64 libsdl2-2.0-0 libnotify4 libxtst6 libxss1 libxxf86vm1 libpulse0
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends \
+            libgtk-3-0t64 libsdl2-2.0-0 libnotify4 libxtst6 libxss1 libxxf86vm1 libpulse0 \
+            libgirepository-1.0-1 libssh-4 libwayland-server0 libxml2
           mkdir -p "$HOME/.config/inkscape/extensions"
           curl -sSL https://github.com/inkstitch/inkstitch/releases/download/v3.3.0/inkstitch-3.3.0-linux-x86_64.tar.xz \
             | tar -xJ -C "$HOME/.config/inkscape/extensions"
@@ -129,9 +133,10 @@ jobs:
       - name: Check the engine runs
         run: |
           D="$HOME/.config/inkscape/extensions/inkstitch/bin"
-          if find "$D" -name '*.so*' -exec ldd {} + 2>/dev/null | grep 'not found' | sort -u | grep .; then
-            echo "::error::Ink/Stitch bundle is missing system libraries (above)"; exit 1
-          fi
+          # report only: the bundle carries optional plugins (Ubuntu 22.04
+          # ICU, tiff, ldap...) whose libraries are missing on any 24.04 and
+          # never load; a working 24.04 install shows 13 of these
+          echo "unresolved libraries:"; find "$D" -name '*.so*' -exec ldd {} + 2>/dev/null | grep 'not found' | sort -u || true
           # one real extension call, full stderr on failure (the suite cuts it short)
           printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 37.8 37.8">' \
             '<path d="M 2,2 L 30,30" style="stroke:#000;fill:none;stroke-width:1"/></svg>' > /tmp/smoke.svg
