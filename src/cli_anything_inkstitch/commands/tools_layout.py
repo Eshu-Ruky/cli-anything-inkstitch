@@ -13,14 +13,6 @@ from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.svg.attrs import SVG_NS
 from cli_anything_inkstitch.embroidery.fabric_presets import (
     FABRICS,
-    _schema_known,
-    shape_band_width_mm,
-    SATIN_END_MAX_CUT_MM,
-    UNDERLAY_REGION_GAP_MM,
-    UNDERLAY_PEER_RATIO,
-    _median_width,
-    underlay_regions,
-    _lettering_satin_params,
 )
 from cli_anything_inkstitch.commands.tools import (
     _attach_flow_guide,
@@ -28,6 +20,8 @@ from cli_anything_inkstitch.commands.tools import (
     tools,
 )
 
+
+# ---------------------------------------------------------------- laydown (P7-5)
 
 @tools.command("laydown")
 @click.option("--project", "project_path", type=click.Path())
@@ -184,6 +178,8 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, s
         emit(ctx, payload)
 
 
+# --- P7-2 / P7-3: automatic overlaps and knockouts (embroidery/overlap.py) ---------------------
+
 def _overlap_fabric(proj, fabric):
     """--fabric, else the project's fabric context (P7-1), else standard."""
     name = fabric or ((proj.session.get("context") or {}).get("fabric")) or "standard"
@@ -275,6 +271,8 @@ def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, verif
     _overlap_run(ctx, project_path, "knockout", ids, fabric, margin_mm, dry_run,
                  verify=verify, min_area_mm2=min_area_mm2)
 
+
+# --- P7-9a: wider letter spacing for small text on pile (Ruky's gate review) -------------------
 
 def _letter_lines(root, ids=None):
     """Groups whose children are letter groups (one character each, by

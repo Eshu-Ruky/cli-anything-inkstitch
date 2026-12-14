@@ -51,7 +51,7 @@ def _run_tool(ctx, project_path, extension_name, ids, args, *, pre_process=None)
                             pre_process=pre_process))
 
 
-from cli_anything_inkstitch.engine_tools import (
+from cli_anything_inkstitch.engine_tools import (  # noqa: E402,F401  moved down (M-4 B2/B3)
     _SCALE_GUARD,
     _color_satin_underpaths,
     _normalize_new_satins,
@@ -64,7 +64,7 @@ from cli_anything_inkstitch.engine_tools import (
 )
 
 
-from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices
+from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices  # noqa: E402,F401  moved down (M-4 B2)
 
 
 def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> list:
@@ -937,7 +937,7 @@ def cleanup(ctx, project_path, fill_threshold_mm2, stroke_threshold_mm, satin_th
 
 # ---------------------------------------------------------------- lettering
 
-from cli_anything_inkstitch.embroidery.fabric_presets import (
+from cli_anything_inkstitch.embroidery.fabric_presets import (  # noqa: E402,F401  moved down (M-4 B2)
     FABRICS,
     _schema_known,
     shape_band_width_mm,
@@ -950,16 +950,7 @@ from cli_anything_inkstitch.embroidery.fabric_presets import (
 )
 
 
-from cli_anything_inkstitch.svg.path import element_d as _element_d
-
-
-# ---------------------------------------------------------------- laydown (P7-5)
-
-
-# --- P7-2 / P7-3: automatic overlaps and knockouts (embroidery/overlap.py) ---------------------
-
-
-# --- P7-9a: wider letter spacing for small text on pile (Ruky's gate review) -------------------
+from cli_anything_inkstitch.svg.path import element_d as _element_d  # noqa: E402,F401  moved down (M-4 B2)
 
 
 # -- split out (M-4 B7): command groups moved to sibling modules, re-exported here --

@@ -20,7 +20,6 @@ from cli_anything_inkstitch.embroidery.fabric_presets import (
     _schema_known,
     shape_band_width_mm,
     SATIN_END_MAX_CUT_MM,
-    UNDERLAY_REGION_GAP_MM,
     UNDERLAY_PEER_RATIO,
     _median_width,
     underlay_regions,
