@@ -66,6 +66,12 @@ def _emb_to_svg_paths(
             if hasattr(t, 'color') and t.color is not None:
                 color = "#{:06x}".format(t.color & 0xFFFFFF)
 
+        # engine readers of what is written here (CLAUDE.md rule 1):
+        #   color_sort_index        lib/lettering/font.py Font._get_color_sorted_elements / _process_trim
+        #   stroke_method           lib/elements/stroke.py Stroke.stroke_method (option "manual_stitch")
+        #   running_stitch_length_mm lib/elements/stroke.py Stroke.running_stitch_length
+        #   min_stitch_length_mm    lib/elements/element.py EmbroideryElement.min_stitch_length
+        #   min_jump_stitch_length_mm lib/elements/element.py EmbroideryElement.min_jump_stitch_length
         el = etree.Element(f"{{{SVG_NS}}}path")
         el.set("d", d)
         el.set("style", f"fill:none;stroke:{color};stroke-width:1")
@@ -80,13 +86,23 @@ def _emb_to_svg_paths(
         el.set("id", f"path_{secrets.token_hex(4)}")
         elements.append(el)
 
-    for x, y, cmd in pattern.stitches:
+    # the command is the low byte (pyembroidery COMMAND_MASK; the high bits
+    # carry thread/needle numbers): an unmasked NEEDLE_SET never matched, and
+    # STOP did not end a path either, so the thread ran across them
+    MASK = pyembroidery.COMMAND_MASK
+    STOP, NEEDLE_SET = pyembroidery.STOP, pyembroidery.NEEDLE_SET
+    stitched = False
+    for x, y, raw in pattern.stitches:
+        cmd = raw & MASK
         if cmd == STITCH:
             current.append((x, y))
-        elif cmd in (TRIM, COLOR_CHANGE, END) or (manual and cmd == pyembroidery.JUMP):
+            stitched = True
+        elif cmd in (TRIM, COLOR_CHANGE, NEEDLE_SET, STOP, END) or (manual and cmd == pyembroidery.JUMP):
             _flush(current, color_idx)
             current = []
-            if cmd == COLOR_CHANGE:
+            # a colour change, or a needle change after stitching (a leading
+            # NEEDLE_SET picks the first thread, it changes nothing)
+            if cmd == COLOR_CHANGE or (cmd == NEEDLE_SET and stitched):
                 color_idx += 1
 
     _flush(current, color_idx)
@@ -123,7 +139,7 @@ def _visual_baseline_y(pattern, expected_height_svg: float) -> float:
     """
     import pyembroidery
     ys = [sy * _DST_TO_SVG for _, sy, cmd in pattern.stitches
-          if cmd == pyembroidery.STITCH]
+          if (cmd & pyembroidery.COMMAND_MASK) == pyembroidery.STITCH]
     if not ys:
         return 0.0
     bbox_bottom = max(ys)
@@ -157,7 +173,6 @@ def _detect_exit_advance(pattern, step_threshold_pct: float = 0.30, bins: int = 
         return 0.0
 
     xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
     lo_x, hi_x = min(xs), max(xs)
     span = hi_x - lo_x
     if span < 1.0:

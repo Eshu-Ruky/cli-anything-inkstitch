@@ -5,7 +5,9 @@ render skips the ~1.1-1.5 s process start + imports. Bodo 2026-11-21 for Bob's s
   python warm_worker.py serve tcp:HOST:PORT   # same protocol over TCP (Tailscale only); needs INKSTITCH_WARM_TOKEN,
                                               # and each request then carries "token" and the SVG itself ("svg_text")
       request:  {"extension": "stitch_plan_preview", "args": ["--foo=1", "--id=x"], "svg": "/path/file.svg"}
-      response: 4-byte big-endian length + payload (the extension's stdout bytes), or length 0xFFFFFFFF + error text
+      response: 4-byte big-endian length + payload (the extension's stdout bytes), then 4-byte length + the
+                engine's stderr and a 4-byte signed exit code (clients from before this read only the payload);
+                or length 0xFFFFFFFF + error text
   python warm_worker.py bench SVG [N]         # time N in-process runs of stitch_plan_preview
 
 Setup (VPS, 2026-11-21): Ink/Stitch v3.3.0 source in ~/code/ext/inkstitch; a uv venv at
@@ -282,6 +284,27 @@ def _command_lines(plan, svg, metadata):
                       for i, (x, y, c) in enumerate(captured['p'].stitches)).encode()
 
 
+class _Ran(bytes):
+    """run()'s output, carrying what the binary path reports beside stdout: the engine's stderr
+    (inkstitch.py: inkex.errormsg, where it says why it did nothing) and its exit code. Swallowing
+    both made a warm call look like success where the binary raised BinaryError."""
+    stderr = ''
+    exit_code = 0
+
+
+def _exit_code(e):
+    code = e.code
+    if code is None:
+        return 0
+    return code if isinstance(code, int) else 1
+
+
+def _ran(data, err, code):
+    r = _Ran(data)
+    r.stderr, r.exit_code = err, code
+    return r
+
+
 def run(extension, args, svg):
     if extension == 'element_map':
         # P9-2h: export + which element each stitch came from (engine_trace.py); args: --format=FMT, --id=ID
@@ -292,30 +315,40 @@ def run(extension, args, svg):
     if extension == 'editor_plan':
         cls = _editor_plan_class()
         out = io.BytesIO()
+        code = 0
         with LOCK:
-            ext = cls()
+            err, saved_err = io.StringIO(), sys.stderr
+            sys.stderr = err
             try:
-                ext.run(args=list(args) + [svg], output=out)
-            except SystemExit:
-                pass
+                ext = cls()
+                try:
+                    ext.run(args=list(args) + [svg], output=out)
+                except SystemExit as e:
+                    code = _exit_code(e)
+            finally:
+                sys.stderr = saved_err
         plan = out.getvalue(); csv = getattr(ext, '_editor_csv', b'')
-        return struct.pack('>I', len(plan)) + plan + csv
+        return _ran(struct.pack('>I', len(plan)) + plan + csv, err.getvalue(), code)
     cls = getattr(extensions, extension.title().replace('_', ''))
     out = io.BytesIO()
+    code = 0
     with LOCK:
         # some extensions (output: the machine file) write to sys.stdout.buffer instead of inkex's output stream
         raw = _Keep(); saved = sys.stdout
+        err, saved_err = io.StringIO(), sys.stderr
         sys.stdout = io.TextIOWrapper(raw, encoding='utf-8', write_through=True)
+        sys.stderr = err       # inkex.errormsg: the engine's reasons (engine_output.py reads them)
         try:
             ext = cls()
             try:
                 ext.run(args=list(args) + [svg], output=out)
-            except SystemExit:
-                pass
+            except SystemExit as e:
+                code = _exit_code(e)
             sys.stdout.flush()
         finally:
             sys.stdout = saved
-    return out.getvalue() + raw.getvalue()
+            sys.stderr = saved_err
+    return _ran(out.getvalue() + raw.getvalue(), err.getvalue(), code)
 
 
 def serve(path, workers=int(os.environ.get('INKSTITCH_WARM_WORKERS', '2'))):
@@ -354,14 +387,23 @@ def serve(path, workers=int(os.environ.get('INKSTITCH_WARM_WORKERS', '2'))):
 def _accept_loop(s):
     while True:
         conn, _ = s.accept()
-        handle(conn)      # one request at a time per process
+        try:
+            handle(conn)      # one request at a time per process
+        except Exception:     # noqa: BLE001 - one bad request must not kill the worker
+            traceback.print_exc()
 
 
 def handle(conn):
     import hmac, tempfile
     try:
         f = conn.makefile('rb')
-        req = json.loads(f.readline())
+        try:
+            req = json.loads(f.readline())
+            if not isinstance(req, dict):
+                raise ValueError('request is not an object')
+        except ValueError:
+            conn.sendall(struct.pack('>I', 0xFFFFFFFF) + b'bad request')
+            return
         want = os.environ.get('INKSTITCH_WARM_TOKEN')
         if conn.family == socket.AF_INET and not (want and hmac.compare_digest(str(req.get('token', '')), want)):
             conn.sendall(struct.pack('>I', 0xFFFFFFFF) + b'bad token')
@@ -376,7 +418,11 @@ def handle(conn):
                     data = run(req['extension'], req.get('args', []), svg)
             else:
                 data = run(req['extension'], req.get('args', []), req['svg'])
-            conn.sendall(struct.pack('>I', len(data)) + data)
+            # frame: data, then (newer clients read it; older ones stop after data) the engine's stderr
+            # and exit code, as the binary path reports them
+            err = (getattr(data, 'stderr', '') or '').encode('utf-8', 'replace')
+            conn.sendall(struct.pack('>I', len(data)) + bytes(data) + struct.pack('>I', len(err)) + err
+                         + struct.pack('>i', getattr(data, 'exit_code', 0)))
         except Exception:
             err = traceback.format_exc().encode()
             conn.sendall(struct.pack('>I', 0xFFFFFFFF) + err)

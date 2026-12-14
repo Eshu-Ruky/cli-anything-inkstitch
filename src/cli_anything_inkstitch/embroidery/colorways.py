@@ -42,7 +42,7 @@ def _source_of(tree, use):
 
 def _node_props(elem) -> list[str]:
     """Stitched color properties of one node, in the engine's order."""
-    from cli_anything_inkstitch.svg.attrs import get_inkstitch, parse_bool
+    from cli_anything_inkstitch.svg.attrs import engine_bool, get_inkstitch
     from cli_anything_inkstitch.svg.elements import has_fill, has_stroke
     props = []
     if has_fill(elem):
@@ -50,7 +50,7 @@ def _node_props(elem) -> list[str]:
     if has_stroke(elem):
         props.append("stroke")
     sf = get_inkstitch(elem, "stroke_first")
-    if sf is not None and parse_bool(sf):
+    if sf is not None and engine_bool(sf):
         props.reverse()
     return props
 

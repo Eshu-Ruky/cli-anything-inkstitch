@@ -28,6 +28,35 @@ import re
 
 from lxml import etree
 
+
+def apply_engine_removals(tree, cleanup_stdout) -> list[str]:
+    """Remove from `tree` the elements the engine's Cleanup removed, and
+    return their ids (sorted).
+
+    Only WHICH elements Cleanup dropped is taken (lib/extensions/cleanup.py
+    Cleanup.effect deletes nodes and changes nothing else), never its whole
+    document: that output also rewrites <metadata> (its own
+    inkstitch_svg_version beside ours), and swapping it in changed an imported
+    design's stitch count by 25%."""
+    root = tree.getroot() if hasattr(tree, "getroot") else tree
+    if not cleanup_stdout:
+        return []
+    ids_before = {e.get("id") for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
+    ids_after = {e.get("id") for e in etree.fromstring(cleanup_stdout).iter()
+                 if isinstance(e.tag, str) and e.get("id")}
+    removed = sorted(i for i in ids_before - ids_after if i)
+    for i in removed:
+        el = root.find(f".//*[@id='{i}']")
+        if el is not None and el.getparent() is not None:
+            el.getparent().remove(el)
+    # an id-less path with no `d` can't be matched by id; Cleanup always
+    # removes those (its `.//svg:path[@d='' or not(@d)]` xpath)
+    for el in root.xpath(".//svg:path[(@d='' or not(@d)) and not(@id)]",
+                         namespaces={"svg": "http://www.w3.org/2000/svg"}):
+        el.getparent().remove(el)
+    return removed
+
+
 _HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _PAINT = ("fill", "stroke")
 

@@ -128,9 +128,9 @@ def describe(ctx, project_path, svg_id, neighbors):
         doc_context = proj.session.get("context") or {}
 
         # P4-3: satin, split satin or fill, from each satin's widths
-        from cli_anything_inkstitch.artifact.gate import mm_per_unit
+        from cli_anything_inkstitch.svg.units import mm_per_user_unit
         from cli_anything_inkstitch.embroidery.wide_shapes import satin_advice
-        mm_uu = mm_per_unit(root.get("width"), root.get("viewBox"))
+        mm_uu = mm_per_user_unit(root)
 
         def _advice(e):
             if classify(e) != "satin_column":
@@ -197,7 +197,7 @@ def delete(ctx, project_path, svg_id):
         elem = require_id(tree, svg_id)
         parent = elem.getparent()
         if parent is None:
-            raise UserError(f"cannot delete root element")
+            raise UserError("cannot delete root element")
         index = list(parent).index(elem)
         before_xml = etree.tostring(elem).decode()
         parent.remove(elem)

@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 
 import click
+
+from cli_anything_inkstitch.export_knockout import knockout_options, wanted
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
@@ -76,11 +78,12 @@ def _field(session_hoop: dict, hoop: str | None, margin_mm: float) -> tuple[floa
 @click.option("--format", "fmts", multiple=True,
               help="Also export each hooping in this machine format (repeatable).")
 @click.option("--dry-run", is_flag=True, help="Plan only: report the hoopings, cut nothing.")
+@knockout_options
 @click.pass_context
 def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_overlap_mm,
               fill_seam_overlap_mm, seam_stagger_mm, stagger_band_mm, parallel_band_mm,
               mark_mm, mark_color,
-              fmts, dry_run):
+              fmts, dry_run, knockout="true", overlay=False):
     """Plan the hoopings, cut the objects no hooping can hold, write one SVG
     (and machine file) per hooping with alignment marks.
 
@@ -183,7 +186,8 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
             row["svg"] = str(svg_path)
             row["files"] = []
             for fmt in fmts:
-                row["files"].append(_export(binary, str(svg_path), fmt, fw, fh))
+                row["files"].append(_export(binary, str(svg_path), fmt, fw, fh,
+                                            session=proj.session if wanted(knockout, overlay) else None))
         bad = [f"hoop {r['hoop']} .{x['format']}" for r in rows for x in r["files"]
                if not x["fits_field"]]
         if bad:
@@ -193,7 +197,8 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
         emit(ctx, result)
 
 
-def _export(binary, svg_path: str, fmt: str, fw: float, fh: float) -> dict:
+def _export(binary, svg_path: str, fmt: str, fw: float, fh: float, *,
+            session: dict | None = None) -> dict:
     """Export one hooping with the engine and judge the file, not the exit
     code (engine_output.py): decoded, its stitches must lie inside the
     sewing field around the origin (lib/output.py writes coordinates
@@ -203,8 +208,27 @@ def _export(binary, svg_path: str, fmt: str, fw: float, fh: float) -> dict:
         check_machine_file,
         decode_machine_file,
     )
-    stdout, stderr = run_extension_full(binary, "output", svg_path, args={"format": fmt},
-                                        capture_stdout=True)
+    import tempfile
+
+    from lxml import etree
+    engine_path = svg_path
+    td = None
+    if session is not None:
+        # the automatic fill knockout on the copy the engine sews, as
+        # `export file` does (export_knockout.py); hoop_N.svg stays as cut
+        from cli_anything_inkstitch.export_knockout import apply_knockouts
+        tree = etree.parse(svg_path)
+        if apply_knockouts(tree, session)["changes"]:
+            td = tempfile.mkdtemp(prefix="hoop-knockout-")
+            engine_path = str(Path(td) / Path(svg_path).name)
+            tree.write(engine_path, xml_declaration=True, encoding="utf-8")
+    try:
+        stdout, stderr = run_extension_full(binary, "output", engine_path, args={"format": fmt},
+                                            capture_stdout=True)
+    finally:
+        if td:
+            import shutil
+            shutil.rmtree(td, ignore_errors=True)
     check_machine_file(stdout, fmt, stderr)
     path = str(Path(svg_path).with_suffix(f".{fmt}"))
     Path(path).write_bytes(stdout)

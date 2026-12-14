@@ -101,6 +101,21 @@ def parse_bool(value: str) -> bool:
     raise ValueError(f"cannot parse boolean: {value!r}")
 
 
+# The engine's boolean reader: lib/elements/element.py
+# EmbroideryElement.get_boolean_param — a value is true when its lowercase is
+# one of these, anything else (and absent) is false. Readers that matched only
+# "true" disagreed with the engine on "1", "yes", "t" (a satin_column="1" is a
+# satin to the engine and was a plain path to trims, branching, route repair).
+ENGINE_TRUE = ("yes", "y", "true", "t", "1")
+
+
+def engine_bool(value) -> bool:
+    """A param value as the engine reads it (get_boolean_param)."""
+    if isinstance(value, bool):
+        return value
+    return bool(value) and str(value).lower() in ENGINE_TRUE
+
+
 def ensure_inkstitch_namespace(tree_or_root) -> bool:
     """Ensure the SVG root carries `xmlns:inkstitch`.
 

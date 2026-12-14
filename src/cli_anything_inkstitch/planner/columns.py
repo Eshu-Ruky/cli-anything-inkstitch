@@ -165,6 +165,19 @@ class Letter:
 
 # ---------------------------------------------------------------- fonts
 
+
+# planner/ is self-contained (tests/planner/test_planner_smoke.py), so it keeps
+# its own copy of engine_output.read_machine_file: JEF needs these read
+# settings or pyembroidery invents a trim per long satin stitch
+# (engine_output.JEF_READ_SETTINGS, P1-5). Keep the two in step.
+_JEF_READ_SETTINGS = {"trims": True, "trim_at": 3, "trim_distance": None}
+
+
+def _read_machine_file(path):
+    import pyembroidery
+    ext = str(path).rsplit(".", 1)[-1].lower()
+    return pyembroidery.read(str(path), _JEF_READ_SETTINGS if ext == "jef" else None)
+
 def find_font_file(name: str, dirs: list[Path] | None = None) -> Path:
     """The TTF/OTF whose full name (or family + style) is `name`, e.g. "Lato Black"."""
     from fontTools.ttLib import TTFont
@@ -1708,7 +1721,7 @@ def sewing_runs(path: str | Path, letters: list[Letter], at: tuple[float, float]
     from shapely.geometry import MultiLineString, Point
     from shapely.strtree import STRtree
 
-    p = pyembroidery.read(str(path))
+    p = _read_machine_file(path)
     a = np.array([(x / 10.0, -y / 10.0) for x, y, c in p.stitches if (c & pyembroidery.COMMAND_MASK) == pyembroidery.STITCH])
     x0, y0, x1, y1 = word_box(letters)
     if at is None:
@@ -1911,7 +1924,7 @@ def _satin_points(path, letters: list[Letter], at):
     from shapely.geometry import Point
     from shapely.strtree import STRtree
 
-    p = pyembroidery.read(str(path))
+    p = _read_machine_file(path)
     pts = [(x / 10.0, -y / 10.0) for x, y, c in p.stitches if (c & pyembroidery.COMMAND_MASK) == pyembroidery.STITCH]
     if not pts:
         raise ValueError(f"{path} has no stitches")
@@ -2078,7 +2091,7 @@ def sewn_closeups(path: str | Path, letters: list[Letter], at, out_dir: str | Pa
     import pyembroidery
     from PIL import Image, ImageDraw
 
-    p = pyembroidery.read(str(path))
+    p = _read_machine_file(path)
     raw = [(x / 10.0, -y / 10.0, c & pyembroidery.COMMAND_MASK) for x, y, c in p.stitches]
     a = np.array([(x, y) for x, y, _ in raw])
     x0, y0, x1, y1 = word_box(letters)

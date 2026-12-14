@@ -44,6 +44,7 @@ left outward, then the units to its right outward.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import re
 
@@ -74,7 +75,7 @@ def paints(elem) -> list[str]:
         out.append(_paint(elem, "fill"))
     if has_stroke(elem):
         out.append(_paint(elem, "stroke"))
-    if (elem.get(f"{{{INK_NS}}}stroke_first") or "").lower() == "true":
+    if engine_bool(elem.get(f"{{{INK_NS}}}stroke_first")):
         out.reverse()
     return out
 
@@ -261,7 +262,7 @@ def _last_leaf(u):
 
 def _trimmed(u) -> bool:
     leaf = _last_leaf(u)
-    return leaf is not None and (leaf.get(TRIM) or "").lower() == "true"
+    return leaf is not None and engine_bool(leaf.get(TRIM))
 
 
 def _set_trim(u, on: bool) -> bool:

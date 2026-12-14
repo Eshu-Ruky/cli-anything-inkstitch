@@ -74,10 +74,6 @@ def _reverse_seg(seg: Seg) -> Seg:
     return ("C", seg[4], seg[3], seg[2], seg[1])
 
 
-def _seg_end(seg: Seg) -> Point:
-    return seg[-1]
-
-
 def _seg_point(seg: Seg, t: float) -> Point:
     if seg[0] == "L":
         return _lerp(seg[1], seg[2], t)

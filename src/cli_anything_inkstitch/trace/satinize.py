@@ -26,7 +26,6 @@ Engine contract (readers cited):
 from __future__ import annotations
 
 import math
-from collections import deque
 
 # 8-neighborhood in Zhang-Suen order P2..P9 (N, NE, E, SE, S, SW, W, NW)
 _ZS = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
@@ -452,7 +451,8 @@ def simplify_satin_d(d: str, tolerance: float = 0.5):
     if _POLYLINE_RE_TOKEN is None:
         _POLYLINE_RE_TOKEN = re.compile(
             r"[A-DF-Za-df-z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
-    subs = [c for c in re.split(r"(?=[Mm])", d.strip()) if c.strip()]
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    subs = split_subpaths(d)
     if len(subs) <= 2:
         return d, 0, 0
 

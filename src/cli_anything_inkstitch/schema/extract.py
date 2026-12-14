@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from cli_anything_inkstitch.schema.bootstrap import STITCH_TYPES as BOOTSTRAP_TYPES
-from cli_anything_inkstitch.schema.bootstrap import PARAM_TABLE_KEYS, VISUAL_COMMANDS, usual_range
+from cli_anything_inkstitch.schema.bootstrap import PARAM_TABLE_KEYS, load_command_table, usual_range
 
 # ---- inkstitch source resolution ------------------------------------------------
 
@@ -638,7 +638,7 @@ def assemble_schema(classes: dict[str, dict], version: str) -> dict:
         "fill_method_default": fill_default,
         "stitch_types": stitch_types,
         "extensions": {},
-        "commands": VISUAL_COMMANDS,
+        "commands": load_command_table(),   # replaced by extract_commands below
         "machine_formats": [],
         "source": {
             "kind": "ast-extract",
@@ -653,9 +653,10 @@ def extract_commands(source_root: Path) -> list[dict] | None:
     lib/commands.py. Returns None when the file can't be parsed — the caller
     keeps the bootstrap list rather than shipping an empty one.
 
-    The bootstrap list predates this and contained invented names
-    (fill_start/fill_end); the engine's actual commands are starting_point/
-    ending_point/etc.
+    The hand list this replaced contained invented names (fill_start/
+    fill_end); the engine's actual commands are starting_point/ending_point/
+    etc. The result is shipped as schema/engine_commands.json
+    (write_command_table) for installs with no source checkout.
     """
     path = Path(source_root) / "lib" / "commands.py"
     if not path.is_file():
@@ -963,6 +964,23 @@ def warning_owner_table(source_root: Path, version: str | None = None) -> dict:
         "generated_by": "cli-anything-inkstitch schema extract --write-clamp-table",
         "messages": extract_warning_owners(source_root),
     }
+
+
+def write_command_table(source_root: Path, path: Path | None = None) -> Path | None:
+    """Ship the mined command registry (extract_commands) as
+    schema/engine_commands.json, read by bootstrap.load_command_table."""
+    from cli_anything_inkstitch.schema.bootstrap import COMMAND_TABLE_PATH
+    commands = extract_commands(source_root)
+    if not commands:
+        return None
+    path = path or COMMAND_TABLE_PATH
+    path.write_text(json.dumps({
+        "inkstitch_version": detect_inkstitch_version(source_root),
+        "generated_by": "cli-anything-inkstitch schema extract --write-clamp-table",
+        "source": "lib/commands.py COMMANDS, OBJECT/LAYER/GLOBAL_COMMANDS",
+        "commands": commands,
+    }, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def write_warning_owner_table(source_root: Path, path: Path | None = None) -> Path:

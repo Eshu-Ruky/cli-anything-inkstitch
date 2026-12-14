@@ -76,11 +76,8 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
                 mapping, merges = S.merge_plan(before["_thread_list"], n_threads)
                 changed = S.recolor(work.getroot(), mapping)
                 steps["threads"] = {"merges": merges, "elements_recolored": len(changed)}
-                from cli_anything_inkstitch.svg.document import get_inkstitch_metadata
-                try:
-                    collapse = float(get_inkstitch_metadata(work, "collapse_len_mm") or 3.0)
-                except (TypeError, ValueError):
-                    collapse = 3.0
+                from cli_anything_inkstitch.svg.document import collapse_len_mm
+                collapse = collapse_len_mm(work)
                 joins = S.new_connections(before["_block_ends"], mapping, collapse)
                 if joins:
                     steps["threads"]["new_connections"] = joins
@@ -100,7 +97,6 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
                 save_svg(work, str(scratch))
 
             if not no_cleanup:
-                ids_before = {e.get("id") for e in work.getroot().iter() if e.get("id")}
                 args = {"rm_fill": "true", "rm_stroke": "true", "rm_satin": "true",
                         "rm_groups": "true", "fill_threshold": fill_threshold_mm2,
                         "stroke_threshold": stroke_threshold_mm,
@@ -108,17 +104,7 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
                 out, err = run_extension_full(binary, "cleanup", str(scratch), args=args,
                                               capture_stdout=True)
                 if out:
-                    # take only WHICH elements the engine removed, not its whole
-                    # document: its output also rewrites <metadata> (adds its
-                    # own inkstitch_svg_version beside ours), and that alone
-                    # changed an imported design's stitch count by 25%
-                    ids_after = {e.get("id") for e in etree.fromstring(out).iter()
-                                 if isinstance(e.tag, str) and e.get("id")}
-                    removed = sorted(i for i in ids_before - ids_after if i)
-                    for i in removed:
-                        el = work.getroot().find(f".//*[@id='{i}']")
-                        if el is not None and el.getparent() is not None:
-                            el.getparent().remove(el)
+                    removed = S.apply_engine_removals(work, out)
                     steps["cleanup"] = {"removed": removed}
                     if removed:
                         save_svg(work, str(scratch))

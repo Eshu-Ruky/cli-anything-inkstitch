@@ -98,6 +98,7 @@ def extract_cmd(ctx, source, no_write, write_clamp_table):
     from cli_anything_inkstitch.schema.extract import (
         extract_schema, find_inkstitch_source, write_cache, write_clamp_table as _write_clamps,
         write_param_table as _write_params, write_warning_owner_table as _write_warnings,
+        write_command_table as _write_commands,
     )
     root = Path(source) if source else find_inkstitch_source()
     if root is None:
@@ -108,6 +109,7 @@ def extract_cmd(ctx, source, no_write, write_clamp_table):
     clamp_path = _write_clamps(schema) if write_clamp_table else None
     param_path = _write_params(schema) if write_clamp_table else None
     warn_path = _write_warnings(root) if write_clamp_table else None
+    cmd_path = _write_commands(root) if write_clamp_table else None
     if no_write:
         emit(ctx, schema)
         return
@@ -121,6 +123,7 @@ def extract_cmd(ctx, source, no_write, write_clamp_table):
         **({"wrote_clamp_table": str(clamp_path)} if clamp_path else {}),
         **({"wrote_param_table": str(param_path)} if param_path else {}),
         **({"wrote_warning_table": str(warn_path)} if warn_path else {}),
+        **({"wrote_command_table": str(cmd_path)} if cmd_path else {}),
     })
 
 

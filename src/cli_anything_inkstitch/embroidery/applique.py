@@ -85,10 +85,6 @@ SIMPLIFY_MM = 0.02
 MIN_LOOP_MM = 3.0          # outlines shorter than this are dropped (trace specks)
 
 
-class AppliqueError(ValueError):
-    pass
-
-
 # --- geometry ----------------------------------------------------------------------------------
 
 def shape_of(elem):

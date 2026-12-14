@@ -282,7 +282,6 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     # fallback instead of the whole line. Steps per letter mirror
     # art_columns.text_columns: letter_strokes → tuck_order → letter_columns
     # (flat, tucked) → trim_tips → flat_check.
-    from cli_anything_inkstitch.planner.autostrokes import letter_strokes
     import numpy as np
 
     spacing = min(col.DEFAULT_SPACING_MM, max(ac.MIN_SPACING_MM, 0.075 * height_mm))
@@ -1831,7 +1830,6 @@ def straight_tucked_end(pairs, host, outline, others=None, keep_mm: float = 0.4,
     if len(pairs) < 2:
         return None
     P = [(tuple(map(float, a)), tuple(map(float, b))) for a, b in pairs][::-1]   # body first, end last
-    width = math.dist(*P[-1]) or 1.0
     mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in P]
     cl = LineString(mids)
     if cl.length < 3 * step_mm:
@@ -2263,12 +2261,12 @@ def _rails_read_first(d: str, margin: float) -> str | None:
     the rail as the engine flattens the curve: C059 Bold "r" 8 mm, by 0.0002 mm) is lengthened by
     `margin`; a rung crossing a rung kept before it is dropped."""
     import math as _m
-    import re as _re
     from shapely.geometry import LineString
     from cli_anything_inkstitch.artifact.gate import flatten_path
     from cli_anything_inkstitch.svg.units import satin_rail_indices
-    chunks = [c for c in _re.split(r"(?=[Mm])", d.strip()) if c.strip()]
-    if len(chunks) < 3 or any(c.lstrip()[0] == "m" for c in chunks):
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    chunks = split_subpaths(d)
+    if len(chunks) < 3:
         return d
     lines = [flatten_path(c) for c in chunks]
     if any(len(pl) < 2 for pl in lines):
@@ -2534,7 +2532,7 @@ def plan_one_pass(letter: PlannedLetter, arrival=None, trim_handoffs: bool = Tru
     n = len(cols)
     if n == 0:
         return {"trim_after": [], "start_exact": [], "reversed": [], "exit": arrival, "hidden_runs": []}
-    from shapely.geometry import LineString, Point, Polygon
+    from shapely.geometry import Point, Polygon
 
     def band(c):
         p = Polygon(list(c.left) + list(c.right)[::-1])

@@ -24,6 +24,7 @@ reading of the skill, not a measured value.
 
 from __future__ import annotations
 
+from cli_anything_inkstitch.svg.attrs import engine_bool
 from cli_anything_inkstitch.artifact.gate import (SATIN_MAX_WIDTH_MM, SATIN_MIN_WIDTH_MM,
                                                   SATIN_NARROW_WARN_MM)
 from cli_anything_inkstitch.embroidery.spacing import AUTO_SPLIT_MAX_MM
@@ -184,7 +185,7 @@ def plan_wide_satin(params: dict, median_mm: float, narrowest_mm: float, widest_
     except ValueError:
         split = None
     method = params.get("split_method") or "default"
-    rphase = str(params.get("random_split_phase", "")).lower() == "true"
+    rphase = engine_bool(params.get("random_split_phase"))
     try:
         jit = float(params.get("random_split_jitter_percent") or 0)
     except ValueError:

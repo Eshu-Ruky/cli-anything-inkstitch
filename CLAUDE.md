@@ -166,7 +166,14 @@ src/cli_anything_inkstitch/
         metadata.py         # font.json load/save/defaults
     svg/                    # lxml helpers (namespace registration, attr get/set, element dispatch,
                             # geometry incl. SVG transform support)
-        satin.py            # WIP: geometric fill-to-satin conversion (parked on feat/fill-to-satin)
+        path.py             # split_subpaths: THE subpath splitter (re-anchors relative `m`)
+        units.py            # document scale (engine get_viewbox_transform mirror), bake_transforms,
+                            # satin_rail_indices
+        attrs.py            # engine_bool: booleans as get_boolean_param reads them
+    trace/                  # image/glyph → stitchable geometry (glyph_columns, satinize, rungs,
+                            # image_import, photo_stitch, engrave, lineart)
+    planner/                # satin column planning for lettering (columns, autostrokes, art_columns)
+    regress/                # letter census + regression harness (developer tool)
     schema/                 # INX/param schema extraction and cache. Degraded states surface as
                             # a schema_warning payload field: bootstrap fallback, or extracted
                             # schema version != installed binary version (read from the VERSION
@@ -176,7 +183,8 @@ src/cli_anything_inkstitch/
     binary.py               # Ink/Stitch binary discovery and invocation
     engine_output.py        # judge engine calls by output, not exit code (it exits 0 on
                             # errors): machine-file decode, zip contents, plan-layer checks,
-                            # engine_check (troubleshoot warnings in the export payload)
+                            # engine_check (troubleshoot warnings in the export payload);
+                            # read_machine_file is the ONE pyembroidery reader (JEF settings)
     repl.py                 # Interactive REPL loop
 ```
 

@@ -163,7 +163,7 @@ def sha256_of(path: str | Path) -> str:
 
 def find_by_id(tree, svg_id: str):
     root = tree.getroot()
-    matches = root.xpath(f"//*[@id=$id]", id=svg_id)
+    matches = root.xpath("//*[@id=$id]", id=svg_id)
     if not matches:
         return None
     return matches[0]
@@ -264,3 +264,22 @@ def get_inkstitch_metadata(tree, name: str):
         return _json.loads(item.text)
     except (ValueError, TypeError):
         return None
+
+
+# The engine's collapse_len default: lib/metadata.py InkStitchMetadata.__init__
+# fills an unset setting from global_settings['default_collapse_len_mm']
+# (lib/utils/settings.py, 3.0), and stitch_groups_to_stitch_plan falls back to
+# the same 3.0 (lib/stitch_plan/stitch_plan.py).
+ENGINE_COLLAPSE_LEN_MM = 3.0
+
+
+def collapse_len_mm(tree) -> float:
+    """The collapse_len (mm) the engine will use for this document: the
+    metadata value it reads (lib/extensions/density_map.py:41
+    ``self.metadata['collapse_len_mm']``), else its default. Travel under it is
+    stitched through, longer travel becomes a jump."""
+    try:
+        v = float(get_inkstitch_metadata(tree, "collapse_len_mm"))
+    except (TypeError, ValueError):
+        return ENGINE_COLLAPSE_LEN_MM
+    return v if v > 0 else ENGINE_COLLAPSE_LEN_MM

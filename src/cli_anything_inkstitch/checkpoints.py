@@ -95,15 +95,33 @@ def materialize_state(tree, history: dict, entry_id: str | None) -> bytes:
     try:
         if idx < cursor:
             for i in range(cursor, idx, -1):
-                apply_patch(copy, entries[i]["patch"], reverse=True)
+                _materialize_step(copy, entries[i]["patch"], reverse=True)
         else:  # redo branch
             for i in range(cursor + 1, idx + 1):
-                apply_patch(copy, entries[i]["patch"], reverse=False)
+                _materialize_step(copy, entries[i]["patch"], reverse=False)
     except ProjectError as exc:
         raise UserError(
             f"cannot reconstruct the state at {entry_id}: {exc} — the patch "
             "chain to it is broken; flag states closer to the present") from exc
     return etree.tostring(copy.getroot())
+
+
+def _materialize_step(tree, patch: dict, *, reverse: bool) -> None:
+    """apply_patch, plus the SVG side of a metadata_diff: set-collapse-len and
+    its kin write the engine-read value into <metadata> but record a session
+    diff, which apply_patch skips, so a reconstructed state kept today's
+    collapse_len (history.py ENGINE_METADATA_KEYS)."""
+    from cli_anything_inkstitch.history import apply_metadata_to_tree
+    ptype = patch.get("type")
+    if ptype == "metadata_diff":
+        apply_metadata_to_tree(tree, patch.get("before" if reverse else "after") or {})
+        return
+    if ptype == "multi":
+        subs = patch["patches"]
+        for sub in (reversed(subs) if reverse else subs):
+            _materialize_step(tree, sub, reverse=reverse)
+        return
+    apply_patch(tree, patch, reverse=reverse)
 
 
 # ---- thumbnail --------------------------------------------------------------

@@ -78,7 +78,8 @@ def ladder(median_mm: float, widest_mm: float, fabric: str) -> dict:
 
 
 def _bool(v) -> bool:
-    return str(v).strip().lower() in ("true", "1", "yes")
+    from cli_anything_inkstitch.svg.attrs import engine_bool
+    return engine_bool(str(v).strip())
 
 
 def _float(v, default=None):

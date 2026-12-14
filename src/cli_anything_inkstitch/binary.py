@@ -146,7 +146,8 @@ def run_extension_full(
 ) -> tuple[bytes | None, str]:
     """run_extension, also returning the engine's stderr text on success -- where
     Ink/Stitch puts the messages of failures it exits 0 on (inkstitch.py calls
-    inkex.errormsg, then sys.exit(0)). The warm engines return no stderr ('')."""
+    inkex.errormsg, then sys.exit(0)). The warm engines return it too (warm_worker.py
+    run captures sys.stderr and the exit code)."""
     # A warm Ink/Stitch (warm_worker.py, Ink/Stitch run from source and kept loaded) answers the read-only renders
     # without a new process: ~1.1-1.5 s of startup per call gone (Bob, 2026-11-21: the editor felt slow; measured
     # 6.4 s -> ~2.6 s per edit on the champ-back design). Any failure falls back to the binary below.
@@ -156,14 +157,18 @@ def run_extension_full(
     if remote and capture_stdout and extension in _WARM_EXTENSIONS:
         try:
             return _warm_call(remote, extension, args, ids, svg_path, timeout,
-                              token=os.environ.get("INKSTITCH_WARM_TOKEN", "")), ""
+                              token=os.environ.get("INKSTITCH_WARM_TOKEN", ""))
+        except _WarmExit:
+            raise
         except Exception as e:  # noqa: BLE001 - the local engine is the fallback
             import sys as _sys
             print(f"remote warm engine failed ({e}); trying local", file=_sys.stderr)
     sock = os.environ.get("INKSTITCH_WARM_SOCKET")
     if sock and capture_stdout and extension in _WARM_EXTENSIONS and os.path.exists(sock):
         try:
-            return _warm_call(sock, extension, args, ids, svg_path, timeout), ""
+            return _warm_call(sock, extension, args, ids, svg_path, timeout)
+        except _WarmExit:
+            raise
         except Exception as e:  # noqa: BLE001 - the binary is the fallback
             import sys as _sys
             print(f"warm engine failed ({e}); using the binary", file=_sys.stderr)
@@ -193,8 +198,13 @@ _WARM_EXTENSIONS = {"stitch_plan_preview", "output", "editor_plan"}   # read-onl
 # (editor_plan exists only in the warm worker: plan SVG + machine commands from one stitch plan)
 
 
+class _WarmExit(BinaryError):
+    """The warm engine ran and exited nonzero: the same failure the binary would
+    report, so it is raised as is rather than retried on the binary."""
+
+
 def _warm_call(sock_path: str, extension: str, args: dict | None, ids: list[str] | None,
-               svg_path: str, timeout: float, token: str | None = None) -> bytes:
+               svg_path: str, timeout: float, token: str | None = None) -> tuple[bytes, str]:
     """sock_path: a unix socket path, or HOST:PORT for a remote warm engine (then the SVG travels in the request)."""
     import json as _json
     import socket as _socket
@@ -221,7 +231,18 @@ def _warm_call(sock_path: str, extension: str, args: dict | None, ids: list[str]
         data = f.read(n)
         if len(data) != n:
             raise BinaryError(extension, 1, "warm engine: short read")
-        return data
+        # newer workers follow with the engine's stderr and exit code; an older one closes here
+        stderr, code = "", 0
+        head = f.read(4)
+        if len(head) == 4:
+            (m,) = _struct.unpack(">I", head)
+            stderr = f.read(m).decode("utf-8", "replace")
+            tail = f.read(4)
+            if len(tail) == 4:
+                (code,) = _struct.unpack(">i", tail)
+        if code:
+            raise _WarmExit(extension, code, stderr)
+        return data, stderr
     finally:
         s.close()
 
@@ -271,13 +292,13 @@ def run_trace(svg_path: str, fmt: str = "dst", ids: list[str] | None = None,
     if remote:
         try:
             return _json.loads(_warm_call(remote, "element_map", args, ids, svg_path, timeout,
-                                          token=os.environ.get("INKSTITCH_WARM_TOKEN", "")))
+                                          token=os.environ.get("INKSTITCH_WARM_TOKEN", ""))[0])
         except Exception as e:  # noqa: BLE001 - the local engine is the fallback
             print(f"remote warm engine failed ({e}); trying local", file=_sys.stderr)
     sock = os.environ.get("INKSTITCH_WARM_SOCKET")
     if sock and os.path.exists(sock):
         try:
-            return _json.loads(_warm_call(sock, "element_map", args, ids, svg_path, timeout))
+            return _json.loads(_warm_call(sock, "element_map", args, ids, svg_path, timeout)[0])
         except Exception as e:  # noqa: BLE001 - the one-shot child is the fallback
             print(f"warm engine failed ({e}); trying a one-shot source run", file=_sys.stderr)
     py = os.environ.get("INKSTITCH_SRC_PYTHON")

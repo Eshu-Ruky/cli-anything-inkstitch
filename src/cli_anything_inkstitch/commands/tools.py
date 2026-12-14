@@ -1,8 +1,10 @@
 """`tools` command group — binary-backed geometry rewrites."""
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 from collections import Counter
+from pathlib import Path
 
 import click
 from lxml import etree
@@ -13,6 +15,7 @@ from cli_anything_inkstitch.commands._helpers import open_project, require_ids
 from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import document_replace, make_entry, push
 from cli_anything_inkstitch.output import emit
+from cli_anything_inkstitch.svg.document import collapse_len_mm
 from cli_anything_inkstitch.svg.attrs import SVG_NS
 from cli_anything_inkstitch.svg.curvefit import uu_tolerance
 
@@ -100,7 +103,7 @@ def _normalize_new_satins(extension_name: str, new_tree) -> int:
     for el in root.iter():
         if not isinstance(el.tag, str):
             continue
-        if (el.get(ink_sat) or "").lower() != "true":
+        if not engine_bool(el.get(ink_sat)):
             continue
         changed = False
         if not el.get("id"):
@@ -157,7 +160,7 @@ def _color_satin_underpaths(extension_name: str, new_tree) -> int:
             continue
         parent = el.getparent()
         sib = next((colour(s) for s in (parent if parent is not None else [])
-                    if isinstance(s.tag, str) and (s.get(ink_sat) or "").lower() == "true" and colour(s)), None)
+                    if isinstance(s.tag, str) and engine_bool(s.get(ink_sat)) and colour(s)), None)
         if sib:
             el.set("stroke", sib)
             n += 1
@@ -166,34 +169,26 @@ def _color_satin_underpaths(extension_name: str, new_tree) -> int:
 
 def _engine_rail_indices(paths) -> tuple[int, int]:
     """Which two of a satin's flattened subpaths the engine takes as its rails, in index order (rail
-    0 sets the sewing direction). Mirrors lib/elements/satin_column.py rail_indices: with no rungs,
-    both; with exactly one rung (three paths), the two that cross exactly one other; with more, those
-    crossing more than two others; when that is ambiguous, the two longest. A rung can be longer than
-    the rails (a short crossbar), and auto_satin's output can list a rung first, so neither "the
-    first two" nor "the two longest" is safe on its own."""
-    from shapely.geometry import LineString
-
+    0 sets the sewing direction): svg/units.py satin_rail_indices, the one mirror of
+    lib/elements/satin_column.py rail_indices + rails. A rung can be longer than the rails (a short
+    crossbar), and auto_satin's output can list a rung first, so neither "the first two" nor "the
+    two longest" is safe on its own."""
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
     if len(paths) <= 2:
         return 0, 1
-    ls = [LineString(p) for p in paths]
-    hits = [sum(ls[i].intersects(ls[j]) for j in range(len(ls)) if j != i) for i in range(len(ls))]
-    if len(ls) == 3:
-        rails = [i for i in range(3) if hits[i] == 1 and ls[i].length > 0.1]
-    else:
-        rails = [i for i in range(len(ls)) if hits[i] > 2 and ls[i].length > 0.1]
-    if len(rails) != 2:
-        rails = sorted(sorted(range(len(ls)), key=lambda i: -ls[i].length)[:2])
-    return rails[0], rails[1]
+    i, j = satin_rail_indices(paths)
+    return i, j
 
 
-def _routed_handoffs(group, uu_per_mm: float) -> list:
+def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> list:
     """Handoffs in an auto_satin-routed group that would sew as a jump, each with how to fix it.
 
     auto_satin's route assumes the engine's end_at_nearest_point, which pulls a satin's end toward
     the next element; with one-pass satins (that setting off) a satin finishes at its drawn end, and
     the gap to the next sewn element can exceed collapse_len. A handoff counts when, from either end
     rail point of the element (its last stitch lands on a rail; a running stitch's last point), the
-    next element is farther than ONE_PASS_TRIM_MM less its margin (as plan_one_pass): a satin's
+    next element is farther than `trim_mm` (the document's collapse_len, svg/document.py
+    collapse_len_mm; default ONE_PASS_TRIM_MM) less its margin (as plan_one_pass): a satin's
     outline (start_at_nearest_point, on by default: within collapse_len of it the engine stitches
     through), its first rail point when that is off (lib/elements/satin_column.py first_stitch), a
     running stitch's first point.
@@ -226,7 +221,7 @@ def _routed_handoffs(group, uu_per_mm: float) -> list:
         if not d or not stroked(e):
             continue
         subs = split_subpaths(d)
-        if (e.get(sat) or "").lower() == "true":
+        if engine_bool(e.get(sat)):
             if len(subs) < 2:
                 continue
             flat = [f for f in (flatten_path(x) for x in subs) if len(f) > 1]
@@ -252,10 +247,11 @@ def _routed_handoffs(group, uu_per_mm: float) -> list:
             if len(P) >= 2:
                 items.append({"e": e, "exits": [P[-1]], "mid": P[-1], "entry_pt": P[0],
                               "entry_line": None, "poly": None})
-    limit = (gc.ONE_PASS_TRIM_MM - gc.ONE_PASS_TRIM_MARGIN_MM) * uu_per_mm
+    jump_mm = gc.ONE_PASS_TRIM_MM if trim_mm is None else trim_mm
+    limit = max(0.0, jump_mm - gc.ONE_PASS_TRIM_MARGIN_MM) * uu_per_mm
     out = []
     for i, (a, b) in enumerate(zip(items, items[1:])):
-        if (a["e"].get(trim) or "").lower() == "true":
+        if engine_bool(a["e"].get(trim)):
             continue
 
         def entry(p):
@@ -319,7 +315,7 @@ def _fit_new_strokes(extension_name: str, before_xml: str,
             continue
         if etree.QName(el.tag).localname != "path":
             continue
-        if (el.get(ink + "satin_column") or "").lower() == "true":
+        if engine_bool(el.get(ink + "satin_column")):
             continue
         if el.get(ink + "stroke_method", "running_stitch") != "running_stitch":
             continue
@@ -359,7 +355,7 @@ def _simplify_new_satin_rails(extension_name: str, before_xml: str,
     for el in new_tree.getroot().iter():
         if not isinstance(el.tag, str):
             continue
-        if (el.get(ink_satin) or "").lower() != "true" or not el.get("d"):
+        if not engine_bool(el.get(ink_satin)) or not el.get("d"):
             continue
         eid = el.get("id")
         if eid and before_d.get(eid) == el.get("d"):
@@ -407,144 +403,164 @@ def run_tool_core(ctx, project_path, extension_name, ids, args, *,
             record_checkpoint(proj, _tree,
                               f"auto: before {extension_name}", auto=True)
             proj.save()
-        unit_warning = unit_scale_warning(_tree.getroot())
-        extra_payload = {}
-        if pre_process is not None:
-            ids, extra_payload = pre_process(_tree, ids)
-            if extra_payload:
-                # pre-processing changed the document — the binary reads from
-                # disk, so flush before invoking it
-                save_svg(_tree, proj.svg_path)
-        # stderr is where the engine says why it did nothing: it calls
-        # inkex.errormsg and exits 0 with no output (inkstitch.py; e.g.
-        # lib/extensions/auto_satin.py "Please select at least one satin
-        # column."). Pass it on instead of guessing (P1-17).
-        stdout, stderr = run_extension_full(binary, extension_name, proj.svg_path,
-                                            args=args, ids=ids, capture_stdout=True)
-        says = engine_message(stderr)
-        heard = {"engine_message": says} if says else {}
-        if not stdout:
-            if extra_payload:
-                # pre-processing already changed the doc; record + keep it
-                push(proj.history, make_entry(
-                    command=f"tools {extension_name} (pre-process only)",
-                    patch=document_replace(
-                        before_xml,
-                        etree.tostring(_tree.getroot()).decode("utf-8"))))
-                proj.svg_sha256 = save_svg(_tree, proj.svg_path)
-                proj.save()
-            # Empty stdout = nothing applicable; not an error.
-            return {"tool": extension_name, "ids": ids, "changed": bool(extra_payload),
-                    "note": (f"no changes — Ink/Stitch says: {says}" if says else
-                             "no changes — selection may not match tool requirements"),
-                    **extra_payload, **heard}
-        new_tree = etree.ElementTree(etree.fromstring(stdout))
-        ensure_inkstitch_namespace(new_tree)
-        # engine tools may leave their px-space correction transform as an
-        # attribute (svg/units.py has the measured details) — bake it so raw
-        # path data equals effective geometry for every downstream reader
-        baked = bake_transforms(new_tree)
-        if extension_name == "auto_satin":
-            # auto_satin's satin cut drops a column's end piece or leaves a rung read as a rail
-            # (lib/elements/satin_column.py SatinColumn.split / _add_rung / rail_indices); rewrite
-            # those pieces from their source columns, keeping the engine's route (P1-26g)
-            import copy
-            from cli_anything_inkstitch.svg.route_repair import repair_routed_satins
-            from cli_anything_inkstitch.svg.units import mm_per_user_unit
-            given = copy.deepcopy(_tree)
-            bake_transforms(given)
-            fixed = repair_routed_satins(given, new_tree,
-                                         0.1 / mm_per_user_unit(new_tree.getroot()))
-            if any(fixed.get(k) for k in ("rebuilt", "extended", "unrepaired")):
-                extra_payload["route_repair"] = fixed
-        # refuse silently-rescaled output before it reaches the document —
-        # see _SCALE_GUARD for the measured engine behavior this catches
-        tol = _SCALE_GUARD.get(extension_name, 0.5)
+        # the exact bytes on disk, so a failed run can put them back: the
+        # project's svg_sha256 still names them, and a re-serialized copy
+        # would not match it ("SVG modified outside..." on the next command)
+        orig_bytes = Path(proj.svg_path).read_bytes()
+        state = {"flushed": False, "committed": False}
+
+        def _restore():
+            if state["flushed"] and not state["committed"]:
+                Path(proj.svg_path).write_bytes(orig_bytes)
+
         try:
-            if tol is not None:
+            unit_warning = unit_scale_warning(_tree.getroot())
+            extra_payload = {}
+            if pre_process is not None:
+                asked = list(ids or [])
+                ids, extra_payload = pre_process(_tree, ids)
+                if asked and not ids:
+                    # the engine reads no --id as "no selection" and works on the
+                    # WHOLE document (lib/extensions/base.py get_nodes; see
+                    # require_ids): an --ids list that pre-processing emptied
+                    # (every id an autorun-underpath, every guide skipped) must
+                    # not become a whole-design run. Nothing is changed (the
+                    # file was not flushed yet); say why.
+                    return {"tool": extension_name, "ids": [], "changed": False,
+                            "note": (f"nothing left to run {extension_name} on: "
+                                     f"pre-processing set aside every selected element "
+                                     f"({', '.join(asked)}); nothing was changed"),
+                            **(extra_payload if isinstance(extra_payload, dict) else {})}
+                if extra_payload:
+                    # pre-processing changed the document — the binary reads from
+                    # disk, so flush before invoking it
+                    state["flushed"] = True
+                    save_svg(_tree, proj.svg_path)
+            # stderr is where the engine says why it did nothing: it calls
+            # inkex.errormsg and exits 0 with no output (inkstitch.py; e.g.
+            # lib/extensions/auto_satin.py "Please select at least one satin
+            # column."). Pass it on instead of guessing (P1-17).
+            stdout, stderr = run_extension_full(binary, extension_name, proj.svg_path,
+                                                args=args, ids=ids, capture_stdout=True)
+            says = engine_message(stderr)
+            heard = {"engine_message": says} if says else {}
+            if not stdout:
+                if extra_payload:
+                    # pre-processing already changed the doc; record + keep it
+                    push(proj.history, make_entry(
+                        command=f"tools {extension_name} (pre-process only)",
+                        patch=document_replace(
+                            before_xml,
+                            etree.tostring(_tree.getroot()).decode("utf-8"))))
+                    proj.svg_sha256 = save_svg(_tree, proj.svg_path)
+                    proj.save()
+                    state["committed"] = True
+                # Empty stdout = nothing applicable; not an error.
+                return {"tool": extension_name, "ids": ids, "changed": bool(extra_payload),
+                        "note": (f"no changes — Ink/Stitch says: {says}" if says else
+                                 "no changes — selection may not match tool requirements"),
+                        **extra_payload, **heard}
+            new_tree = etree.ElementTree(etree.fromstring(stdout))
+            ensure_inkstitch_namespace(new_tree)
+            # engine tools may leave their px-space correction transform as an
+            # attribute (svg/units.py has the measured details) — bake it so raw
+            # path data equals effective geometry for every downstream reader
+            baked = bake_transforms(new_tree)
+            if extension_name == "auto_satin":
+                # auto_satin's satin cut drops a column's end piece or leaves a rung read as a rail
+                # (lib/elements/satin_column.py SatinColumn.split / _add_rung / rail_indices); rewrite
+                # those pieces from their source columns, keeping the engine's route (P1-26g)
+                import copy
+                from cli_anything_inkstitch.svg.route_repair import repair_routed_satins
+                from cli_anything_inkstitch.svg.units import mm_per_user_unit
+                given = copy.deepcopy(_tree)
+                bake_transforms(given)
+                fixed = repair_routed_satins(given, new_tree,
+                                             0.1 / mm_per_user_unit(new_tree.getroot()))
+                if any(fixed.get(k) for k in ("rebuilt", "extended", "unrepaired")):
+                    extra_payload["route_repair"] = fixed
+            # refuse silently-rescaled output before it reaches the document —
+            # see _SCALE_GUARD for the measured engine behavior this catches
+            tol = _SCALE_GUARD.get(extension_name, 0.5)
+            if tol is not None:          # a refusal here is undone by _restore below
                 check_scale_drift(extension_name, before_bbox,
                                   art_bbox(new_tree), tol)
-        except UserError:
-            # roll the on-disk SVG back to the pre-tool state (pre_process
-            # may have flushed a mutated tree above)
-            if extra_payload:
-                restored = etree.ElementTree(
-                    etree.fromstring(before_xml.encode("utf-8")))
-                save_svg(restored, proj.svg_path)
+            # fill_to_satin fails SILENT when rungs mis-section a fill: it
+            # consumes the fill and its rungs and emits NOTHING (measured on an
+            # arc-band whose rungs came from degenerate geometry). Refuse to
+            # save a document that lost the selection without gaining a satin.
+            if extension_name == "fill_to_satin":
+                ink_sat = "{http://inkstitch.org/namespace}satin_column"
+
+                def _satins(node):
+                    return sum(1 for e in node.iter()
+                               if isinstance(e.tag, str)
+                               and engine_bool(e.get(ink_sat)))
+
+                before_sats = _satins(etree.fromstring(before_xml.encode("utf-8")))
+                if _satins(new_tree.getroot()) <= before_sats:
+                    raise UserError(
+                        "fill_to_satin consumed the selection without emitting "
+                        "a satin — the rungs did not section the fill (each "
+                        "rung must cross the fill boundary exactly twice and "
+                        "the sections must chain). Nothing was changed; check "
+                        "the rung placement and retry.")
+            # engine satins arrive id-less with style-buried colors — normalize
+            # so the editor can see them (details on _normalize_new_satins)
+            normalized = _normalize_new_satins(extension_name, new_tree)
+            if normalized:
+                extra_payload["normalized_satins"] = normalized
+            colored = _color_satin_underpaths(extension_name, new_tree)
+            if colored:
+                extra_payload["colored_underpaths"] = colored
+            # node economy: engine satin output samples its rails from the input
+            # density — simplify NEW/CHANGED satin rails before they enter the
+            # document (helper contract + reader citation: trace/satinize.py
+            # simplify_satin_d)
+            simplified = _simplify_new_satin_rails(extension_name, before_xml,
+                                                   new_tree)
+            if simplified:
+                extra_payload["simplified_rails"] = simplified
+            fitted = _fit_new_strokes(extension_name, before_xml, new_tree)
+            if fitted:
+                extra_payload["fitted_strokes"] = fitted
+            # binary tools rewrite the whole document — record it so undo/redo
+            # and the artifact History panel see it like any other edit
+            push(proj.history, make_entry(
+                command=f"tools {extension_name}" + (f" --ids {','.join(ids)}" if ids else ""),
+                patch=document_replace(
+                    before_xml,
+                    etree.tostring(new_tree.getroot()).decode("utf-8"))))
+            proj.svg_sha256 = save_svg(new_tree, proj.svg_path)
+            proj.save()
+            state["committed"] = True
+            # judge "changed" by the art, not by non-empty output: the engine
+            # returns the whole document whenever it touched anything, including
+            # only its own version stamp (lib/update.py _update_inkstitch_svg_version)
+            # or a reserialization (P1-30)
+            art_changed = bool(extra_payload) or _art_signature(
+                etree.fromstring(before_xml.encode("utf-8"))) != _art_signature(new_tree.getroot())
+            payload = {"tool": extension_name, "ids": ids, "changed": art_changed,
+                       "bytes": len(stdout), **extra_payload, **heard}
+            if not art_changed:
+                payload["note"] = (f"no changes to the art — Ink/Stitch says: {says}" if says else
+                                   "no changes to the art")
+            meta_added = _metadata_added(etree.fromstring(before_xml.encode("utf-8")), new_tree.getroot())
+            if meta_added:
+                # settings the engine wrote into <metadata> (usually its defaults);
+                # they are engine-read (CLAUDE.md .rde rule 5), so say so
+                payload["engine_metadata_written"] = meta_added
+            if baked:
+                payload["baked_transforms"] = baked
+            if unit_warning:
+                payload["unit_warning"] = unit_warning
+            return payload
+        except BaseException:
+            # pre_process may have flushed a mutated tree; an engine failure
+            # (timeout, nonzero exit, unparseable output) or a refusal below
+            # must leave the document exactly as the project recorded it
+            _restore()
             raise
-        # fill_to_satin fails SILENT when rungs mis-section a fill: it
-        # consumes the fill and its rungs and emits NOTHING (measured on an
-        # arc-band whose rungs came from degenerate geometry). Refuse to
-        # save a document that lost the selection without gaining a satin.
-        if extension_name == "fill_to_satin":
-            ink_sat = "{http://inkstitch.org/namespace}satin_column"
-
-            def _satins(node):
-                return sum(1 for e in node.iter()
-                           if isinstance(e.tag, str)
-                           and (e.get(ink_sat) or "").lower() == "true")
-
-            before_sats = _satins(etree.fromstring(before_xml.encode("utf-8")))
-            if _satins(new_tree.getroot()) <= before_sats:
-                if extra_payload:
-                    restored = etree.ElementTree(
-                        etree.fromstring(before_xml.encode("utf-8")))
-                    save_svg(restored, proj.svg_path)
-                raise UserError(
-                    "fill_to_satin consumed the selection without emitting "
-                    "a satin — the rungs did not section the fill (each "
-                    "rung must cross the fill boundary exactly twice and "
-                    "the sections must chain). Nothing was changed; check "
-                    "the rung placement and retry.")
-        # engine satins arrive id-less with style-buried colors — normalize
-        # so the editor can see them (details on _normalize_new_satins)
-        normalized = _normalize_new_satins(extension_name, new_tree)
-        if normalized:
-            extra_payload["normalized_satins"] = normalized
-        colored = _color_satin_underpaths(extension_name, new_tree)
-        if colored:
-            extra_payload["colored_underpaths"] = colored
-        # node economy: engine satin output samples its rails from the input
-        # density — simplify NEW/CHANGED satin rails before they enter the
-        # document (helper contract + reader citation: trace/satinize.py
-        # simplify_satin_d)
-        simplified = _simplify_new_satin_rails(extension_name, before_xml,
-                                               new_tree)
-        if simplified:
-            extra_payload["simplified_rails"] = simplified
-        fitted = _fit_new_strokes(extension_name, before_xml, new_tree)
-        if fitted:
-            extra_payload["fitted_strokes"] = fitted
-        # binary tools rewrite the whole document — record it so undo/redo
-        # and the artifact History panel see it like any other edit
-        push(proj.history, make_entry(
-            command=f"tools {extension_name}" + (f" --ids {','.join(ids)}" if ids else ""),
-            patch=document_replace(
-                before_xml,
-                etree.tostring(new_tree.getroot()).decode("utf-8"))))
-        proj.svg_sha256 = save_svg(new_tree, proj.svg_path)
-        proj.save()
-        # judge "changed" by the art, not by non-empty output: the engine
-        # returns the whole document whenever it touched anything, including
-        # only its own version stamp (lib/update.py _update_inkstitch_svg_version)
-        # or a reserialization (P1-30)
-        art_changed = bool(extra_payload) or _art_signature(
-            etree.fromstring(before_xml.encode("utf-8"))) != _art_signature(new_tree.getroot())
-        payload = {"tool": extension_name, "ids": ids, "changed": art_changed,
-                   "bytes": len(stdout), **extra_payload, **heard}
-        if not art_changed:
-            payload["note"] = (f"no changes to the art — Ink/Stitch says: {says}" if says else
-                               "no changes to the art")
-        meta_added = _metadata_added(etree.fromstring(before_xml.encode("utf-8")), new_tree.getroot())
-        if meta_added:
-            # settings the engine wrote into <metadata> (usually its defaults);
-            # they are engine-read (CLAUDE.md .rde rule 5), so say so
-            payload["engine_metadata_written"] = meta_added
-        if baked:
-            payload["baked_transforms"] = baked
-        if unit_warning:
-            payload["unit_warning"] = unit_warning
-        return payload
 
 
 def _art_signature(root) -> bytes:
@@ -1000,11 +1016,8 @@ def optimize_trims(ctx, project_path, min_jump_mm, lettering, max_connector_mm, 
             mm_px = mm_per_user_unit(tree.getroot())
             # an untrimmed connector is a stitch when shorter than the engine's
             # collapse_len (metadata collapse_len_mm), a jump left hanging when longer
-            from cli_anything_inkstitch.svg.document import get_inkstitch_metadata
-            try:
-                collapse = float(get_inkstitch_metadata(tree, "collapse_len_mm") or 3.0)
-            except (TypeError, ValueError):
-                collapse = 3.0
+            from cli_anything_inkstitch.svg.document import collapse_len_mm
+            collapse = collapse_len_mm(tree)
             lplan = plan_letter_connectors(tree, max_connector_mm=max_connector_mm,
                                            mm_per_px=mm_px)
             routed = [r for r in lplan if r["action"] == "route"]
@@ -1227,7 +1240,7 @@ def digitize_lineart(ctx, project_path, image_path, width_mm, height_mm,
         project_lock,
         require_absolute,
     )
-    from cli_anything_inkstitch.svg.document import save_svg, sha256_of
+    from cli_anything_inkstitch.svg.document import save_svg
     from cli_anything_inkstitch.svg.geometry import transform_d
     from cli_anything_inkstitch.trace import lineart
 
@@ -1746,7 +1759,7 @@ def _filled_shapes(root, want):
         if any(etree.QName(a).localname in _NOT_ART for a in el.iterancestors() if isinstance(a.tag, str)):
             continue
         fill = sp.element_fill(el, classes)
-        if (el.get(sat) or "").lower() == "true" or not fill or sp.hidden(el):
+        if engine_bool(el.get(sat)) or not fill or sp.hidden(el):
             if want is not None:
                 raise UserError(f"{el.get('id')}: not a visible filled shape")
             continue
@@ -2196,6 +2209,7 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
                     continue
                 one_pass_plan[i] = gc.plan_one_pass(planned[i], arrival=arrival,
                                                     trim_handoffs=travel == "trim",
+                                                    trim_mm=collapse_len_mm(tree),
                                                     outward_from=sew_origin if outward else None)
                 arrival = one_pass_plan[i]["exit"]
         made_groups, cases = [], []
@@ -2384,7 +2398,7 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
             if g is None:
                 continue
             sewn = [e for e in g.iter(f"{{{SVG_NS}}}path")
-                    if not e.get(ptype) and ((e.get(sat) or "").lower() == "true"
+                    if not e.get(ptype) and (engine_bool(e.get(sat))
                                              or "fill:none" not in (e.get("style") or ""))]
             if sewn:
                 try:
@@ -2397,7 +2411,11 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
         import datetime
         import json as _json
         from pathlib import Path as _P
-        cpath = _P(cases_path) if cases_path else _P(project_path or ".").with_suffix(".override_cases.jsonl")
+        from cli_anything_inkstitch.commands._helpers import get_project_path
+        # the project comes from the subcommand's --project or the global one:
+        # Path(".").with_suffix raised ValueError when only the global was given
+        cpath = (_P(cases_path) if cases_path else
+                 _P(get_project_path(ctx, project_path)).with_suffix(".override_cases.jsonl"))
         stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         with open(cpath, "a", encoding="utf-8") as fh:
             for case in cases:
@@ -2464,7 +2482,7 @@ def review(ctx, project_path, out_png, zoom_shape, warn):
         sat = qname("satin_column")
         by_shape: dict = {}
         for el in root.iter(f"{{{SVG_NS}}}path"):
-            if (el.get(sat) or "").lower() != "true":
+            if not engine_bool(el.get(sat)):
                 continue
             pairs = rv.satin_pairs(el.get("d") or "", step=0.5 * uu_per_mm)
             if pairs is None:
@@ -2664,7 +2682,8 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
                 routes = route and len(lt.columns) >= 2 and gc.exposed_travel_mm(lt) > gc.EXPOSED_TRAVEL_MM
                 op = None
                 if one_pass and not routes:
-                    op = gc.plan_one_pass(lt, arrival=arrival, trim_handoffs=True)
+                    op = gc.plan_one_pass(lt, arrival=arrival, trim_handoffs=True,
+                                          trim_mm=collapse_len_mm(tree))
                     arrival = op["exit"]
                 else:
                     arrival = None
@@ -2752,7 +2771,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
         for gid in routed_groups:
             g = next((e for e in root.iter() if e.get("id") == gid), None)
             for e in (g.iter(f"{{{SVG_NS}}}path") if g is not None else []):
-                if (e.get(sat) or "").lower() != "true":
+                if not engine_bool(e.get(sat)):
                     continue
                 one = _schema_known(schema, "satin_column", {"end_at_nearest_point": "false"}, skipped)
                 if one:
@@ -2763,7 +2782,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
             # the route's handoffs, now that its satins end where they are drawn: a travel run under
             # stitching still to come where the straight line is covered (as auto_satin's own travel),
             # else a trim
-            for h in (_routed_handoffs(g, uu_routed) if g is not None else []):
+            for h in (_routed_handoffs(g, uu_routed, collapse_len_mm(tree)) if g is not None else []):
                 e = h["after"]
                 if h["hide"] is not None:
                     (x0, y0), (x1, y1) = h["hide"]
@@ -2789,7 +2808,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
                 continue
             sewn = [e for e in g.iter(f"{{{SVG_NS}}}path")
                     if not e.get(ptype)
-                    and ((e.get(sat) or "").lower() == "true"
+                    and (engine_bool(e.get(sat))
                          or "fill:none" not in (e.get("style") or ""))]
             if not sewn:
                 continue
@@ -3173,7 +3192,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
     Run params auto-spacing after a split. One history entry.
     """
     from cli_anything_inkstitch.artifact.design_model import _uu_per_mm, read_design
-    from cli_anything_inkstitch.artifact.gate import (flatten_path, mm_per_unit,
+    from cli_anything_inkstitch.artifact.gate import (flatten_path, design_mm_per_unit,
                                                       point_to_poly_dist, sample_poly)
     from cli_anything_inkstitch.commands._helpers import get_project_path
     from cli_anything_inkstitch.embroidery import wide_shapes as ws
@@ -3184,7 +3203,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
 
     max_mm = max_mm or ws.AUTO_SPLIT_MAX_MM
     design = read_design(get_project_path(ctx, project_path))
-    scale = mm_per_unit(design.get("width"), design.get("viewBox"))
+    scale = design_mm_per_unit(design)
     satins = {o["id"]: o for o in design["objects"] if o["kind"] == "satin"}
     wanted = ([s.strip() for s in ids_csv.split(",") if s.strip()] if ids_csv
               else list(satins))
@@ -3206,7 +3225,7 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
         entry = {"id": sid, "widest_mm": round(inner[-1], 2),
                  "narrowest_mm": round(inner[0], 2), **step}
         if step["action"] == "split":
-            zz = str(params.get("zigzag_underlay", "")).lower() == "true"
+            zz = engine_bool(params.get("zigzag_underlay"))
             values = ws.split_settings(inner[-1], max_mm, zz)
             entry["set"] = {k: v for k, v in values.items() if v != ""}
             entry["clear"] = [k for k, v in values.items() if v == "" and k in params]

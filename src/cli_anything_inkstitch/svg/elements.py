@@ -7,10 +7,9 @@ import re
 from lxml import etree
 
 from cli_anything_inkstitch.svg.attrs import (
-    INKSTITCH_PREFIX,
     get_inkstitch,
     iter_inkstitch_attrs,
-    parse_bool,
+    engine_bool,
 )
 
 # Heuristic threshold (mm) above which a stroked path is treated as a satin column
@@ -85,13 +84,13 @@ def classify(elem) -> str:
     # stroke_method="manual_stitch" is what the engine reads; a legacy
     # manual_stitch="True" attr is converted by lib/update.py on old documents
     if stroke_method == "manual_stitch" or (
-            get_inkstitch(elem, "manual_stitch") and parse_bool(get_inkstitch(elem, "manual_stitch"))):
+            engine_bool(get_inkstitch(elem, "manual_stitch"))):
         return "manual_stitch"
 
     fill_method = get_inkstitch(elem, "fill_method")
 
     satin = get_inkstitch(elem, "satin_column")
-    if satin and parse_bool(satin):
+    if engine_bool(satin):
         return "satin_column"
 
     if has_stroke(elem) and stroke_width_px(elem) >= SATIN_THRESHOLD_PX and \
@@ -102,7 +101,7 @@ def classify(elem) -> str:
 
     if has_fill(elem):
         af = get_inkstitch(elem, "auto_fill")
-        if af is not None and not parse_bool(af):
+        if af is not None and not engine_bool(af):
             return "legacy_fill"
         if fill_method:
             return fill_method  # contour_fill, guided_fill, meander_fill, etc.

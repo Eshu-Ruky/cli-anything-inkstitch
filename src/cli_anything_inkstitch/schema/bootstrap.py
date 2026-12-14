@@ -343,24 +343,22 @@ for _st in STITCH_TYPES.values():
         _st["params"].setdefault(_name, dict(_spec))
 
 
-VISUAL_COMMANDS: list[dict] = [
-    {"id": "inkstitch_stop",        "name": "stop",         "scope": "element",
-     "description": "Stop the machine after this element finishes."},
-    {"id": "inkstitch_trim",        "name": "trim",         "scope": "element",
-     "description": "Trim the thread after this element."},
-    {"id": "inkstitch_ignore",      "name": "ignore",       "scope": "element",
-     "description": "Skip this element entirely during stitch generation."},
-    {"id": "inkstitch_fill_start",  "name": "fill_start",   "scope": "element",
-     "description": "Mark the start position for fill stitching."},
-    {"id": "inkstitch_fill_end",    "name": "fill_end",     "scope": "element",
-     "description": "Mark the end position for fill stitching."},
-    {"id": "inkstitch_pause",       "name": "pause",        "scope": "element",
-     "description": "Pause the machine after this element."},
-    {"id": "inkstitch_satin_start", "name": "satin_start",  "scope": "element",
-     "description": "Mark the start position for a satin column."},
-    {"id": "inkstitch_satin_end",   "name": "satin_end",    "scope": "element",
-     "description": "Mark the end position for a satin column."},
-]
+# The engine's visual commands (lib/commands.py COMMANDS and the OBJECT/LAYER/
+# GLOBAL_COMMANDS scope lists), mined by schema/extract.py extract_commands and
+# shipped like the clamp table. A hand-written list stood here and held names
+# the engine never had (fill_start/fill_end/satin_start...), so on an install
+# with no source checkout `commands attach` refused the real names and wrote
+# markers the engine ignores. Regenerate with `schema extract
+# --write-clamp-table`; never edit by hand (CLAUDE.md rule 2).
+COMMAND_TABLE_PATH = Path(__file__).with_name("engine_commands.json")
+
+
+def load_command_table() -> list[dict]:
+    try:
+        data = json.loads(COMMAND_TABLE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return list(data.get("commands") or [])
 
 
 # Engine clamps mined from the Ink/Stitch source (schema/extract.py
@@ -474,13 +472,15 @@ def bootstrap_schema(version: str = "bootstrap") -> dict:
         source["engine_clamps_from"] = table.get("inkstitch_version")
     if ptable.get("stitch_types"):
         source["engine_params_from"] = ptable.get("inkstitch_version")
+    if COMMAND_TABLE_PATH.is_file():
+        source["engine_commands_from"] = "schema/engine_commands.json"
     out = {
         "inkstitch_version": version,
         "extracted_at": None,
         "namespace": "http://inkstitch.org/namespace",
         "stitch_types": _with_engine_clamps(_with_engine_params(STITCH_TYPES, ptable), table),
         "extensions": {},  # populated only by full extractor
-        "commands": VISUAL_COMMANDS,
+        "commands": load_command_table(),
         "machine_formats": [],  # populated by export.formats at runtime
         "source": source,
     }

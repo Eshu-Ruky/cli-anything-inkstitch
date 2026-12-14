@@ -51,8 +51,15 @@ def project(tmp_path):
 
 class TestSplitSubpaths:
     def test_multiple_subpaths(self):
+        d = "M0,0 L1,1 M2,2 L3,3"
+        assert split_subpaths(d) == ["M0,0 L1,1", "M2,2 L3,3"]
+
+    def test_relative_moveto_is_reanchored(self):
+        # a later relative m starts from the previous subpath's end (3,3), so
+        # the chunk handed on alone must say M7,7 — not read m4,4 as absolute
         d = "M0,0 L1,1 M2,2 L3,3 m4,4 l1,0"
-        assert split_subpaths(d) == ["M0,0 L1,1", "M2,2 L3,3", "m4,4 l1,0"]
+        assert split_subpaths(d) == ["M0.0,0.0 L1.0,1.0", "M2.0,2.0 L3.0,3.0",
+                                     "M7.0,7.0 L8.0,7.0"]
 
     def test_single(self):
         assert split_subpaths("M0,0 L5,5 Z") == ["M0,0 L5,5 Z"]
@@ -544,11 +551,15 @@ class TestSetAttrValidation:
         apply_edits(project, [{"op": "set_attr", "id": "elem_fill",
                                "name": "row_spacing_mm", "value": "6"}])
 
-    def test_unknown_attr_passes_through(self, tmp_path, monkeypatch):
+    def test_unknown_param_is_refused_like_params_set(self, tmp_path, monkeypatch):
+        """set_attr writes the Ink/Stitch namespace: a name no stitch type
+        reads is ignored by the engine, so it is refused (it used to pass
+        through unvalidated)."""
         project = self._project_with_schema(tmp_path, monkeypatch)
-        apply_edits(project, [{"op": "set_attr", "id": "elem_fill",
-                               "name": "custom_note", "value": "hello"}])
-        assert 'custom_note="hello"' in (tmp_path / "design.svg").read_text()
+        with pytest.raises(UserError, match="unknown Ink/Stitch param"):
+            apply_edits(project, [{"op": "set_attr", "id": "elem_fill",
+                                   "name": "custom_note", "value": "hello"}])
+        assert "custom_note" not in (tmp_path / "design.svg").read_text()
 
 
 class TestSetSvgAttr:

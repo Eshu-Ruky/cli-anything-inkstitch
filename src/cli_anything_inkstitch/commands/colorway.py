@@ -14,6 +14,8 @@ from pathlib import Path
 
 import click
 
+from cli_anything_inkstitch.export_knockout import apply_knockouts, knockout_options, wanted
+
 from cli_anything_inkstitch.errors import ProjectError, UserError
 from cli_anything_inkstitch.output import emit
 
@@ -173,8 +175,10 @@ def colorway_apply(ctx, project_path, brand_name, cw_name, dry_run):
 @click.option("--out-dir", required=True, type=click.Path(),
               help="Files go here as <design>_<colorway>.<format>.")
 @click.option("--threadlist", is_flag=True, help="Also write <design>_<colorway>_threadlist.txt.")
+@knockout_options
 @click.pass_context
-def colorway_export(ctx, project_path, brand_name, cw_names, fmts, out_dir, threadlist):
+def colorway_export(ctx, project_path, brand_name, cw_names, fmts, out_dir, threadlist,
+                    knockout, overlay):
     """Write the design once per colorway. The project is not changed.
 
     Each colorway is a recolored copy of the SVG exported by the engine's
@@ -220,6 +224,9 @@ def colorway_export(ctx, project_path, brand_name, cw_names, fmts, out_dir, thre
             rows = cws.recolor(copy, slots, cw)
             br.install_colorway_palette(prof, cw, ctx.obj.get("binary_override"))
             set_inkstitch_metadata(copy, "thread-palette", br.colorway_palette_name(prof, cw))
+            if wanted(knockout, overlay):
+                # the same engine copy `export file` sews (export_knockout.py)
+                apply_knockouts(copy, proj.session)
             cslug = br.slug(cw["name"])
             # beside the original, so relative references resolve the same
             fd, tmp = tempfile.mkstemp(prefix=f".{stem}.colorway-", suffix=".svg",

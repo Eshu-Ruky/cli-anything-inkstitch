@@ -321,7 +321,8 @@ def stitch_map_cmd(ctx, project_path, fmt, out, file_out, ids, with_plan, knocko
     with tempfile.TemporaryDirectory(prefix="stitch-map-") as td:
         path = Path(td) / f"design.{fmt}"
         path.write_bytes(data)
-        pat = pyembroidery.read(str(path))
+        from cli_anything_inkstitch.embroidery.needle_path import read_pattern
+        pat = read_pattern(str(path))
     records = [(x, y, names.get(c & pyembroidery.COMMAND_MASK, str(c)))
                for x, y, c in (pat.stitches if pat else [])]
     check = align_records(trace, records)

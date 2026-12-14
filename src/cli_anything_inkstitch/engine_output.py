@@ -81,7 +81,7 @@ def count_stitches(data: bytes, fmt: str) -> int | None:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         try:
-            pattern = pe.read(path)
+            pattern = read_machine_file(path)
         except Exception as e:  # noqa: BLE001 - any reader failure means "doesn't decode"
             raise ValueError(str(e) or type(e).__name__) from e
     finally:
@@ -97,6 +97,15 @@ def count_stitches(data: bytes, fmt: str) -> int | None:
 # trim, so it loses real trims and invents one per long satin stitch (P1-5,
 # docs/evidence/P1-5/README.md). Read JEF with these settings.
 JEF_READ_SETTINGS = {"trims": True, "trim_at": 3, "trim_distance": None}
+
+
+def read_machine_file(path):
+    """pyembroidery's pattern for a machine file, with the read settings its
+    format needs (JEF_READ_SETTINGS). The one place machine files are read:
+    seven of ten raw ``pe.read`` calls skipped the JEF settings."""
+    import pyembroidery as pe
+    ext = str(path).rsplit(".", 1)[-1].lower()
+    return pe.read(str(path), JEF_READ_SETTINGS if ext == "jef" else None)
 
 
 def decode_machine_file(path: str, fmt: str | None = None) -> dict:
@@ -121,7 +130,7 @@ def decode_machine_file(path: str, fmt: str | None = None) -> dict:
     if _pyembroidery_reader(ext) is None:
         raise ValueError(f"no reader for .{ext} files")
     try:
-        pattern = pe.read(path, JEF_READ_SETTINGS if ext == "jef" else None)
+        pattern = read_machine_file(path)
     except Exception as e:  # noqa: BLE001
         raise ValueError(str(e) or type(e).__name__) from e
     if pattern is None:

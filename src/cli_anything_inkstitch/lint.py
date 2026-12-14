@@ -62,7 +62,7 @@ import re
 
 from cli_anything_inkstitch import cap
 from cli_anything_inkstitch.artifact.gate import (
-    SATIN_MAX_WIDTH_MM, SATIN_WIDE_WARN_MM, _finding, check_satin, flatten_path, mm_per_unit)
+    SATIN_MAX_WIDTH_MM, SATIN_WIDE_WARN_MM, _finding, check_satin, flatten_path, design_mm_per_unit)
 
 LONG_WARN_MM = SATIN_WIDE_WARN_MM       # 8
 LONG_ERROR_MM = SATIN_MAX_WIDTH_MM      # 12
@@ -452,7 +452,7 @@ def lint(project_file: str, limits_path: str | None = None) -> dict:
     root = etree.parse(proj.svg_path).getroot()
     uu = _uu_per_mm(root)
     design = read_design(project_file)
-    scale = mm_per_unit(design.get("width"), design.get("viewBox"))
+    scale = design_mm_per_unit(design)
 
     findings = []
     for obj in design["objects"]:

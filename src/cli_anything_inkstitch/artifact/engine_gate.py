@@ -118,10 +118,13 @@ def parse_csv_stream(text: str) -> list[tuple[str, float, float]]:
 def stream_from_dst(path: str) -> list[tuple[str, float, float]]:
     """Same shape as parse_csv_stream, read from a machine file (reference compare)."""
     import pyembroidery as pe
-    names = {pe.STITCH: "STITCH", pe.JUMP: "JUMP", pe.TRIM: "TRIM",
-             pe.COLOR_CHANGE: "COLOR_CHANGE", pe.END: "END"}
+    # STOP and NEEDLE_SET have the CSV's meaning too: STOP cuts (stream_stats),
+    # a needle change is a colour change; they came back "OTHER"
+    names = {pe.STITCH: "STITCH", pe.JUMP: "JUMP", pe.TRIM: "TRIM", pe.STOP: "STOP",
+             pe.COLOR_CHANGE: "COLOR_CHANGE", pe.NEEDLE_SET: "COLOR_CHANGE", pe.END: "END"}
     out = []
-    for x, y, c in pe.read(path).stitches:
+    from cli_anything_inkstitch.embroidery.needle_path import read_pattern
+    for x, y, c in read_pattern(path).stitches:   # JEF read settings included
         out.append((names.get(c & pe.COMMAND_MASK, "OTHER"), x / 10.0, y / 10.0))
     return out
 
@@ -509,20 +512,25 @@ def run_engine(project_file: str, *, binary: str | None = None) -> dict[str, Any
         raise EngineCheckUnavailable(
             "engine checks need shapely (pip install 'cli-anything-inkstitch[satin]')") from e
     from cli_anything_inkstitch.artifact import design_model as dm
-    from cli_anything_inkstitch.binary import discover, require, run_extension
+    from cli_anything_inkstitch.binary import run_extension
     from cli_anything_inkstitch.errors import CLIError
 
+    from cli_anything_inkstitch.engine_output import EngineOutputError
     try:
-        dm.ensure_prepped(project_file)
-        with dm._open_locked(project_file) as (proj, _t):
-            exe = require(binary, proj.session)
-            svg_path = proj.svg_path
         columns_raw, uu = _satin_columns(project_file)
         with render_lock():
-            plan = dm.stitch_plan_svg(project_file, binary_override=binary)
-            csv = run_extension(exe, "output", svg_path, args={"format": "csv"},
-                                capture_stdout=True) or b""
-    except CLIError as e:
+            # plan and command stream from ONE snapshot of the design: the CSV
+            # used to run on the live file outside the lock, so an editor save
+            # in between gave a plan and stitch stats of different revisions
+            with dm.engine_snapshot(project_file, binary_override=binary) as (exe, path):
+                plan = dm._render_plan(exe, path, None)
+                csv = run_extension(exe, "output", path, args={"format": "csv"},
+                                    capture_stdout=True) or b""
+        if not csv.strip():
+            # an empty stream is an engine failure (it exits 0 on errors), not
+            # "no stitches": lint.py _engine_plans refuses it the same way
+            raise EngineOutputError("output", "wrote no CSV command stream")
+    except CLIError as e:      # EngineOutputError included: no analysis, said why
         raise EngineCheckUnavailable(str(e)) from e
     blocks = dm.extract_stitch_blocks(plan)["blocks"]
     paths = [p for b in blocks for p in b["paths"]]

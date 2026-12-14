@@ -728,26 +728,6 @@ def _side_half(pts: np.ndarray, away: np.ndarray, boundary) -> float:
     return float(np.median(d)) if d else float("nan")
 
 
-def _side_half_at(tp: np.ndarray, junction: np.ndarray, r0: float, away: np.ndarray, boundary) -> float:
-    """The through stroke's half width at a junction, from its straightened line there to its back
-    (the side away from the butting strokes): rays across the line, within half the junction's
-    radius of the junction."""
-    from shapely.geometry import LineString, Point
-
-    line = LineString(tp)
-    at = line.project(Point(junction))
-    pts = np.array([line.interpolate(at + k * 0.25 * r0).coords[0] for k in (-2, -1, 0, 1, 2)])
-    a = np.array(line.interpolate(max(0.0, at - r0)).coords[0])
-    b = np.array(line.interpolate(at + r0).coords[0])
-    t = b - a
-    t = t / (np.hypot(*t) or 1)
-    nrm = np.array([-t[1], t[0]])
-    if np.dot(nrm, away) < 0:
-        nrm = -nrm
-    d = [h[0] for h in (_ray_to_outline(boundary, q, nrm) for q in pts) if h is not None]
-    return float(np.median(d)) if d else float("nan")
-
-
 def _clear_half(piece: _Piece, at_start: bool, boundary) -> float:
     """A through stroke's half width beside a junction: its centreline's distance to the outline,
     measured clear of the junction (whose circle is wider: an M's stem where the diagonal joins). A

@@ -331,3 +331,66 @@ class TestUnitConventionAgainstRealEngine:
         tops_second = self._tops(svg)
         # the 320-element regression: re-routing must not multiply the art
         assert len(tops_second) <= len(tops_first) + 1
+
+
+class TestFailedRunLeavesTheProjectUsable:
+    """A failed engine run after pre-processing flushed the document must put
+    the original bytes back: the project's svg_sha256 still names them, and
+    anything else locks the project ("SVG modified outside...") with no undo."""
+
+    def _engine_fails(self, *a, **k):
+        from cli_anything_inkstitch.errors import BinaryError
+        raise BinaryError("engine exited 1")
+
+    def test_engine_failure_after_underpath_strip_restores_the_file(self, tmp_path, monkeypatch):
+        proj_path, svg = make_project(tmp_path, PX_DOC.format(body=ROUTED_BODY))
+        original = svg.read_bytes()
+        monkeypatch.setattr(tools_mod, "require", lambda *a, **k: "/fake")
+        monkeypatch.setattr(tools_mod, "run_extension_full", self._engine_fails)
+        r = CliRunner().invoke(root, ["--json", "tools", "auto-run", "--project", proj_path,
+                                      "--ids", "top1,under1,top2"])
+        assert r.exit_code != 0
+        assert svg.read_bytes() == original
+        proj = ProjectFile.load(proj_path)
+        assert sha256_of(svg) == proj.svg_sha256
+        assert proj.history["entries"] == [] or all(
+            "pre-process" not in e["command"] for e in proj.history["entries"])
+        # and the next command opens the project without --force
+        r = CliRunner().invoke(root, ["--json", "document", "info", "--project", proj_path])
+        assert r.exit_code == 0, r.output
+
+    def test_drift_refusal_after_flush_restores_the_exact_bytes(self, tmp_path, monkeypatch):
+        proj_path, svg = make_project(tmp_path, PX_DOC.format(body=ROUTED_BODY))
+        original = svg.read_bytes()
+
+        def shrink(binary, ext, svg_path, **kw):
+            doc = etree.parse(svg_path)
+            for p in doc.getroot().iter(f"{{{SVG_NS}}}path"):
+                p.set("transform", "scale(0.1)")
+            return etree.tostring(doc.getroot())
+        monkeypatch.setattr(tools_mod, "require", lambda *a, **k: "/fake")
+        monkeypatch.setattr(tools_mod, "run_extension_full", stdout_only(shrink))
+        r = CliRunner().invoke(root, ["--json", "tools", "auto-run", "--project", proj_path,
+                                      "--ids", "top1,under1,top2"])
+        assert r.exit_code != 0
+        assert svg.read_bytes() == original
+        assert sha256_of(svg) == ProjectFile.load(proj_path).svg_sha256
+
+
+class TestEmptiedSelectionIsRefused:
+    def test_only_underpaths_selected_never_reaches_the_engine(self, tmp_path, monkeypatch):
+        """No --id means "whole document" to the engine (lib/extensions/base.py
+        get_nodes): an --ids list pre-processing emptied must not re-route it all."""
+        proj_path, svg = make_project(tmp_path, PX_DOC.format(body=ROUTED_BODY))
+        original = svg.read_bytes()
+        calls = []
+        monkeypatch.setattr(tools_mod, "require", lambda *a, **k: "/fake")
+        monkeypatch.setattr(tools_mod, "run_extension_full",
+                            lambda *a, **k: calls.append(k.get("ids")) or ("", ""))
+        r = CliRunner().invoke(root, ["--json", "tools", "auto-run", "--project", proj_path,
+                                      "--ids", "under1"])
+        assert r.exit_code == 0, r.output
+        payload = json.loads(r.output)
+        assert payload["changed"] is False and "nothing left" in payload["note"]
+        assert calls == []
+        assert svg.read_bytes() == original

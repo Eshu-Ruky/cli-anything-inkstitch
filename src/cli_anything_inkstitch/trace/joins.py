@@ -67,7 +67,6 @@ def _poly(c):
 
 
 def _outline(contours):
-    from shapely.geometry import Polygon
 
     # Outer rings add, rings they contain cut out (glyph_columns.glyph_polygon). Not "the first ring
     # is the outline, the rest are holes": a font may list a counter first (Lato Black "Q": its
@@ -160,7 +159,6 @@ def _trimmed(c, other_poly, end: int, keep_mm: float, line_at=None):
     find where it leaves other_poly shrunk by keep_mm; the cut line runs through that point along the
     nearest stretch of that (shrunk) edge, and each rail is cut where it crosses that line. Rails are
     cut by a line, not tested point by point, so a rail lying on the shared outline still gets cut."""
-    from copy import copy
 
     import numpy as np
     from shapely.geometry import LineString, Point
@@ -250,7 +248,6 @@ def _mitre(a, b, pa, pb, keep_mm):
     the two farthest points where their edges cross (the inner corner to the outer one), each reaching
     keep_mm / 2 past it. Returns (a', b') or None."""
     import numpy as np
-    from shapely.geometry import Point
 
     ends_a = [e for e in (0, -1) if _mid_inside(a, e, pb, 0.05)]
     ends_b = [e for e in (0, -1) if _mid_inside(b, e, pa, 0.05)]
@@ -597,7 +594,7 @@ def straighten_tips(planned, bare_tol: float = 0.3):
     little way in, swept across the end section to where it gets too thin (MIN_TIP_MM, 0.4). Kept
     only if it leaves at most bare_tol mm2 more bare and no crossed pairs. check["tips_straightened"]."""
     import numpy as np
-    from shapely.geometry import LineString, Point, Polygon
+    from shapely.geometry import LineString, Polygon
 
     outline = _outline(planned.contours)
     cols = planned.columns
