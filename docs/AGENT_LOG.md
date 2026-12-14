@@ -1647,6 +1647,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Follow-up tasks added to ROADMAP: P1-26f (foot pieces just over 0.5 mm still sew as 17-stitch knots)
 - Needs Ruky to test on a machine?: no
 
+### P1-26f — foot-serif "knots" were a measurement artifact; art_bbox bounds curves, not handles
+- Date / agent: 2026-12-14 / Claude Code (thread "Fix foot-serif knots in lettering")
+- Branch / PR: `claude/project-thread-6a76qm` / PR #73
+- Status: done, no planner change (follow-up P1-26g)
+- What changed: `svg/units.art_bbox` bounds a path by its flattened curve (`artifact/gate.flatten_path`) instead of `path_bbox`'s control points (arcs still sampled by `path_bbox`). Lesson 38 corrected. No lettering change.
+- How it was verified: the P1-26e count (17 drops per Lora "m" 8 mm foot piece) re-measured three ways, each against a stem as control: alone with ties off 9 (6 zigzag + centre walk), whole letter minus the piece 6-9; alone with ties is P1-26e's 17. The engine locks only a section's first and last element (`lib/stitch_plan/stitch_plan.py`). Census survey (111 letters with pieces under 1 mm, whole-letter engine plans): 97 of 223 pieces carry the letter's own lock, ~9.5 drops within 0.5 mm vs 6 for a lock elsewhere. Route-end pinning measured over 82 routed letters (1653 -> 1540 drops near locks, 30 better / 20 worse, max unchanged) and dropped. Drift sweep, all 1,612 census letters through text-to-satin with the engine, main vs branch: of 723 routed letters main refused 36 (text-to-satin failed), the branch 5, none newly refused. Tests: `tests/test_glyph_columns.py TestScaleGuardIgnoresRungs` (3 new, all fail on main). Full suite (`pytest -n auto`): all passed except `test_machine_import.py::TestP810cEngine::test_travel_split_reaches_the_engine` (855 vs 859 + 40 mm), the known failure that also fails on main in this container. Evidence docs/evidence/P1-26f.
+- Lessons / gotchas for future agents: `preview generate --id` sews an element as its own section, with ties; never quote its stitch count as the element's cost in the design. A bezier's handles are not its extent.
+- Follow-up tasks added to ROADMAP: P1-26g (auto_satin shortens or extends a few letters; the drift check rightly refuses them)
+- Needs Ruky to test on a machine?: no (whether a lock in a 1 mm serif shows is a sew-out question, if it ever matters)
+
 ### M-1 — test suite speed: parallel runs, `--fast`, parallel census, font cache
 - Date / agent: 2026-12-13 / Claude Code (thread "Speed up the test suite")
 - Branch / PR: `claude/project-thread-kuexpf` / PR #72
