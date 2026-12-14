@@ -28,7 +28,6 @@ import re
 from lxml import etree
 
 INK_NS = "http://inkstitch.org/namespace"
-PX_PER_MM = 96.0 / 25.4
 
 
 def _subpaths(d: str) -> list[str]:
@@ -37,7 +36,7 @@ def _subpaths(d: str) -> list[str]:
 
 
 def _flatten(sub: str):
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     return flatten_path(sub)
 
 

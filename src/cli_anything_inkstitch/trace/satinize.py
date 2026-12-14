@@ -538,7 +538,8 @@ def _rung_crossings_kept(old_subs, new_subs) -> bool:
     which counts LineString.intersects over the flattened subpaths); a fit
     that nudged a rail off a rung end would silently re-role the subpaths.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path, segments_intersect
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.polyline import segments_intersect
 
     def crossings(rail, rung) -> int:
         n = 0
@@ -566,7 +567,7 @@ def remove_folds(pts, max_span: int = 60, max_rounds: int = 20):
     segment across it) is what a digitizer would do by hand; large-span
     crossings are structural and left for the caller/gate to surface.
     """
-    from cli_anything_inkstitch.artifact.gate import segments_intersect
+    from cli_anything_inkstitch.svg.polyline import segments_intersect
     pts = list(pts)
     for _ in range(max_rounds):
         n = len(pts) - 1

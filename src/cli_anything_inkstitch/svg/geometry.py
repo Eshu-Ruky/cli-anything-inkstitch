@@ -16,7 +16,7 @@ import re
 
 from lxml import etree
 
-PIXELS_PER_MM = 96.0 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM  # noqa: E402,F401  one scale authority
 
 Bbox = tuple[float, float, float, float]  # (xmin, ymin, xmax, ymax)
 

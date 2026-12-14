@@ -67,7 +67,7 @@ def thread_blocks(pattern, fmt: str) -> list[dict]:
     index: a one-stitch block (no segment) used to be dropped here and kept
     there, shifting every later colour.
     """
-    import pyembroidery as pe
+    from cli_anything_inkstitch import stitch_stream
 
     limit = split_limit_mm(fmt)
     colors = [t.hex_color() for t in pattern.threadlist]
@@ -76,10 +76,9 @@ def thread_blocks(pattern, fmt: str) -> list[dict]:
     frame = None         # frame position
     jumped = False
     pending = []         # jumps while the thread is uncut: travel unless a cut follows
-    for x, y, c in pattern.stitches:
-        cmd = c & pe.COMMAND_MASK
-        p = (x / 10.0, y / 10.0)
-        if cmd == pe.STITCH:
+    for cmd, px, py in stitch_stream.from_pattern(pattern):
+        p = (px, py)
+        if cmd == "STITCH":
             if last is not None:
                 if not jumped:
                     kind = "stitch"
@@ -92,23 +91,23 @@ def thread_blocks(pattern, fmt: str) -> list[dict]:
                 blocks[-1]["segments"].append((frame, p, "jump"))
             last, frame, jumped, pending = p, p, False, []
             blocks[-1]["_n"] += 1
-        elif cmd == pe.JUMP:
+        elif cmd == "JUMP":
             if frame is not None and frame != p:
                 if last is None:
                     blocks[-1]["segments"].append((frame, p, "jump"))
                 else:
                     pending.append((frame, p, "jump"))
             frame, jumped = p, True
-        elif cmd in (pe.TRIM, pe.STOP):
+        elif cmd in ("TRIM", "STOP"):
             blocks[-1]["segments"].extend(pending)
             last, jumped, pending = None, False, []
-        elif cmd in (pe.COLOR_CHANGE, pe.NEEDLE_SET):
+        elif cmd == "COLOR_CHANGE":         # NEEDLE_SET included (stitch_stream)
             blocks[-1]["segments"].extend(pending)
             pending = []
             if blocks[-1]["_n"]:
                 blocks.append({"segments": [], "_n": 0})
             last, jumped = None, False
-        elif cmd == pe.END:
+        elif cmd == "END":
             break
     out = [b for b in blocks if b.pop("_n")]
     for i, b in enumerate(out):

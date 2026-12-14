@@ -26,7 +26,6 @@ import hashlib
 import json
 import math
 import os
-import re
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -106,27 +105,9 @@ def render_lock():
 
 # -- engine output -----------------------------------------------------------------
 
-_CSV_STITCH = re.compile(r'^"\*","\d+","(\w+)[^"]*","(-?[\d.eE+-]+)","(-?[\d.eE+-]+)"', re.M)
-
-
-def parse_csv_stream(text: str) -> list[tuple[str, float, float]]:
-    """(command, x_mm, y_mm) per CSV stitch row. CSV units are 1/10 mm."""
-    return [(m.group(1), float(m.group(2)) / 10.0, float(m.group(3)) / 10.0)
-            for m in _CSV_STITCH.finditer(text)]
-
-
-def stream_from_dst(path: str) -> list[tuple[str, float, float]]:
-    """Same shape as parse_csv_stream, read from a machine file (reference compare)."""
-    import pyembroidery as pe
-    # STOP and NEEDLE_SET have the CSV's meaning too: STOP cuts (stream_stats),
-    # a needle change is a colour change; they came back "OTHER"
-    names = {pe.STITCH: "STITCH", pe.JUMP: "JUMP", pe.TRIM: "TRIM", pe.STOP: "STOP",
-             pe.COLOR_CHANGE: "COLOR_CHANGE", pe.NEEDLE_SET: "COLOR_CHANGE", pe.END: "END"}
-    out = []
-    from cli_anything_inkstitch.embroidery.needle_path import read_pattern
-    for x, y, c in read_pattern(path).stitches:   # JEF read settings included
-        out.append((names.get(c & pe.COMMAND_MASK, "OTHER"), x / 10.0, y / 10.0))
-    return out
+from cli_anything_inkstitch.stitch_stream import CUT_COMMANDS, POSITIONED  # noqa: E402
+from cli_anything_inkstitch.stitch_stream import from_csv as parse_csv_stream  # noqa: E402,F401
+from cli_anything_inkstitch.stitch_stream import from_file as stream_from_dst  # noqa: E402,F401
 
 
 def stream_stats(stream: list[tuple[str, float, float]]) -> dict[str, Any]:
@@ -150,7 +131,7 @@ def stream_stats(stream: list[tuple[str, float, float]]) -> dict[str, Any]:
     # trimmed 14.4 mm move at a puff stop untrimmed)
     cut = False
     for cmd, x, y in stream:
-        if cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
+        if cmd in CUT_COMMANDS:
             cut = True
         elif cmd == "STITCH":
             cut = False
@@ -175,7 +156,7 @@ def stream_stats(stream: list[tuple[str, float, float]]) -> dict[str, Any]:
             elif cmd == "TRIM":
                 trims += 1
         last_cmd = cmd
-        if cmd in ("STITCH", "JUMP", "TRIM"):    # colour-change/end rows carry no position
+        if cmd in POSITIONED:                    # colour-change/end rows carry no position
             prev = (x, y)
     entry = next((m for m in moves if m["first"]), None)
     untrimmed = sorted(
@@ -474,7 +455,7 @@ def _cache_path(sha: str, binary_version: str | None) -> Path:
 def _satin_columns(project_file: str):
     from lxml import etree
     from cli_anything_inkstitch.artifact import design_model as dm
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
 

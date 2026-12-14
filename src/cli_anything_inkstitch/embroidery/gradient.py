@@ -125,7 +125,7 @@ def _local_outline(elem):
             return default
 
     if tag == "path":
-        from cli_anything_inkstitch.artifact.gate import flatten_path
+        from cli_anything_inkstitch.svg.path import flatten_path
         pts = flatten_path(elem.get("d", ""))
     elif tag in ("circle", "ellipse"):
         rx = f("r") if tag == "circle" else f("rx")

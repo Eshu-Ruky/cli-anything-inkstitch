@@ -94,7 +94,7 @@ def footprint(root, mm_per_uu: float, *, margin_mm: float, bridge_mm: float = BR
     from shapely.ops import unary_union
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.embroidery.coverage import art_area
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d

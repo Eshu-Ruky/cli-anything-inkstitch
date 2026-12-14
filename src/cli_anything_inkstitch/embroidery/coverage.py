@@ -36,7 +36,7 @@ def _fill_area(d: str):
     from shapely.geometry import Polygon
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     shape = None
     for sub in split_subpaths(d):
         pts = flatten_path(sub, 24)
@@ -51,7 +51,7 @@ def _satin_area(d: str):
     from shapely.geometry import Polygon
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     subs = [flatten_path(s, 24) for s in split_subpaths(d)]
     subs = [s for s in subs if len(s) >= 2]
     if len(subs) < 2:

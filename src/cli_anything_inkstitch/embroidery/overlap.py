@@ -111,10 +111,8 @@ def _first_float(v, default):
 
 
 def uu_per_mm(root) -> float:
-    from cli_anything_inkstitch.svg.geometry import PIXELS_PER_MM
-    from cli_anything_inkstitch.svg.units import document_scale
-    sx = (document_scale(root) or (1.0, 1.0))[0]
-    return PIXELS_PER_MM / sx
+    from cli_anything_inkstitch.svg.units import user_units_per_mm
+    return user_units_per_mm(root)
 
 
 def _leaves(root):

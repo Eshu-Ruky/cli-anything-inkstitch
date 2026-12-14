@@ -232,7 +232,7 @@ def satin_rails_d(d: str) -> str | None:
     `SatinColumn.rail_indices`: rails are the subpaths that cross more than
     two others (exactly one with three subpaths), else the two longest.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
 
     from cli_anything_inkstitch.svg.path import split_subpaths
     chunks = split_subpaths(d)
@@ -313,7 +313,7 @@ def art_bbox(tree):
             # polyline (auto_satin) then read as a rescale. Measured: text-to-satin's keep-curves
             # rails on Lora "b" at 8 mm bounded 15 % wider than the letter, and the drift check
             # refused auto_satin's correct output (P1-26f; 8 census letters at 8 mm failed so).
-            from cli_anything_inkstitch.artifact.gate import flatten_path
+            from cli_anything_inkstitch.svg.path import flatten_path
             from cli_anything_inkstitch.svg.geometry import IDENTITY, ctm_for, transformed_bbox
             pts = flatten_path(d)
             bb = None
@@ -383,6 +383,12 @@ def mm_per_user_unit(root) -> float:
     scale = document_scale(root)
     sx = scale[0] if scale else 1.0
     return sx / PIXELS_PER_MM
+
+
+def user_units_per_mm(root) -> float:
+    """User units per mm: THE inverse of mm_per_user_unit. Every caller that
+    needs a document's scale goes through this pair (no local 96/25.4 maths)."""
+    return 1.0 / mm_per_user_unit(root)
 
 
 def _engine_stroke_scale(m) -> float:

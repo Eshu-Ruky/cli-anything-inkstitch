@@ -13,7 +13,8 @@ from cli_anything_inkstitch.errors import UserError
 
 # 1 DST step = 0.1mm; 1 SVG px = 0.2646mm (= 25.4/96 mm)
 _DST_MM_PER_UNIT = 0.1
-_SVG_MM_PER_PX = 25.4 / 96  # ≈ 0.2646
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as _PX_PER_MM  # noqa: E402
+_SVG_MM_PER_PX = 1 / _PX_PER_MM  # ≈ 0.2646
 _DST_TO_SVG = _DST_MM_PER_UNIT / _SVG_MM_PER_PX  # ≈ 0.378
 
 # Embroidery file extensions pyembroidery can read

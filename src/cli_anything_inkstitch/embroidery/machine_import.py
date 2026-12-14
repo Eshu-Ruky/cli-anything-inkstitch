@@ -59,7 +59,7 @@ from cli_anything_inkstitch.svg.attrs import (
     qname,
 )
 
-PX_PER_MM = 96.0 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 
 # ---- tuned thresholds (mm / degrees); each one is reasoned next to it ------
 # A stroke is a straight run of stitches: tatami rows are exactly straight

@@ -874,7 +874,7 @@ def _rails_bbox(d: str):
     """Bbox of a satin's two rails ON the curve (flattened), not of the
     bezier control polygon — control points overstate a curved rail's span
     and made the drift guard below fire on an exact cut."""
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     pts = [q for sub in split_subpaths(d)[:2] for q in flatten_path(sub, 32)]
     if not pts:
         return None
@@ -1374,7 +1374,7 @@ def route_plan(project_file: str) -> dict[str, Any]:
     millimetres. Without the geometry libraries (shapely), entry/exit still come
     back; no travel is classified as a jump.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
     from cli_anything_inkstitch.trace.glyph_columns import (
@@ -1514,7 +1514,7 @@ def extract_stitch_blocks(svg_bytes: bytes) -> dict[str, Any]:
     block, one path per continuous stitch section; every path vertex is a
     needle penetration, in stitch order.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import apply_matrix, parse_transform
 
     svg_ns = "{http://www.w3.org/2000/svg}"
@@ -1582,22 +1582,13 @@ def _cut_moves(binary: str, svg_path: str,
 
 
 def _cut_from_commands(out: bytes) -> list[bool]:
-    seq = [m.group(1) for m in re.finditer(
-        r'"\*","\d+","(\w+)"', out.decode("utf-8", "replace"))]
-    # one flag per JUMP record: was the thread cut since the last STITCH? The
-    # cut rule of engine_gate.stream_stats / plan_audit.stream_moves (P9-3c:
-    # TRIM, COLOR_CHANGE or STOP). A 3-record look-back window lost the trim
-    # on the 4th jump of a long travel run, and ignored STOP.
-    cut: list[bool] = []
-    since_stitch = False
-    for cmd in seq:
-        if cmd == "STITCH":
-            since_stitch = False
-        elif cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
-            since_stitch = True
-        elif cmd == "JUMP":
-            cut.append(since_stitch)
-    return cut
+    """One flag per JUMP record of the CSV: was the thread cut since the last
+    STITCH (stitch_stream.jump_cut_flags, the cut rule of engine_gate.stream_stats
+    and plan_audit.stream_moves). A 3-record look-back window lost the trim on
+    the 4th jump of a long travel run, and ignored STOP."""
+    from cli_anything_inkstitch.stitch_stream import jump_cut_flags
+    return jump_cut_flags(m.group(1) for m in re.finditer(
+        r'"\*","\d+","(\w+)"', out.decode("utf-8", "replace")))
 
 
 def _mark_cut(blocks: list[dict[str, Any]], cut: list[bool] | None) -> None:

@@ -61,8 +61,9 @@ import math
 import re
 
 from cli_anything_inkstitch import cap
-from cli_anything_inkstitch.artifact.gate import (
-    SATIN_MAX_WIDTH_MM, SATIN_WIDE_WARN_MM, _finding, check_satin, flatten_path, design_mm_per_unit)
+from cli_anything_inkstitch.svg.path import flatten_path
+from cli_anything_inkstitch.artifact.gate import _finding, check_satin, design_mm_per_unit
+from cli_anything_inkstitch.limits import SATIN_MAX_WIDTH_MM, SATIN_WIDE_WARN_MM
 
 LONG_WARN_MM = SATIN_WIDE_WARN_MM       # 8
 LONG_ERROR_MM = SATIN_MAX_WIDTH_MM      # 12

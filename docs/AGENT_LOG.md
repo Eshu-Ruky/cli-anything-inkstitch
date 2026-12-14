@@ -1726,3 +1726,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: one engine fact copied into N readers drifts silently; when fixing one copy, grep for the idiom (`(?=[Mm])`, `.lower() == "true"`, `pe.read(`, `width="…mm"`) and fix them all, then pin with a test that greps. Check a review's claim about the engine against the engine source before "fixing" it (A3).
 - Follow-up tasks added to ROADMAP: M-4
 - Needs Ruky to test on a machine?: no
+
+### M-4a — B1 shared foundation (svg kernel, scale authority, stitch_stream)
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #82
+- Status: done
+- What changed: see ROADMAP M-4a. Pure moves plus re-exports; `font_fit._user_unit_px` now applies the engine's preserveAspectRatio rule through `document_scale` (same answer for every shipped font).
+- How it was verified: golden flatten test (old gate output, two resolutions), known-answer stream controls (leading NEEDLE_SET, doubled colour change, TRIM+STOP+JUMP, split DST stitch, JEF trims), letter census against the ratchet (worse: none), full suite with the engine.
+- Lessons / gotchas for future agents: a module-level constant that other modules read as `mod.PX_PER_MM` must stay importable after the move (keep the re-export with `noqa: F401`); grep for `mod.NAME` before deleting one.
+- Follow-up tasks added to ROADMAP: none (engine_plan folded into B3)
+- Needs Ruky to test on a machine?: no

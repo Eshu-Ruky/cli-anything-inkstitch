@@ -1207,7 +1207,7 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
 def _unsplit_over_max(widest_mm: float, split) -> bool:
     """Wider than a machine sews in one stitch (artifact/gate.py SATIN_MAX_WIDTH_MM)
     and not split: the same advice, but now a defect, so it is reported too."""
-    from cli_anything_inkstitch.artifact.gate import SATIN_MAX_WIDTH_MM
+    from cli_anything_inkstitch.limits import SATIN_MAX_WIDTH_MM
     try:
         split = float(split or 0) or None
     except ValueError:

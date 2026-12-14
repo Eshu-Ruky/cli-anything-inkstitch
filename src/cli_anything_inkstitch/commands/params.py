@@ -917,7 +917,8 @@ def _satin_widths(obj, scale):
     Nearest-rail distance, as artifact/gate.py check_satin measures width. The
     ends of an open column taper to ~0, so the range is judged on the interior.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path, point_to_poly_dist, sample_poly
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
     flat = [flatten_path(r) for r in obj.get("rails") or []]
     if len(flat) != 2 or any(len(f) < 2 for f in flat):
         return None

@@ -25,8 +25,8 @@ reading of the skill, not a measured value.
 from __future__ import annotations
 
 from cli_anything_inkstitch.svg.attrs import engine_bool
-from cli_anything_inkstitch.artifact.gate import (SATIN_MAX_WIDTH_MM, SATIN_MIN_WIDTH_MM,
-                                                  SATIN_NARROW_WARN_MM)
+from cli_anything_inkstitch.limits import (SATIN_MAX_WIDTH_MM, SATIN_MIN_WIDTH_MM,
+                                           SATIN_NARROW_WARN_MM)
 from cli_anything_inkstitch.embroidery.spacing import AUTO_SPLIT_MAX_MM
 
 VARIES_RATIO = 2.0
@@ -73,8 +73,8 @@ def satin_advice(elem, mm_per_uu: float) -> dict | None:
     by its split length (gate.split_length_mm).
     """
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import (flatten_path, point_to_poly_dist,
-                                                      sample_poly)
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
     subs = split_subpaths(elem.get("d") or "")
     flat = [flatten_path(x) for x in subs[:2]]
     if len(flat) != 2 or any(len(f) < 2 for f in flat):

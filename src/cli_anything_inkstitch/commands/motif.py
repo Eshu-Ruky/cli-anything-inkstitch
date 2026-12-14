@@ -69,7 +69,7 @@ def subpaths(d: str) -> list[dict]:
     absolute M/L/C first (svg/geometry.py transform_d)."""
     import re
 
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import IDENTITY, transform_d
     norm = transform_d(d or "", IDENTITY)
     out = []

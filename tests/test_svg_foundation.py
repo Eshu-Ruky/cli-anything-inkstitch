@@ -1,0 +1,84 @@
+"""B1 shared foundation (M-4): the svg/ geometry kernel is the one place path
+flattening, polyline maths and document scale live.
+
+* golden: svg.path.flatten_path reproduces the old artifact.gate.flatten_path
+  output exactly (recorded before the move, tests/fixtures/golden/).
+* boundary: svg/ is the bottom layer; it must not import commands/, artifact/,
+  embroidery/, trace/ or planner/.
+* one scale authority: no module outside svg/units.py hand-computes 96/25.4.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from cli_anything_inkstitch.svg.path import flatten_path
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG = ROOT / "src" / "cli_anything_inkstitch"
+GOLDEN = Path(__file__).parent / "fixtures" / "golden" / "flatten_path.json"
+
+
+def _golden():
+    data = json.loads(GOLDEN.read_text())
+    for key, cases in data.items():
+        per_curve = int(key.rsplit("_", 1)[1])
+        for d, pts in cases.items():
+            yield per_curve, d, pts
+
+
+@pytest.mark.parametrize("per_curve,d,expected", list(_golden()))
+def test_flatten_path_matches_golden(per_curve, d, expected):
+    got = flatten_path(d, per_curve=per_curve)
+    assert len(got) == len(expected)
+    for (gx, gy), (ex, ey) in zip(got, expected):
+        assert gx == pytest.approx(ex, abs=1e-9)
+        assert gy == pytest.approx(ey, abs=1e-9)
+
+
+def test_gate_reexports_are_the_kernel():
+    from cli_anything_inkstitch.artifact import gate
+    from cli_anything_inkstitch.svg import path, polyline
+    assert gate.flatten_path is path.flatten_path
+    assert gate.poly_length is polyline.poly_length
+    assert gate.seg_to_poly_distance is polyline.seg_to_poly_distance
+
+
+_UPPER_LAYERS = ("commands", "artifact", "embroidery", "trace", "planner",
+                 "regress", "cli", "repl")
+
+
+def _imports(path: Path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            yield node.module
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                yield a.name
+
+
+@pytest.mark.parametrize("path", sorted((PKG / "svg").glob("*.py")),
+                         ids=lambda p: p.name)
+def test_svg_layer_imports_nothing_above_it(path):
+    bad = [m for m in _imports(path)
+           if m.startswith("cli_anything_inkstitch.")
+           and m.split(".")[1] in _UPPER_LAYERS]
+    assert not bad, f"svg/{path.name} imports upper layers: {bad}"
+
+
+_HAND_SCALE = re.compile(r"^\s*\w+\s*=\s*(96(\.0)?\s*/\s*25\.4|25\.4\s*/\s*96(\.0)?)\s*(#.*)?$",
+                         re.M)
+
+
+def test_one_scale_authority():
+    allowed = {PKG / "svg" / "units.py",
+               PKG / "schema" / "extract.py"}   # mirrors the engine source it mines
+    offenders = [str(p.relative_to(PKG)) for p in PKG.rglob("*.py")
+                 if p not in allowed and "planner" not in p.parts
+                 and _HAND_SCALE.search(p.read_text(encoding="utf-8"))]
+    assert not offenders, f"hand-written 96/25.4 constants: {offenders}"

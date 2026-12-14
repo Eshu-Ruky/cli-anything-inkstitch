@@ -34,7 +34,7 @@ from lxml import etree
 
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 SVG_NS = "http://www.w3.org/2000/svg"
-PX_PER_MM = 96.0 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402,F401  one scale authority
 LABEL = f"{{{INKSCAPE_NS}}}label"
 
 
