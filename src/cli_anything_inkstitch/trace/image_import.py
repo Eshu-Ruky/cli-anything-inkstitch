@@ -501,7 +501,7 @@ def simplify_d(d: str, tol: float, min_ring_pts: int = 3):
     plus the sub-path start.  svg/curvefit.fit_polyline keeps corners as
     corners and bounds the error both ways (curve to polyline and back).
     """
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.curvefit import fit_polyline_d
     out, before, after = [], 0, 0
@@ -921,7 +921,7 @@ def rasterize_layers(tree, kd: float, size):
     import numpy as np
     from PIL import Image
 
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     w, h = size
     out = np.zeros((h, w), dtype=np.uint8)

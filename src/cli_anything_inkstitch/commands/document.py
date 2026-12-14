@@ -368,14 +368,7 @@ def _record_session_change(proj, command: str, before: dict, after: dict) -> Non
     _push(proj.history, make_entry(command, metadata_diff(before, after), scope="project"))
 
 
-HOOP_PRESETS = {
-    "100x100": {"width_mm": 100.0, "height_mm": 100.0},
-    "130x180": {"width_mm": 130.0, "height_mm": 180.0},
-    "150x240": {"width_mm": 150.0, "height_mm": 240.0},
-    "200x300": {"width_mm": 200.0, "height_mm": 300.0},
-    "260x160": {"width_mm": 260.0, "height_mm": 160.0},
-    "360x200": {"width_mm": 360.0, "height_mm": 200.0},
-}
+from cli_anything_inkstitch.limits import HOOP_PRESETS  # noqa: E402,F401  moved down (M-4 B2)
 
 
 @document.command("set-units")
@@ -462,9 +455,7 @@ def apply_palette_cmd(ctx, project_path, palette, ids, dry_run):
                         + (", ".join(names) if names else
                            "none (no Ink/Stitch palettes directory found)"))
     id_list = [s.strip() for s in ids.split(",") if s.strip()] if ids else None
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         if id_list:
             from cli_anything_inkstitch.commands._helpers import require_ids
             require_ids(tree, id_list)
@@ -534,9 +525,7 @@ def list_thread_colors(ctx, project_path):
         candidate = candidate.strip().lower()
         return candidate if candidate.startswith("#") else None
 
-    with open_project(ctx, project_path) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
         counter: Counter = Counter()
         for elem in all_addressable_elements(tree):
             if not elem.get("id"):
@@ -770,9 +759,7 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
     for f in (fabric, from_fabric):
         if f is not None and f not in FABRICS:
             raise UserError(f"unknown fabric {f!r} (known: {', '.join(FABRICS)})")
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root0 = tree.getroot()
         before_xml = etree.tostring(root0).decode()
         # measure on a baked copy: satin widths read raw `d` (CLAUDE.md rule 5)
@@ -944,9 +931,7 @@ def prep(ctx, project_path, ring_action):
     """
     from cli_anything_inkstitch.svg.prep import prep_svg
     from cli_anything_inkstitch.svg.units import unit_scale_warning
-    with open_project(ctx, project_path, mutate=True) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=True, require_svg=True) as (proj, tree):
         stats = prep_svg(tree, ring_action=ring_action)
         if (w := unit_scale_warning(tree.getroot())):
             stats["unit_warning"] = w
@@ -995,8 +980,11 @@ def _resize_factor(scale, width_mm, height_mm, fit_mm, bbox_mm) -> float:
 def _resize_targets(root):
     """(element, kind) for every stitchable shape, as the engine classes it."""
     from lxml import etree
-    from cli_anything_inkstitch.artifact.design_model import (
-        _is_command_plumbing, _is_command_use, _kind_of)
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
+        engine_kind as _kind_of,
+    )
     from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
     for elem in root.iter():
         if not isinstance(elem.tag, str) or not elem.get("id"):
@@ -1056,9 +1044,7 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
 
     if fabric != "auto" and fabric not in rz._fabrics():
         raise UserError(f"unknown fabric {fabric!r} (known: auto, {', '.join(rz._fabrics())})")
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root0 = tree.getroot()
         mm = mm_per_user_unit(root0)
         bb = art_bbox(tree)

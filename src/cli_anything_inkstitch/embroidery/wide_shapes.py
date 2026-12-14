@@ -72,7 +72,7 @@ def satin_advice(elem, mm_per_uu: float) -> dict | None:
     check_satin and `params auto-spacing` measure them; a split satin is judged
     by its split length (gate.split_length_mm).
     """
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
     subs = split_subpaths(elem.get("d") or "")

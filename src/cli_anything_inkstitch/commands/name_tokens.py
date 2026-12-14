@@ -131,9 +131,7 @@ def apply_name_tokens(ctx, project_path, dry_run):
 
     schema = load_schema(prefer_version=installed_version(
         ctx.obj.get("binary_override") if ctx.obj else None))
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         before_xml = etree.tostring(tree.getroot()).decode("utf-8")
         found, errors = N.collect(tree.getroot())
         applied, apply_errors = _apply(tree, found, schema)

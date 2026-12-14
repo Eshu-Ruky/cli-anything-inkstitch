@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 
 import click
 
@@ -20,12 +18,9 @@ from cli_anything_inkstitch.history import attr_diff, multi_patch
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.schema.cache import load_schema, schema_warning
 from cli_anything_inkstitch.schema.validate import (RIPPLE_SKIP_PARAMS, range_warnings,
-                                                    ripple_skip_warning, validate_geometry,
-                                                    validate_param)
+                                                    ripple_skip_warning, validate_param)
 from cli_anything_inkstitch.svg.attrs import (
     INKSTITCH_PREFIX,
-    del_inkstitch,
-    get_inkstitch,
     qname,
 )
 from cli_anything_inkstitch.svg.elements import _beaned, classify, set_params_on
@@ -41,103 +36,11 @@ SET_CONTEXT = {"ignore_unknown_options": True, "allow_extra_args": True}
 
 # Stitch types -> the (attr_name, attr_value) that "marks" the type.
 # Mirrors STITCH_TYPES[*]['defining_attribute'] in schema/bootstrap.py.
-def _defining(stitch_type: str, schema: dict) -> tuple[str, str] | None:
-    st = schema["stitch_types"].get(stitch_type)
-    if not st:
-        return None
-    da = st.get("defining_attribute")
-    if not da:
-        return None
-    return da["name"], da["value"]
-
-
-def _strip_competing_definers(elem, target: str, schema: dict) -> dict[str, str | None]:
-    """Remove other stitch types' defining attributes so element classifies as `target`.
-
-    Returns the before-map (qname -> old value) for history.
-    """
-    keep = _defining(target, schema)
-    keep_name = keep[0] if keep else None
-    before: dict[str, str | None] = {}
-    for st_name, st in schema["stitch_types"].items():
-        da = st.get("defining_attribute")
-        if not da:
-            continue
-        if da["name"] == keep_name:
-            continue
-        # only strip if value matches (don't accidentally remove a shared key)
-        existing = get_inkstitch(elem, da["name"])
-        if existing == da["value"]:
-            before[qname(da["name"])] = existing
-            del_inkstitch(elem, da["name"])
-    # Pre-v4 definers this CLI used to write. The engine reads neither on a
-    # current document, but lib/update.py converts them on an older one
-    # (_update_to_four: auto_fill False -> fill_method legacy_fill, overriding
-    # any fill_method; _update_to_one/_update_to_two: manual_stitch True ->
-    # stroke_method manual_stitch), and classify() still honours them — so a
-    # left-over one would pin the element to its old type.
-    for name, value in (("auto_fill", "False"), ("manual_stitch", "True"),
-                        # P1-37: a stroke_method no engine version knows
-                        ("stroke_method", "bean_stitch")):
-        if name == keep_name:
-            continue
-        existing = get_inkstitch(elem, name)
-        if existing is not None and existing.strip().lower() == value.lower():
-            before.setdefault(qname(name), existing)
-            del_inkstitch(elem, name)
-    return before
-
-
-def _apply_params_to_element(elem, stitch_type, extra, schema, force):
-    """Apply --stitch-type/params to one element; returns (before, after).
-
-    Raises UserError on validation failure without mutating the element
-    beyond what already validated (defining-attr and each param write happen
-    only after their own validation).
-    """
-    effective = stitch_type or classify(elem)
-    st_schema = schema["stitch_types"].get(effective)
-    if not st_schema:
-        raise UserError(f"unknown stitch type: {effective}")
-
-    if stitch_type and not force:
-        issues = validate_geometry(stitch_type, schema, elem)
-        if issues:
-            raise UserError("; ".join(issues) + " (use --force to override)")
-
-    # validate every param BEFORE writing anything, so a failing element is
-    # left untouched (matters in bulk mode where we continue past failures)
-    normalized_params = {
-        raw_name.replace("-", "_"):
-            validate_param(st_schema, raw_name.replace("-", "_"), raw_value)
-        for raw_name, raw_value in extra.items()
-    }
-
-    before: dict[str, str | None] = {}
-    after: dict[str, str | None] = {}
-
-    if stitch_type:
-        before.update(_strip_competing_definers(elem, stitch_type, schema))
-        da = _defining(stitch_type, schema)
-        if da:
-            key = qname(da[0])
-            old = elem.get(key)
-            # a bean stroke already beaned keeps its own repeats ("2", "1 2")
-            keep = da[0] == "bean_stitch_repeats" and _beaned(elem)
-            if old != da[1] and not keep:
-                before.setdefault(key, old)
-                after[key] = da[1]
-                elem.set(key, da[1])
-
-    for attr_local, normalized in normalized_params.items():
-        key = qname(attr_local)
-        old = elem.get(key)
-        if old != normalized:
-            before.setdefault(key, old)
-            after[key] = normalized
-            elem.set(key, normalized)
-
-    return before, after
+from cli_anything_inkstitch.params_write import (  # noqa: E402,F401  moved down (M-4 B2)
+    _apply_params_to_element,
+    _defining,
+    _strip_competing_definers,
+)
 
 
 def _capability_warning(changed: dict) -> str | None:
@@ -498,9 +401,7 @@ def save_style(ctx, project_path, name, ids_csv, skip, description, brand, force
     from cli_anything_inkstitch.embroidery import styles as sty
     schema = load_schema()
     skip_set = {s.strip() for s in (skip or "").split(",") if s.strip()}
-    with open_project(ctx, project_path) as (_proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached; use `document open --svg <path>`")
+    with open_project(ctx, project_path, require_svg=True) as (_proj, tree):
         captured, varies = sty.capture(_style_targets(tree, ids_csv), schema, skip_set)
     if not captured:
         raise UserError("no params to save: no element sets a param that its whole "
@@ -541,9 +442,7 @@ def apply_style(ctx, project_path, style_name, ids_csv, dry_run, refresh_schema)
     schema = load_schema(refresh=refresh_schema)
     data, path = sty.load(style_name)
     by_type = sty.resolve(data, schema)
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached; use `document open --svg <path>`")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         patches, changed, untouched = [], [], {}
         for elem in _style_targets(tree, ids_csv):
             st = sty.style_type(classify(elem))
@@ -949,26 +848,15 @@ def _write_params(ctx, project_path, by_id: dict, command: str) -> None:
 
 # ---- helpers ----
 
-def _preset_dir() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "cli-anything-inkstitch" / "presets"
-
-
-# P3-4: presets shipped with the package (cap presets). A user preset of the
-# same name in _preset_dir() wins.
-BUILTIN_PRESET_DIR = Path(__file__).resolve().parent.parent / "presets"
+from cli_anything_inkstitch.embroidery.styles import (  # noqa: E402,F401  moved down (M-4 B2)
+    BUILTIN_PRESET_DIR,
+    _preset_dir,
+    _preset_path,
+)
 # cap_style -> preset family: a trucker front is structured (foam + buckram)
 _CAP_FAMILY = {"structured": "structured", "trucker": "structured",
                "unstructured": "unstructured", "beanie": "beanie"}
 _CAP_KIND = {"satin_column": "satin", "auto_fill": "fill"}
-
-
-def _preset_path(name: str) -> Path:
-    user = _preset_dir() / f"{name}.json"
-    if user.exists():
-        return user
-    builtin = BUILTIN_PRESET_DIR / f"{name}.json"
-    return builtin if builtin.exists() else user
 
 
 def _cap_preset_name(proj, stitch_type: str) -> str:

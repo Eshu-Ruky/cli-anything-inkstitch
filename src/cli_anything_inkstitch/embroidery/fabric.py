@@ -6,7 +6,7 @@ is resized. Here the choice lives in the project's design context
 (``session.context["fabric"]``, next to material and stabilizer; the engine
 never reads it, so it is not SVG metadata) and is applied element by element:
 
-* satin columns: the fabric ladder (commands/tools.py FABRICS,
+* satin columns: the fabric ladder (fabric_presets.py FABRICS,
   ``_lettering_satin_params``) at each column's own width, through the same
   rule ``document resize`` uses (embroidery/resize.py recalc_satin): underlay
   toggles and contour inset, split, spacing by width, pull compensation by

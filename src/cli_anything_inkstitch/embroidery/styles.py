@@ -98,7 +98,6 @@ def check_params(schema: dict, stitch_type: str, params: dict) -> dict:
 
 def resolve(data: dict, schema: dict) -> dict[str, dict]:
     """{stitch_type: {param: value}} with preset references expanded."""
-    from cli_anything_inkstitch.commands.params import _preset_path
     from cli_anything_inkstitch.errors import UserError
     merged: dict[str, dict] = {}
     for st, preset in (data.get("presets") or {}).items():
@@ -197,3 +196,21 @@ def capture(elems: list, schema: dict, skip: set[str] = frozenset()) -> tuple[di
         if keep:
             captured[st] = keep
     return captured, varies
+
+
+# -- preset files (moved down from commands/params.py, M-4 B2) --
+
+def _preset_dir() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "cli-anything-inkstitch" / "presets"
+
+
+# P3-4: presets shipped with the package (cap presets). A user preset of the
+# same name in _preset_dir() wins.
+BUILTIN_PRESET_DIR = Path(__file__).resolve().parent.parent / "presets"
+def _preset_path(name: str) -> Path:
+    user = _preset_dir() / f"{name}.json"
+    if user.exists():
+        return user
+    builtin = BUILTIN_PRESET_DIR / f"{name}.json"
+    return builtin if builtin.exists() else user

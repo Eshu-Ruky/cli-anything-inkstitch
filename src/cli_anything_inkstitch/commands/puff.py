@@ -12,17 +12,19 @@ import click
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 _SHAPES = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
-CAP_SUFFIX = "_puff_cap_"
+from cli_anything_inkstitch.cap import CAP_SUFFIX  # noqa: E402,F401  moved down (M-4 B2)
 
 
 def _stitchables(root) -> list:
     """Shape elements the engine sews, in document (= sewing) order."""
-    from cli_anything_inkstitch.artifact.design_model import (_is_command_plumbing,
-                                                              _is_command_use)
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
+    )
     from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
     from cli_anything_inkstitch.svg.elements import classify
     out = []
@@ -38,12 +40,11 @@ def _stitchables(root) -> list:
 
 
 def _invert(m):
-    a, b, c, d, e, f = m
-    det = a * d - b * c
-    if abs(det) < 1e-12:
+    from cli_anything_inkstitch.svg.geometry import invert_matrix
+    inv = invert_matrix(m)
+    if inv is None:
         raise UserError("an element's transform is degenerate (zero scale)")
-    ia, ib, ic, id_ = d / det, -b / det, -c / det, a / det
-    return (ia, ib, ic, id_, -(ia * e + ic * f), -(ib * e + id_ * f))
+    return inv
 
 
 def _move_after(elem, anchor) -> None:
@@ -68,7 +69,7 @@ def _local_scale(elem) -> float:
 
 
 def _rails(elem):
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     subs = split_subpaths(elem.get("d") or "")
     rails = [flatten_path(s, per_curve=48) for s in subs[:2]]
@@ -200,9 +201,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             if v != "" and k in known:
                 vals[k] = validate_param(st, k, v)
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         mm_uu = mm_per_user_unit(root)
@@ -235,7 +234,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             if any(x["severity"] == "error" for x in f):
                 skipped.append({"id": sid, "reason": f[0]["message"]})
                 continue
-            from cli_anything_inkstitch.artifact.design_model import split_subpaths
+            from cli_anything_inkstitch.svg.path import split_subpaths
             subs = split_subpaths(elem.get("d") or "")
             # Keep the rails' own curves: flattening them to a polygon (12
             # points a curve) put corners in the rails, and the stitches

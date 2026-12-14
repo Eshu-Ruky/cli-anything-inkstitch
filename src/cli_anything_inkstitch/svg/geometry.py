@@ -250,6 +250,17 @@ def matrix_multiply(m1: Matrix, m2: Matrix) -> Matrix:
     )
 
 
+def invert_matrix(m: Matrix) -> Matrix | None:
+    """Inverse of an SVG matrix (a b c d e f), or None when it is singular.
+    THE inverse: four modules each carried a copy (M-4 B2)."""
+    a, b, c, d, e, f = m
+    det = a * d - b * c
+    if abs(det) < 1e-12:
+        return None
+    return (d / det, -b / det, -c / det, a / det,
+            (c * f - d * e) / det, (b * e - a * f) / det)
+
+
 def apply_matrix(m: Matrix, x: float, y: float) -> tuple[float, float]:
     a, b, c, d, e, f = m
     return (a * x + c * y + e, b * x + d * y + f)

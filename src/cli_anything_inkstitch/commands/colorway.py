@@ -16,7 +16,7 @@ import click
 
 from cli_anything_inkstitch.export_knockout import apply_knockouts, knockout_options, wanted
 
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 
@@ -103,9 +103,7 @@ def colorway_slots(ctx, project_path):
     """The design's color slots: distinct stitched colors in sewing order."""
     from cli_anything_inkstitch.commands._helpers import open_project
     from cli_anything_inkstitch.embroidery.colorways import design_slots
-    with open_project(ctx, project_path) as (_proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, require_svg=True) as (_proj, tree):
         slots = design_slots(tree)
     emit(ctx, {"slots": slots},
          human="\n".join(f"{s['slot']}: {s['color']} ({len(s['ids'])} element(s))"
@@ -145,9 +143,7 @@ def colorway_apply(ctx, project_path, brand_name, cw_name, dry_run):
 
     prof = _load_brand(brand_name)
     cw = _get(prof, cw_name)
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         slots, warnings = _plan(tree, prof, cw)
         before_xml = etree.tostring(tree.getroot()).decode("utf-8")
         rows = cws.recolor(tree, slots, cw, dry_run=dry_run)
@@ -211,9 +207,7 @@ def colorway_export(ctx, project_path, brand_name, cw_names, fmts, out_dir, thre
         args["format-threadlist"] = "true"
     args.update({"x-repeats": "1", "y-repeats": "1"})
     results = []
-    with open_project(ctx, project_path) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
         binary = require(ctx.obj.get("binary_override"), proj.session)
         src = Path(proj.svg_path)
         stem = src.stem

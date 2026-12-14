@@ -361,11 +361,8 @@ def _map(pts, matrix):
 
 
 def invert(m):
-    a, b, c, d, e, f = m
-    det = a * d - b * c
-    if abs(det) < 1e-12:
-        return None
-    return (d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det)
+    from cli_anything_inkstitch.svg.geometry import invert_matrix
+    return invert_matrix(m)
 
 
 def scale_of(m) -> float:

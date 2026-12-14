@@ -515,3 +515,15 @@ def scale_design(tree, s: float) -> dict:
         root.set("viewBox", " ".join(f"{float(v) * s:.6g}" for v in vb))
     return {"scale": s, "baked_paths": baked, "strokes_rescaled": len(strokes),
             "commands_moved": len(uses)}
+
+
+def engine_rail_indices(paths) -> tuple[int, int]:
+    """Which two of a satin's flattened subpaths the engine takes as its rails, in index order (rail
+    0 sets the sewing direction): svg/units.py satin_rail_indices, the one mirror of
+    lib/elements/satin_column.py rail_indices + rails. A rung can be longer than the rails (a short
+    crossbar), and auto_satin's output can list a rung first, so neither "the first two" nor "the
+    two longest" is safe on its own."""
+    if len(paths) <= 2:
+        return 0, 1
+    i, j = satin_rail_indices(paths)
+    return i, j

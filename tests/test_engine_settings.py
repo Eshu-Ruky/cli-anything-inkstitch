@@ -57,3 +57,34 @@ def test_the_value_survives_a_reopen(project):
     CliRunner().invoke(root, ["document", "open", "--project", str(proj),
                               "--svg", str(svg), "--force"], catch_exceptions=False)
     assert get_inkstitch_metadata(etree.parse(str(svg)), "collapse_len_mm") == 1.2
+
+
+def test_editor_undo_moves_the_engine_setting_too(project):
+    """The editor's Cmd+Z steps through history.step like `session undo`
+    (M-4 B4): a metadata entry used to be refused there, leaving the editor
+    unable to step past any set-collapse-len."""
+    from cli_anything_inkstitch.artifact.design_model import apply_history_step
+    proj, svg = project
+    from cli_anything_inkstitch.svg.document import collapse_len_mm
+    CliRunner().invoke(root, ["document", "set-collapse-len", "--project", str(proj),
+                              "--mm", "1.2"], catch_exceptions=False)
+    out = apply_history_step(str(proj))
+    assert out["applied"]
+    assert collapse_len_mm(etree.parse(str(svg))) == 3.0   # what the engine reads: back to the default
+    out = apply_history_step(str(proj), redo=True)
+    assert get_inkstitch_metadata(etree.parse(str(svg)), "collapse_len_mm") == 1.2
+
+
+def test_project_without_an_svg_is_refused_the_same_way_everywhere(tmp_path):
+    """project.open_project(require_svg=True): one message and one exit code
+    (the sites raised ProjectError or UserError, with five wordings)."""
+    from cli_anything_inkstitch.project import NO_SVG_MESSAGE, ProjectFile
+    proj = tmp_path / "empty.inkstitch-cli.json"
+    p, _ = ProjectFile.load_or_create(str(proj))
+    p.save()
+    seen = set()
+    for args in (["colorway", "slots"], ["validate", "static"]):
+        r = CliRunner().invoke(root, ["--json", *args, "--project", str(proj)])
+        assert NO_SVG_MESSAGE in r.output, (args, r.output)
+        seen.add(r.exit_code)
+    assert seen == {1}

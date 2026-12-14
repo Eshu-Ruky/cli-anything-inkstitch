@@ -28,7 +28,7 @@ from collections.abc import Callable
 from typing import Any
 
 # smallest first, so the first that fits is the smallest
-from cli_anything_inkstitch.commands.document import HOOP_PRESETS
+from cli_anything_inkstitch.limits import HOOP_PRESETS
 
 
 def _q(v: Any) -> str:

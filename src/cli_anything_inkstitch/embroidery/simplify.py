@@ -76,7 +76,7 @@ def norm_hex(value: str | None) -> str | None:
 def plan_threads(plan_root) -> list[dict]:
     """[{"rgb", "stitches"}] per distinct thread colour of a stitch plan, in
     first-sewn order (preview._parse_stitch_stats reads the colour blocks)."""
-    from cli_anything_inkstitch.commands.preview import _parse_stitch_stats
+    from cli_anything_inkstitch.engine_output import parse_plan_stats as _parse_stitch_stats
     stats = _parse_stitch_stats(plan_root, 800)
     out: dict[str, int] = {}
     for stop in stats["color_stops"]:

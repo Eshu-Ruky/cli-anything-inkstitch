@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import click
 
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 
@@ -152,9 +152,7 @@ def brand_apply(ctx, project_path, brand_name, ids, dry_run):
     pal = {"name": br.palette_name(prof), "threads": prof["threads"]}
     gpl = None if dry_run else br.install_palette(prof, ctx.obj.get("binary_override"))
     id_list = [s.strip() for s in ids.split(",") if s.strip()] if ids else None
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         if id_list:
             from cli_anything_inkstitch.commands._helpers import require_ids
             require_ids(tree, id_list)

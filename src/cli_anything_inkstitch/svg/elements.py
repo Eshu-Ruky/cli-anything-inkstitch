@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from lxml import etree
 
@@ -10,6 +11,7 @@ from cli_anything_inkstitch.svg.attrs import (
     get_inkstitch,
     iter_inkstitch_attrs,
     engine_bool,
+    XLINK_NS,
 )
 
 # Heuristic threshold (mm) above which a stroked path is treated as a satin column
@@ -256,3 +258,72 @@ def element_summary(elem) -> dict:
     if warnings:
         out["warnings"] = warnings
     return out
+
+
+# -- design-element predicates (moved down from artifact/design_model.py, M-4 B2) --
+
+def engine_kind(elem, stitch_type: str) -> str:
+    """Element kind the way the ENGINE classes elements
+    (lib/elements/utils/nodes.py node_to_elements): satin_column param on a
+    stroked path → SatinColumn, any fill paint → FillStitch, any stroke →
+    Stroke. Method params (fill_method / stroke_method) are sub-parameters
+    of the class, never the class — deriving kind from paint keeps unknown
+    or newer-than-binary method values from orphaning an element as
+    'other' (bit us live with cross_stitch)."""
+    if stitch_type == "satin_column":
+        return "satin"
+    if has_fill(elem):
+        return "fill"
+    if has_stroke(elem):
+        return "run"
+    return "other"
+
+
+def command_uses(tree, elem) -> list[dict[str, Any]]:
+    """The element's visual commands: real connector-attached ones (what the
+    engine honors) plus legacy bare-child markers (flagged legacy: the engine
+    ignores those; a drag in the editor migrates them)."""
+    from cli_anything_inkstitch.svg.commands import find_commands, find_legacy_markers
+    return find_commands(tree, elem) + find_legacy_markers(elem)
+
+
+def is_command_use(elem) -> bool:
+    if etree.QName(elem.tag).localname != "use":
+        return False
+    href = elem.get(f"{{{XLINK_NS}}}href") or elem.get("href") or ""
+    return "inkstitch_" in href
+
+
+def is_command_plumbing(elem) -> bool:
+    """Command connectors, anything inside a command group, and anything
+    inside <defs>/<symbol> (e.g. the command symbols' own artwork) are
+    infrastructure, not design objects — they must not render, list, or
+    count as stitchable elements."""
+    from cli_anything_inkstitch.svg.commands import CONNECTION_END, CONNECTION_START
+    if elem.get(CONNECTION_START) or elem.get(CONNECTION_END):
+        return True
+    parent = elem.getparent()
+    while parent is not None:
+        if isinstance(parent.tag, str) and \
+                etree.QName(parent.tag).localname in ("defs", "symbol"):
+            return True
+        if (parent.get("id") or "").startswith("command_group_"):
+            return True
+        parent = parent.getparent()
+    return False
+
+
+SHAPE_TAGS = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
+
+
+def design_elements(tree):
+    """Stitchable shapes: not command plumbing, not template geometry inside
+    defs/symbol/marker (svg/attrs.py in_nonrendered_container cites the
+    engine readers that skip those)."""
+    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
+    for e in tree.getroot().iter():
+        if (isinstance(e.tag, str) and e.get("id")
+                and etree.QName(e.tag).localname in SHAPE_TAGS
+                and not is_command_use(e) and not is_command_plumbing(e)
+                and not in_nonrendered_container(e)):
+            yield e

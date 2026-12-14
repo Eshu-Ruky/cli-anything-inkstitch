@@ -138,3 +138,44 @@ def project_lock(project_path: str):
     lock = FileLock(lock_path, timeout=30)
     with lock:
         yield
+
+
+NO_SVG_MESSAGE = "project has no SVG attached (run `document open` first)"
+
+
+@contextmanager
+def open_project(project_path: str, *, mutate: bool = False, force: bool = False,
+                 require_svg: bool = False, check_sha: bool = True,
+                 save_svg_on_exit: bool = True,
+                 resync_hint: str = "use --force to proceed"):
+    """THE project open (M-4 B4): lock, load, SHA-check the SVG, yield
+    (proj, tree-or-None), save on clean exit when mutating.
+
+    * ``require_svg``: refuse a project with no SVG attached (UserError,
+      exit 1, NO_SVG_MESSAGE) instead of yielding tree None.
+    * ``check_sha``: refuse an SVG edited outside the tool since the last
+      command (``force`` skips it); ``resync_hint`` says how to proceed.
+    * ``save_svg_on_exit``: with ``mutate``, write the tree back and record
+      its new SHA; off, only the project JSON is saved (checkpoint index
+      operations, which must never touch the design file).
+    """
+    from cli_anything_inkstitch.svg.document import load_svg, save_svg, sha256_of
+    with project_lock(project_path):
+        proj = ProjectFile.load(project_path)
+        tree = None
+        if proj.svg_path:
+            if not Path(proj.svg_path).exists():
+                raise ProjectError(f"SVG referenced by project not found: {proj.svg_path}")
+            if check_sha and not force and proj.svg_sha256 \
+                    and sha256_of(proj.svg_path) != proj.svg_sha256:
+                raise ProjectError(
+                    "SVG modified outside cli-anything-inkstitch since last command "
+                    f"({resync_hint})")
+            tree = load_svg(proj.svg_path)
+        elif require_svg:
+            raise UserError(NO_SVG_MESSAGE)
+        yield proj, tree
+        if mutate:
+            if save_svg_on_exit and tree is not None and proj.svg_path:
+                proj.svg_sha256 = save_svg(tree, proj.svg_path)
+            proj.save()

@@ -287,12 +287,8 @@ def plan_knockouts(items: list[Item], fabric: dict, *, margin_mm: float | None =
 
 
 def _invert(m):
-    a, b, c, d, e, f = m
-    det = a * d - b * c
-    if abs(det) < 1e-12:
-        return None
-    return (d / det, -b / det, -c / det, a / det,
-            (c * f - d * e) / det, (b * e - a * f) / det)
+    from cli_anything_inkstitch.svg.geometry import invert_matrix
+    return invert_matrix(m)
 
 
 def polygon_d(poly, matrix=None) -> str:
@@ -411,7 +407,7 @@ def verify_knockouts(binary: str, root, items: list[Item], changes: list[Change]
 
 
 def fabric_preset(name: str) -> dict:
-    from cli_anything_inkstitch.commands.tools import FABRICS
+    from cli_anything_inkstitch.embroidery.fabric_presets import FABRICS
     return FABRICS[name]
 
 

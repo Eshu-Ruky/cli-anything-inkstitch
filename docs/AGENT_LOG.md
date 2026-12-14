@@ -1736,3 +1736,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a module-level constant that other modules read as `mod.PX_PER_MM` must stay importable after the move (keep the re-export with `noqa: F401`); grep for `mod.NAME` before deleting one.
 - Follow-up tasks added to ROADMAP: none (engine_plan folded into B3)
 - Needs Ruky to test on a machine?: no
+
+### M-4b — B2 + B4 layering, one project open, one history step
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #83
+- Status: done
+- What changed: see ROADMAP M-4b. Every moved name is re-exported from its old module.
+- How it was verified: `tests/test_svg_foundation.py` boundary test (commands/ layer), `tests/test_engine_settings.py` editor-undo-of-collapse-len and no-SVG-refusal tests (both fail on the old code), full suite with the engine.
+- Lessons / gotchas for future agents: `mcp_effects` derives MCP read-only hints statically from `if mutate:` guards, so a wrapper that forwards `mutate=mutate` makes every caller look like a writer; spell it as two calls. Check a module path is free before creating one (`embroidery/fabric.py` already existed and was nearly overwritten).
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
