@@ -122,7 +122,9 @@ pytest tests/ -n auto --fast   # everyday run: skips engine-backed tests and @py
 
 Most of a full run is Ink/Stitch startups (~0.85 s each). `--fast` makes `binary.discover()`
 return None, so engine tests skip through their own `discover() is None` marks; a new engine test
-needs nothing extra. Mark a test `@pytest.mark.slow` only if it takes over ~10 s without the engine.
+needs nothing extra. In CI only the `pytest (engine, py3.12)` job installs Ink/Stitch; the other jobs
+skip every engine test, so a red engine job is the only CI signal that a rule stopped reaching the
+engine. Mark a test `@pytest.mark.slow` only if it takes over ~10 s without the engine.
 The letter census plans in worker processes (`regress census --jobs`, default one per CPU).
 
 ## Code layout
