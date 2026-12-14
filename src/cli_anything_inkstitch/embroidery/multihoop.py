@@ -156,7 +156,7 @@ def choose_seams(tiles, extents, keep_clear: float, samples: int = 81) -> list[f
 def _flat_root_points(elem, per_curve: int = 16) -> list[list[tuple[float, float]]]:
     """Each subpath of a <path>, flattened ON the curve, in root user units
     (bezier control points overstate a curve's extent)."""
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import (
         IDENTITY,
@@ -188,13 +188,13 @@ def root_bbox(elem):
 
 
 def element_kind(elem) -> str:
-    from cli_anything_inkstitch.artifact.design_model import _kind_of
+    from cli_anything_inkstitch.svg.elements import engine_kind as _kind_of
     from cli_anything_inkstitch.svg.elements import classify
     return _kind_of(elem, classify(elem))
 
 
 def design_elements(tree) -> list:
-    from cli_anything_inkstitch.artifact.design_model import _design_elements
+    from cli_anything_inkstitch.svg.elements import design_elements as _design_elements
     return [e for e in _design_elements(tree)
             if not (e.get("id") or "").startswith((MARK_ID_PREFIX, ORIGIN_ID_PREFIX))]
 

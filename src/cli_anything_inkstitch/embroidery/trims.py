@@ -77,7 +77,7 @@ def _thread_color(elem) -> str:
 
 
 def _command_point(tree, elem, name: str):
-    from cli_anything_inkstitch.artifact.design_model import _command_uses
+    from cli_anything_inkstitch.svg.elements import (command_uses as _command_uses)
     for cmd in _command_uses(tree, elem):
         if cmd.get("command") == name and not cmd.get("legacy"):
             return (float(cmd["x"]), float(cmd["y"]))
@@ -135,9 +135,9 @@ def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
     Returns one record per trimmed element:
       {"id", "action": "keep"|"strip", "reason", "jump_mm"}
     """
-    from cli_anything_inkstitch.artifact.design_model import (
-        _is_command_plumbing,
-        _is_command_use,
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
     )
 
     def _in_nonrendered(e) -> bool:

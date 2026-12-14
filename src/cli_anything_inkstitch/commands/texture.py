@@ -359,7 +359,7 @@ def hand_stitch(ctx, project_path, ids_csv, length_mm, length_jitter, angle, spa
     and decrease (length) and random zig-zag spacing, split off. Fills: the
     engine's random stitch length. One undo step.
     """
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.commands.puff import _local_scale
     from cli_anything_inkstitch.embroidery import texture as tx

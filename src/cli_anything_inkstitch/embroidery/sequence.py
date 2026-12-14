@@ -81,9 +81,9 @@ def paints(elem) -> list[str]:
 
 
 def _is_plumbing(e) -> bool:
-    from cli_anything_inkstitch.artifact.design_model import (
-        _is_command_plumbing,
-        _is_command_use,
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
     )
     return _is_command_plumbing(e) or _is_command_use(e)
 

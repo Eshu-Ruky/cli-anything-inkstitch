@@ -56,6 +56,9 @@ FABRIC_PULL_COMP_DEFAULT_MM = 0.2
 OVERRIDE_KEYS = ("cap_max_height_mm", "cap_max_width_mm", "cap_min_bill_gap_mm",
                  "cap_min_text_mm", "cap_fabric_pull_comp_mm")
 
+# suffix `puff --cap` adds to a puff element id (commands/puff.py)
+CAP_SUFFIX = "_puff_cap_"
+
 
 def _num(ctx: dict, key: str, default):
     v = ctx.get(key)
@@ -157,7 +160,6 @@ def text_findings(root, design: dict, scale: float, uu_per_mm: float, ctx: dict,
                             "e.g. font compose with small_font)",
                             height_mm=round(cap_h, 2), limit_mm=min_text))
         no_walk, narrow = [], []
-        from cli_anything_inkstitch.commands.puff import CAP_SUFFIX
         for e in g.iter():
             obj = by_id.get(e.get("id")) if isinstance(e.tag, str) else None
             if obj is None:

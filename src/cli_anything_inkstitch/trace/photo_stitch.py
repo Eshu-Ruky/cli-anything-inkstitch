@@ -747,7 +747,7 @@ def _shape(d: str):
     holes (as lib/elements/fill_stitch.py ``original_shape``)."""
     from shapely.geometry import Polygon
 
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     rings = [flatten_path(sub, 8) for sub in split_subpaths(d)]
     rings = [r for r in rings if len(r) >= 3]

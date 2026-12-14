@@ -78,8 +78,13 @@ def _run_tool(ctx, project_path, extension_name, ids, args, *, pre_process=None)
                             pre_process=pre_process))
 
 
-# engine extensions whose output contains satin columns worth simplifying
-_SATIN_PRODUCERS = {"auto_satin", "stroke_to_satin", "fill_to_satin"}
+from cli_anything_inkstitch.engine_tools import (  # noqa: E402,F401  moved down (M-4 B2)
+    _SATIN_PRODUCERS,
+    _STROKE_PRODUCERS,
+    _fit_new_strokes,
+    _fit_tolerance,
+    _simplify_new_satin_rails,
+)
 
 
 def _normalize_new_satins(extension_name: str, new_tree) -> int:
@@ -168,17 +173,7 @@ def _color_satin_underpaths(extension_name: str, new_tree) -> int:
     return n
 
 
-def _engine_rail_indices(paths) -> tuple[int, int]:
-    """Which two of a satin's flattened subpaths the engine takes as its rails, in index order (rail
-    0 sets the sewing direction): svg/units.py satin_rail_indices, the one mirror of
-    lib/elements/satin_column.py rail_indices + rails. A rung can be longer than the rails (a short
-    crossbar), and auto_satin's output can list a rung first, so neither "the first two" nor "the
-    two longest" is safe on its own."""
-    from cli_anything_inkstitch.svg.units import satin_rail_indices
-    if len(paths) <= 2:
-        return 0, 1
-    i, j = satin_rail_indices(paths)
-    return i, j
+from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices  # noqa: E402,F401  moved down (M-4 B2)
 
 
 def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> list:
@@ -204,7 +199,7 @@ def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> l
     from shapely.geometry import LineString, Point, Polygon
     from shapely.ops import unary_union
 
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.trace import glyph_columns as gc
@@ -277,100 +272,6 @@ def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> l
                 hide = (start, end)
         out.append({"after": a["e"], "hide": hide})
     return out
-# engine extensions whose output contains running-stitch strokes sampled as
-# dense polylines (lib/extensions/fill_to_stroke.py centerline_element,
-# lib/extensions/satin_to_stroke.py stroke_element: shapely coords → M/L)
-_STROKE_PRODUCERS = {"fill_to_stroke", "satin_to_stroke"}
-
-
-def _fit_tolerance(tree) -> float:
-    """svg/curvefit.py FIT_TOL_MM in this document's user units."""
-    from cli_anything_inkstitch.artifact.design_model import _uu_per_mm
-    from cli_anything_inkstitch.svg.curvefit import uu_tolerance
-    return uu_tolerance(_uu_per_mm(tree.getroot()))
-
-
-def _fit_new_strokes(extension_name: str, before_xml: str,
-                     new_tree) -> dict | None:
-    """Refit NEW/CHANGED running-stitch strokes as beziers.
-
-    Same guard as _simplify_new_satin_rails: elements whose d is unchanged
-    from the pre-tool document are user geometry and pass through. Only
-    pure M/L subpaths are refit, and only for strokes whose stitch method
-    follows the path rather than its nodes: the engine's
-    Stroke.stroke_method (lib/elements/stroke.py, default
-    "running_stitch"); "manual_stitch" turns every node into a needle
-    penetration, so its nodes are not ours to move.
-    """
-    if extension_name not in _STROKE_PRODUCERS:
-        return None
-    from cli_anything_inkstitch.svg.curvefit import fit_d_polylines
-    tol = _fit_tolerance(new_tree)
-    ink = "{http://inkstitch.org/namespace}"
-    before_root = etree.fromstring(before_xml.encode("utf-8"))
-    before_d = {e.get("id"): e.get("d") for e in before_root.iter()
-                if e.get("id") and e.get("d")}
-    total_before = total_after = changed = 0
-    for el in new_tree.getroot().iter():
-        if not isinstance(el.tag, str) or not el.get("d"):
-            continue
-        if etree.QName(el.tag).localname != "path":
-            continue
-        if engine_bool(el.get(ink + "satin_column")):
-            continue
-        if el.get(ink + "stroke_method", "running_stitch") != "running_stitch":
-            continue
-        eid = el.get("id")
-        if eid and before_d.get(eid) == el.get("d"):
-            continue
-        new_d, nb, na = fit_d_polylines(el.get("d"), tol)
-        if na < nb:
-            el.set("d", new_d)
-            changed += 1
-            total_before += nb
-            total_after += na
-    if not changed:
-        return None
-    return {"elements": changed, "nodes_before": total_before,
-            "nodes_after": total_after}
-
-
-def _simplify_new_satin_rails(extension_name: str, before_xml: str,
-                              new_tree) -> dict | None:
-    """Curve-fit rails of satins the tool created or rewrote.
-
-    Only elements whose d is new or changed vs the pre-tool document are
-    touched — user-authored satins the tool ignored pass through untouched.
-    Full contract in trace/satinize.py simplify_satin_d (bezier rails and
-    rung subpaths are never modified).
-    """
-    if extension_name not in _SATIN_PRODUCERS:
-        return None
-    from cli_anything_inkstitch.trace.satinize import simplify_satin_d
-    tol = _fit_tolerance(new_tree)
-    ink_satin = "{http://inkstitch.org/namespace}satin_column"
-    before_root = etree.fromstring(before_xml.encode("utf-8"))
-    before_d = {e.get("id"): e.get("d") for e in before_root.iter()
-                if e.get("id") and e.get("d")}
-    total_before = total_after = changed = 0
-    for el in new_tree.getroot().iter():
-        if not isinstance(el.tag, str):
-            continue
-        if not engine_bool(el.get(ink_satin)) or not el.get("d"):
-            continue
-        eid = el.get("id")
-        if eid and before_d.get(eid) == el.get("d"):
-            continue                     # untouched by the tool — hands off
-        new_d, nb, na = simplify_satin_d(el.get("d"), tolerance=tol)
-        if na < nb:
-            el.set("d", new_d)
-            changed += 1
-            total_before += nb
-            total_after += na
-    if not changed:
-        return None
-    return {"elements": changed, "rail_nodes_before": total_before,
-            "rail_nodes_after": total_after}
 
 
 def run_tool_core(ctx, project_path, extension_name, ids, args, *,
@@ -776,7 +677,7 @@ def guide_fill_cmd(ctx, project_path, ids_csv, strategy, position, overwrite):
     in that group would take it, so a fill that shares its group (or sits at
     the top level) is first wrapped in a group of its own. One history entry.
     """
-    from cli_anything_inkstitch.artifact.design_model import _uu_per_mm
+    from cli_anything_inkstitch.svg.units import user_units_per_mm as _uu_per_mm
     from cli_anything_inkstitch.schema.cache import load_schema
     from cli_anything_inkstitch.schema.validate import validate_param
 
@@ -833,7 +734,7 @@ def suggest_rungs_cmd(ctx, project_path, ids_csv, spacing_mm, spacing, turn_deg,
     3.78x coarser skeleton). Review/edit them in the artifact editor (or
     look at --preview), then run `tools fill-to-satin --ids <fill,rung_ids...>`.
     """
-    from cli_anything_inkstitch.artifact.design_model import _uu_per_mm
+    from cli_anything_inkstitch.svg.units import user_units_per_mm as _uu_per_mm
     from cli_anything_inkstitch.trace.rungs import (RUNG_COLOR, SUGGEST_MIN_SPACING_MM,
                                                     SUGGEST_RESOLUTION_PER_MM,
                                                     SUGGEST_SPACING_MM, render_rungs_preview,
@@ -948,7 +849,8 @@ def density_map(ctx, project_path, cell_mm, warn, error_, out_path):
     """
     from pathlib import Path as _Path
 
-    from cli_anything_inkstitch.artifact.design_model import stitch_sequence, _uu_per_mm
+    from cli_anything_inkstitch.artifact.design_model import stitch_sequence
+    from cli_anything_inkstitch.svg.units import user_units_per_mm as _uu_per_mm
     from cli_anything_inkstitch.embroidery.density import (
         density_grid,
         hotspots,
@@ -1451,250 +1353,24 @@ def _style_autorun_tops(ctx, project_path, stitch_length_mm, bean_repeats):
 
 # ---------------------------------------------------------------- lettering
 
-# Fabric presets for satin columns: stitch spacing, pull compensation, and the underlay ladder by
-# column width (the usual digitizing ladder, as ES's automatic underlay: a centre walk under thin
-# columns, an edge walk (contour) above that, edge walk plus zigzag on wide ones). "standard" is the
-# ladder text-to-satin has always used (the engine's default spacing). Stable woven fabric (twill,
-# canvas) needs less underlay and pull compensation than fleece or knit, which stretch and sink.
-#
-# Short stitches (short_inset, short_dist_mm; reader lib/elements/satin_column.py _get_offset_px): where
-# a rail's consecutive stitch ends land closer than short_dist_mm (the inside of a tight turn), every
-# other one stops short by short_inset of the column's width ("30 50": 30 %, then 50 % for the next
-# in a run), so thread doesn't pile up there. short_dist_mm must stay below the rail's normal spacing
-# (about the satin spacing): above it every stitch is shortened and the whole column thins. None keeps
-# the engine's default (15 %, 0.25 mm).
-# joint_overlap_mm: how far a butting column's end runs under the column it meets (trace/joins.py
-# KEEP_MM). 0.4 matches a commercial digitizer's 0.3-0.4 mm on twill; knit and fleece stretch and
-# pull joints apart, so they tuck further (0.6: a starting point, not yet measured on a sew-out).
-FABRICS = {
-    #            spacing  pull  centre walk below  zigzag from (mm)
-# contour_inset_mm: how far the edge walk sits inside each rail, about this much but never more than
-# 25 % of the column per side (None: the engine's 0.4 mm). On stretch fabric an edge walk 0.4 mm in
-# peeks out past the satin once the fabric relaxes (Bob 11/13, HIDAMOM v5 hoodie: "edge underlay
-# can't be so close to the edge"); the hand-fixed HIDA v7 used 25 % per side, ~1 mm on 4 mm strands.
-# order: "thread" sews each thread as one block, the fewest trims and colour changes (stable
-# woven fabric barely moves, so registration holds); "centre_out" (stretch: knit, fleece) sews
-# outward from the design's middle, each element finished before the next, satins sewn outward
-# (shape_prep.centre_out_order); "bottom_out" (caps) is the same outward order from the middle of
-# the design's bottom edge (the brim) instead of its centre.
-# end_min_mm: a zigzag-underlaid satin's ends narrower than this are cut back to it (at most
-# SATIN_END_MAX_CUT_MM along, simple locks there), so a point doesn't stack every pass on one spot;
-# None sews to the tip.
-    "standard": dict(spacing_mm=None, pull_comp_mm=0.2, center_below_mm=1.5, zigzag_from_mm=4.0,
-                     short_inset=None, short_dist_mm=None, end_min_mm=None,
-                     order="thread", contour_inset_mm=None, joint_overlap_mm=0.4),
-    "twill":    dict(spacing_mm=0.4, pull_comp_mm=0.2, center_below_mm=2.0, zigzag_from_mm=5.0,
-                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
-                     order="thread", contour_inset_mm=None, joint_overlap_mm=0.4),
-    "knit":     dict(spacing_mm=0.4, pull_comp_mm=0.3, center_below_mm=1.5, zigzag_from_mm=2.5,
-                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=0.8,
-                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
-    "fleece":   dict(spacing_mm=0.38, pull_comp_mm=0.3, center_below_mm=1.5, zigzag_from_mm=3.0,
-                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
-                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
-    # towel / terry pile (P7-5): fleece's ladder with the top of the skill's pull-comp table
-    # ("Towel / pile fabric: 0.5+, plus a topping"); sewn over a laydown (`tools laydown`).
-    "towel":    dict(spacing_mm=0.38, pull_comp_mm=0.5, center_below_mm=1.5, zigzag_from_mm=3.0,
-                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
-                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
-    # structured cap (front panel on a cap frame): firmer underlay and more pull compensation than
-    # flat goods (the crown is stiff but curved, and only the brim edge is clamped), and sewn from
-    # the bottom centre out, to the sides and up, so the crown is pushed away from the clamped brim
-    # instead of bubbling between it and finished work (Ricoma, Bernina, cap digitizing guides).
-    "cap":      dict(spacing_mm=0.4, pull_comp_mm=0.4, center_below_mm=1.5, zigzag_from_mm=2.5,
-                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=0.8,
-                     order="bottom_out", contour_inset_mm=None, joint_overlap_mm=0.4),
-}
-
-
-def _schema_known(schema, stitch_type: str, params: dict, skipped: set) -> dict:
-    """A preset's params less any the loaded schema doesn't know (an older engine, or the built-in
-    bootstrap schema when the engine source hasn't been mined): one unknown name would make the
-    whole element's params fail, and it would sew as a plain stroke. Skipped names are collected
-    in `skipped` for the report. Explicit overrides aren't filtered: an unknown one should fail."""
-    known = set(((schema.get("stitch_types") or {}).get(stitch_type) or {}).get("params") or {})
-    if not known:
-        return params
-    out = {}
-    for k, v in params.items():
-        if k in known:
-            out[k] = v
-        else:
-            skipped.add(k)
-    return out
-
-
-def shape_band_width_mm(columns) -> float | None:
-    """One representative width for a shape's columns, for the shape-level underlay-band choice.
-
-    The median of each column's median width. Returns None when no column has width (so the
-    caller falls back to per-column widths). Deciding the underlay band from this, rather than
-    each column's own width, keeps the band consistent across one shape: two near-identical stems
-    (e.g. an H's legs at 2.01 and 1.92 mm) straddling a FABRICS width threshold would otherwise get
-    different underlay. The split-satin decision stays per column (a wide column snags regardless
-    of its neighbours)."""
-    import statistics
-
-    meds = [sorted(w)[len(w) // 2] for w in (c.widths() for c in columns) if w]
-    return statistics.median(meds) if meds else None
-
-
-SATIN_END_MAX_CUT_MM = 0.6     # a pointed satin end is cut back at most this far (FABRICS end_min_mm)
-UNDERLAY_REGION_GAP_MM = 6.0   # same-thread shapes this close form one design region (a knot's strands)
-UNDERLAY_PEER_RATIO = 1.4      # widths within this factor are peers: a shape follows its region's
-                               # underlay band, a column its shape's (and so its region's) zigzag
-
-
-def _median_width(widths) -> float:
-    return sorted(widths)[len(widths) // 2] if widths else 0.0
-
-
-def underlay_regions(planned, threads, skip) -> tuple[list[int | None], dict[int, float]]:
-    """Group satin shapes into design regions for the underlay choice, and each region's width.
-
-    A region is shapes of the same thread whose outlines come within UNDERLAY_REGION_GAP_MM of each
-    other (single link): the interlaced strands of one knot, a crown's points, a heart's lobes. Each
-    strand is usually its own shape, so a per-shape or per-column underlay choice lets strands of
-    near-identical width straddle a FABRICS threshold and sew differently (HIDA champ back: 5 of 24
-    emblem strands got zigzag, 19 did not, and they read as different thicknesses). The region's
-    width is the median of its columns' median widths. skip[i] true leaves shape i out (kept as
-    fill, no columns). Returns (region index per shape or None, {region: width_mm})."""
-    import statistics
-    from cli_anything_inkstitch.trace import glyph_columns as gc
-
-    idx = [i for i, lt in enumerate(planned) if not skip[i] and lt.columns]
-    geo = {i: gc.glyph_polygon(planned[i].contours) for i in idx}
-    idx = [i for i in idx if geo[i] is not None]
-    parent = {i: i for i in idx}
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    gap = UNDERLAY_REGION_GAP_MM
-    boxes = {i: geo[i].bounds for i in idx}
-    for a_n, a in enumerate(idx):
-        ax0, ay0, ax1, ay1 = boxes[a]
-        for b in idx[a_n + 1:]:
-            if threads[a] != threads[b]:
-                continue
-            bx0, by0, bx1, by1 = boxes[b]
-            if bx0 > ax1 + gap or ax0 > bx1 + gap or by0 > ay1 + gap or ay0 > by1 + gap:
-                continue
-            if geo[a].distance(geo[b]) <= gap:
-                parent[find(a)] = find(b)
-    roots, region = {}, [None] * len(planned)
-    for i in idx:
-        region[i] = roots.setdefault(find(i), len(roots))
-    width: dict[int, float] = {}
-    for r in set(roots.values()):
-        meds = [_median_width(c.widths()) for i in idx if region[i] == r
-                for c in planned[i].columns if c.widths()]
-        if meds:
-            width[r] = statistics.median(meds)
-    return region, width
-
-
-def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None = None,
-                            fabric: str = "standard", band_width_mm: float | None = None,
-                            suppress_short_stitch: bool = False,
-                            zigzag_width_mm: float | None = None) -> dict:
-    """Satin params for one planned column, from its median width and the fabric preset.
-
-    Underlay by width (FABRICS): a centre walk below center_below_mm, an edge
-    walk (contour) above it, edge walk plus zigzag from zigzag_from_mm. The
-    centre-walk-vs-contour band is chosen from band_width_mm when given (a
-    shape-level representative width, so every column of one shape agrees on
-    that band; see shape_band_width_mm), else from this column's own median
-    width. The zigzag reinforcement stays per column: it is an add-on for a
-    genuinely wide column, so a shape of mixed widths doesn't zigzag its
-    medium columns just because its representative width is wide. Columns
-    wider than SPLIT_SATIN_MM get the engine's split satin
-    (max_stitch_length_mm), because one long stitch snags, and that too stays
-    a per-column decision. zigzag_width_mm, when given, decides the zigzag
-    instead of the column's own width: shapes-to-satin passes its design
-    region's width for a column of comparable width (underlay_regions), so
-    look-alike strands of one knot all get zigzag or none do. pull_comp_mm
-    overrides the preset's. Every name
-    here is checked against the mined schema by _apply_params_to_element
-    (readers: lib/elements/satin_column.py zigzag_spacing_mm,
-    pull_compensation_mm, center_walk_underlay, contour_underlay,
-    zigzag_underlay, max_stitch_length_mm).
-    """
-    from cli_anything_inkstitch.trace.glyph_columns import SPLIT_SATIN_MM
-
-    f = FABRICS[fabric]
-    w = sorted(widths_mm)[len(widths_mm) // 2] if widths_mm else 0.0
-    bw = w if band_width_mm is None else band_width_mm   # the centre/contour band width
-    pc = f["pull_comp_mm"] if pull_comp_mm is None else pull_comp_mm
-    if pull_comp_mm is None:
-        # narrow columns on pile: no more than PILE_NARROW_COMP_MM a side (P7-9a)
-        from cli_anything_inkstitch.embroidery import resize as _rz
-        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
-            pc = min(pc, _rz.PILE_NARROW_COMP_MM)
-    p = {"pull_compensation_mm": f"{pc:g}"}
-    if f["spacing_mm"] is not None:
-        sp_mm = f["spacing_mm"]
-        from cli_anything_inkstitch.embroidery import resize as _rz
-        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
-            sp_mm = max(sp_mm, _rz.PILE_NARROW_SPACING_MM)   # lighter small text on pile
-        p["zigzag_spacing_mm"] = f"{sp_mm:g}"
-    if f.get("short_inset") is not None:
-        # A sharp inner-rail kink (a tail joining a ring) piles the short-stitch inset into two bare
-        # wedges; the column reads better with it off, at the same density (see short_stitch_kink).
-        p["short_stitch_inset"] = "0" if suppress_short_stitch else f["short_inset"]
-        p["short_stitch_distance_mm"] = f"{f['short_dist_mm']:g}"
-    if bw < f["center_below_mm"]:
-        p["center_walk_underlay"] = "true"
-    else:
-        p["contour_underlay"] = "true"
-        if f["contour_inset_mm"] is not None:
-            # readers: lib/elements/satin_column.py contour_underlay_inset_mm / _percent, summed per
-            # side by lib/utils/geometry.py offset_points (clamped at the midpoint). 25 % per side
-            # up to the target, a flat target above it, so it's ~target and never past a quarter.
-            if w * 0.25 <= f["contour_inset_mm"]:
-                p["contour_underlay_inset_mm"] = "0"
-                p["contour_underlay_inset_percent"] = "25"
-            else:
-                p["contour_underlay_inset_mm"] = f"{f['contour_inset_mm']:g}"
-                p["contour_underlay_inset_percent"] = "0"
-        if (w if zigzag_width_mm is None else zigzag_width_mm) >= f["zigzag_from_mm"]:
-            p["zigzag_underlay"] = "true"
-    if max(widths_mm or [0.0]) > SPLIT_SATIN_MM:
-        p["max_stitch_length_mm"] = f"{SPLIT_SATIN_MM:g}"
-        if p.get("zigzag_underlay") == "true" and fabric != "standard":
-            # the zigzag underlay crosses the column too and has its own limit (empty by default:
-            # a 10 mm column's underlay sewed 10 mm stitches). "standard" keeps its old output.
-            p["zigzag_underlay_max_stitch_length_mm"] = f"{SPLIT_SATIN_MM:g}"
-    return p
+from cli_anything_inkstitch.embroidery.fabric import (  # noqa: E402,F401  moved down (M-4 B2)
+    FABRICS,
+    _schema_known,
+    shape_band_width_mm,
+    SATIN_END_MAX_CUT_MM,
+    UNDERLAY_REGION_GAP_MM,
+    UNDERLAY_PEER_RATIO,
+    _median_width,
+    underlay_regions,
+    _lettering_satin_params,
+)
 
 
 _SHAPE_TAGS = ("path", "circle", "ellipse", "rect", "polygon")
 _NOT_ART = ("defs", "clipPath", "mask", "symbol", "pattern", "marker")
 
 
-def _element_d(el) -> str:
-    """A filled element's outline as path data: a path's own `d`; a circle, ellipse, rect or
-    polygon converted (svgelements), in the element's own coordinates."""
-    import svgelements as se
-
-    tag = etree.QName(el).localname
-    if tag == "path":
-        return el.get("d") or ""
-    a = {k: el.get(k) for k in ("cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "points")
-         if el.get(k) is not None}
-    if tag == "circle":
-        shape = se.Circle(a.get("cx", 0), a.get("cy", 0), a.get("r", 0))
-    elif tag == "ellipse":
-        shape = se.Ellipse(a.get("cx", 0), a.get("cy", 0), a.get("rx", 0), a.get("ry", 0))
-    elif tag == "rect":
-        shape = se.Rect(a.get("x", 0), a.get("y", 0), a.get("width", 0), a.get("height", 0),
-                        a.get("rx"), a.get("ry"))
-    else:
-        shape = se.Polygon(a.get("points", ""))
-    return se.Path(shape).d()
+from cli_anything_inkstitch.svg.path import element_d as _element_d  # noqa: E402,F401  moved down (M-4 B2)
 
 
 def _ancestor_matrix(el):
@@ -3187,7 +2863,8 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
     Columns that already sew short stitches without a seam are left alone.
     Run params auto-spacing after a split. One history entry.
     """
-    from cli_anything_inkstitch.artifact.design_model import _uu_per_mm, read_design
+    from cli_anything_inkstitch.artifact.design_model import read_design
+    from cli_anything_inkstitch.svg.units import user_units_per_mm as _uu_per_mm
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
     from cli_anything_inkstitch.artifact.gate import design_mm_per_unit

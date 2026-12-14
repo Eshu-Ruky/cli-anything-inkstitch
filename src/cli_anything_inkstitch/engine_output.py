@@ -24,6 +24,7 @@ the entire document that Ink/Stitch knows how to work with.").
 from __future__ import annotations
 
 import io
+import re
 import os
 import tempfile
 import zipfile
@@ -330,3 +331,56 @@ def engine_check(binary: str, svg_path: str, ids: list[str] | None = None) -> di
             "warnings": len(parsed["warnings"]),
             "type_warnings": len(parsed["type_warnings"]),
             "issues": issues}
+
+
+# -- plan-layer stitch stats (moved down from commands/preview.py, M-4 B2) --
+
+_PLAN_SVG_NS = "http://www.w3.org/2000/svg"
+_PLAN_STROKE_RE = re.compile(r"stroke:\s*(#[0-9a-fA-F]{3,6})")
+_PLAN_NUM_RE = re.compile(r"[-+]?[0-9]*\.?[0-9]+")
+
+
+def parse_plan_stats(root, spm: int) -> dict:
+    """Parse the __inkstitch_stitch_plan__ layer from a preview SVG.
+
+    Color blocks are <g id="__color_block_N__"> children of the plan layer.
+    Each contains a nested <g> whose paths have style="stroke: #RRGGBB; ...".
+    Stitch count = number of coordinate pairs across all paths (implicit lineto format).
+    """
+    plan_layer = root.find(f".//{{{_PLAN_SVG_NS}}}g[@id='__inkstitch_stitch_plan__']")
+    if plan_layer is None:
+        return {"stitch_count": 0, "color_stops": [], "estimated_time_seconds": 0}
+
+    total = 0
+    color_stops: list[dict] = []
+    block_index = 0
+
+    for color_block in plan_layer.findall(f"{{{_PLAN_SVG_NS}}}g"):
+        block_id = color_block.get("id", "")
+        if not block_id.startswith("__color_block_"):
+            continue
+        # Paths are direct children of the color block (no extra nesting).
+        block_stitches = 0
+        block_color = ""
+        for path in color_block.findall(f".//{{{_PLAN_SVG_NS}}}path"):
+            d = path.get("d", "")
+            nums = _PLAN_NUM_RE.findall(d)
+            block_stitches += len(nums) // 2
+            if not block_color:
+                style = path.get("style", "")
+                m = _PLAN_STROKE_RE.search(style)
+                if m:
+                    block_color = m.group(1).upper()
+        total += block_stitches
+        color_stops.append({
+            "index": block_index,
+            "rgb": block_color or "#000000",
+            "stitches": block_stitches,
+        })
+        block_index += 1
+
+    return {
+        "stitch_count": total,
+        "color_stops": color_stops,
+        "estimated_time_seconds": round(60 * total / max(spm, 1)),
+    }

@@ -77,7 +77,7 @@ def _subpaths_root(el, step_uu: float):
     """The element's subpaths as point lists in root user units."""
     import svgelements as se
 
-    from cli_anything_inkstitch.commands.tools import _element_d
+    from cli_anything_inkstitch.svg.path import element_d as _element_d
     from cli_anything_inkstitch.svg.geometry import ctm_for
     d = _element_d(el)
     if not d:
@@ -112,7 +112,7 @@ def coverage(el, uu_per_mm: float):
     if _is_satin(el) and has_stroke(el):
         if len(subs) < 2:
             return None
-        from cli_anything_inkstitch.commands.tools import _engine_rail_indices
+        from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices
         i, j = _engine_rail_indices(subs)
         ring = subs[i] + list(reversed(subs[j]))
         if len(ring) < 3:
@@ -173,7 +173,7 @@ def _end(el, which: str, tree, uu_per_mm):
     if not subs:
         return False, None, None
     if _is_satin(el) and len(subs) >= 2:
-        from cli_anything_inkstitch.commands.tools import _engine_rail_indices
+        from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices
         i, j = _engine_rail_indices(subs)
         k = 0 if which == "entry" else -1
         a, b = subs[i][k], subs[j][k]

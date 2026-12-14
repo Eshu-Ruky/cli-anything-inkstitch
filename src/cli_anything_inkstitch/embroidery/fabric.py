@@ -1,219 +1,226 @@
-"""Auto Fabric (P7-1): one fabric choice sets every element's fabric settings.
+"""Fabric presets for satin columns and the satin params they produce (P7-1).
 
-A commercial digitizer's "Auto Fabric" picks underlay, density and
-compensation for every object from the fabric, and again whenever the design
-is resized. Here the choice lives in the project's design context
-(``session.context["fabric"]``, next to material and stabilizer; the engine
-never reads it, so it is not SVG metadata) and is applied element by element:
-
-* satin columns: the fabric ladder (commands/tools.py FABRICS,
-  ``_lettering_satin_params``) at each column's own width, through the same
-  rule ``document resize`` uses (embroidery/resize.py recalc_satin): underlay
-  toggles and contour inset, split, spacing by width, pull compensation by
-  width, plus the ladder's short-stitch settings. Readers:
-  lib/elements/satin_column.py center_walk_underlay, contour_underlay,
-  zigzag_underlay, contour_underlay_inset_mm/_percent, max_stitch_length_mm,
-  zigzag_spacing_mm, pull_compensation_mm, short_stitch_inset,
-  short_stitch_distance_mm.
-* fills: ``FILL_FABRICS`` below. Readers: lib/elements/fill_stitch.py
-  FillStitch.row_spacing ("row_spacing_mm", default 0.25),
-  fill_underlay_angle (absolute degrees, a space-separated list is one
-  underlay layer per angle; default the fill angle + 90),
-  fill_underlay_row_spacing ("fill_underlay_row_spacing_mm", default 3 x the
-  row spacing), pull_compensation_px ("pull_compensation_mm"). Underlay is
-  sewn for every fill method except legacy_fill and cross_stitch
-  (FillStitch.to_stitch_groups); row spacing and pull compensation are only
-  given to tatami fills (pull_compensation_px is used by tatami_fill alone,
-  skill section 6), other methods get the underlay settings only. The
-  fill_underlay toggle stays with the size rule (resize.fill_underlay_for).
-  A fill under 5 mm in any dimension keeps a single underlay (no cross-hatch
-  angles or rows: skill section 12, ``SMALL_FILL_MM``).
-* running stitches: no fabric setting (P7-5 laydown handles pile fabrics).
-
-Hand-set values survive. A value is replaced only when it is unset (the
-engine default) or equals what the previous fabric would have given; any
-other value is kept and reported, unless ``overwrite``. That makes the switch
-reversible: twill -> fleece -> twill gives back the twill settings.
+Pure logic, no Click: moved down from commands/tools.py (M-4 B2), which
+re-exports every name for back-compat.
 """
-
 from __future__ import annotations
 
-from cli_anything_inkstitch.embroidery import resize as rz
 
-# Fill settings per fabric: starting points from skills/embroidery-digitization
-# SKILL.md, not engine facts. None (or absent) = the engine default.
-#   section 13 recipes: patch on twill 0.25 rows, single underlay; t-shirt knit
-#   0.3 rows, "45 -45" cross-hatch; fleece 0.35 rows, cross-hatch, 1.0 mm
-#   underlay rows; towel as fleece (P7-5: it sews over a laydown). Section 6: tatami pull comp at the LOW end of the fabric
-#   table (twill 0.1-0.2, knit 0.3-0.4, fleece 0.4-0.6, towel 0.5+), the engine's rebuild
-#   already adds ~0.13 mm. "cap" = presets/cap-structured-fill.json.
-#   Ruky's review of the P9-1 demo (2026-12-13): on standard fabric the 90 deg
-#   underlay at 1.0-1.5 mm rows (the engine's default is 3 x the row spacing,
-#   0.75 mm), 0.2-0.4 mm pull compensation, and travel stitches of 1.5-2.0 mm
-#   (`running_stitch_length_mm`, default 2.5, the underpath/edge travel
-#   tatami_fill sews between sections: FillStitch.do_tatami_fill and
-#   do_underlay pass running_stitch_length to stitches/fill.py tatami_fill) so
-#   travel follows curves closely. Measured on the demo (docs/evidence/
-#   P9-1-review): underlay rows 0.75 -> 1.0 mm, longest travel stitch
-#   4.0 -> 2.0 mm, rectangle 30.0 -> 30.6 mm along the rows. The travel length
-#   is fabric-independent, so every fabric gets it. Running-stitch tolerance
-#   stays the engine's 0.1 mm (inside Ruky's 0.1-0.2).
-TRAVEL_MM = "2"
-FILL_FABRICS: dict[str, dict] = {
-    "standard": {"fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.2",
-                 "running_stitch_length_mm": TRAVEL_MM},
-    "twill": {"pull_compensation_mm": "0.1", "running_stitch_length_mm": TRAVEL_MM},
-    "knit": {"row_spacing_mm": "0.3", "fill_underlay_angle": "45 -45",
-             "pull_compensation_mm": "0.3", "running_stitch_length_mm": TRAVEL_MM},
-    "fleece": {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
-               "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4",
-               "running_stitch_length_mm": TRAVEL_MM},
-    "towel": {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
-              "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.5",
-              "running_stitch_length_mm": TRAVEL_MM},
-    "cap": {"fill_underlay_angle": "45 -45", "fill_underlay_row_spacing_mm": "1",
-            "pull_compensation_mm": "0.15", "running_stitch_length_mm": TRAVEL_MM},
+# Fabric presets for satin columns: stitch spacing, pull compensation, and the underlay ladder by
+# column width (the usual digitizing ladder, as ES's automatic underlay: a centre walk under thin
+# columns, an edge walk (contour) above that, edge walk plus zigzag on wide ones). "standard" is the
+# ladder text-to-satin has always used (the engine's default spacing). Stable woven fabric (twill,
+# canvas) needs less underlay and pull compensation than fleece or knit, which stretch and sink.
+#
+# Short stitches (short_inset, short_dist_mm; reader lib/elements/satin_column.py _get_offset_px): where
+# a rail's consecutive stitch ends land closer than short_dist_mm (the inside of a tight turn), every
+# other one stops short by short_inset of the column's width ("30 50": 30 %, then 50 % for the next
+# in a run), so thread doesn't pile up there. short_dist_mm must stay below the rail's normal spacing
+# (about the satin spacing): above it every stitch is shortened and the whole column thins. None keeps
+# the engine's default (15 %, 0.25 mm).
+# joint_overlap_mm: how far a butting column's end runs under the column it meets (trace/joins.py
+# KEEP_MM). 0.4 matches a commercial digitizer's 0.3-0.4 mm on twill; knit and fleece stretch and
+# pull joints apart, so they tuck further (0.6: a starting point, not yet measured on a sew-out).
+FABRICS = {
+    #            spacing  pull  centre walk below  zigzag from (mm)
+# contour_inset_mm: how far the edge walk sits inside each rail, about this much but never more than
+# 25 % of the column per side (None: the engine's 0.4 mm). On stretch fabric an edge walk 0.4 mm in
+# peeks out past the satin once the fabric relaxes (Bob 11/13, HIDAMOM v5 hoodie: "edge underlay
+# can't be so close to the edge"); the hand-fixed HIDA v7 used 25 % per side, ~1 mm on 4 mm strands.
+# order: "thread" sews each thread as one block, the fewest trims and colour changes (stable
+# woven fabric barely moves, so registration holds); "centre_out" (stretch: knit, fleece) sews
+# outward from the design's middle, each element finished before the next, satins sewn outward
+# (shape_prep.centre_out_order); "bottom_out" (caps) is the same outward order from the middle of
+# the design's bottom edge (the brim) instead of its centre.
+# end_min_mm: a zigzag-underlaid satin's ends narrower than this are cut back to it (at most
+# SATIN_END_MAX_CUT_MM along, simple locks there), so a point doesn't stack every pass on one spot;
+# None sews to the tip.
+    "standard": dict(spacing_mm=None, pull_comp_mm=0.2, center_below_mm=1.5, zigzag_from_mm=4.0,
+                     short_inset=None, short_dist_mm=None, end_min_mm=None,
+                     order="thread", contour_inset_mm=None, joint_overlap_mm=0.4),
+    "twill":    dict(spacing_mm=0.4, pull_comp_mm=0.2, center_below_mm=2.0, zigzag_from_mm=5.0,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
+                     order="thread", contour_inset_mm=None, joint_overlap_mm=0.4),
+    "knit":     dict(spacing_mm=0.4, pull_comp_mm=0.3, center_below_mm=1.5, zigzag_from_mm=2.5,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=0.8,
+                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
+    "fleece":   dict(spacing_mm=0.38, pull_comp_mm=0.3, center_below_mm=1.5, zigzag_from_mm=3.0,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
+                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
+    # towel / terry pile (P7-5): fleece's ladder with the top of the skill's pull-comp table
+    # ("Towel / pile fabric: 0.5+, plus a topping"); sewn over a laydown (`tools laydown`).
+    "towel":    dict(spacing_mm=0.38, pull_comp_mm=0.5, center_below_mm=1.5, zigzag_from_mm=3.0,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=None,
+                     order="centre_out", contour_inset_mm=1.0, joint_overlap_mm=0.6),
+    # structured cap (front panel on a cap frame): firmer underlay and more pull compensation than
+    # flat goods (the crown is stiff but curved, and only the brim edge is clamped), and sewn from
+    # the bottom centre out, to the sides and up, so the crown is pushed away from the clamped brim
+    # instead of bubbling between it and finished work (Ricoma, Bernina, cap digitizing guides).
+    "cap":      dict(spacing_mm=0.4, pull_comp_mm=0.4, center_below_mm=1.5, zigzag_from_mm=2.5,
+                     short_inset="30 50", short_dist_mm=0.25, end_min_mm=0.8,
+                     order="bottom_out", contour_inset_mm=None, joint_overlap_mm=0.4),
 }
-FILL_KEYS = ("row_spacing_mm", "fill_underlay_angle", "fill_underlay_row_spacing_mm",
-             "pull_compensation_mm", "running_stitch_length_mm")
-# running_stitch_length_mm is read by the tatami path (above); other fill
-# methods are left alone rather than assumed to read it the same way
-TATAMI_ONLY = ("row_spacing_mm", "pull_compensation_mm", "running_stitch_length_mm")
-NO_UNDERLAY_METHODS = ("legacy_fill", "cross_stitch")
-SHORT_KEYS = ("short_stitch_inset", "short_stitch_distance_mm")
 
 
-def fabrics() -> list[str]:
-    return list(rz._fabrics())
-
-
-def _same(a, b) -> bool:
-    if a in (None, "") or b in (None, ""):
-        return a in (None, "") and b in (None, "")
-    try:
-        xa = [float(x) for x in str(a).replace(",", " ").split()]
-        xb = [float(x) for x in str(b).replace(",", " ").split()]
-        return len(xa) == len(xb) and all(abs(p - q) < rz.EPS for p, q in zip(xa, xb))
-    except ValueError:
-        return str(a).strip() == str(b).strip()
-
-
-def recalc_keyed(params: dict, old_want: dict, new_want: dict, keys, *,
-                 overwrite: bool = False) -> dict:
-    """Move each key from the old preset's value to the new one's, where the
-    element follows the old preset (or leaves the key unset)."""
-    out: dict = {"set": {}, "kept": [], "unmanaged": []}
-    for k in keys:
-        cur, ow, nw = params.get(k), old_want.get(k), new_want.get(k)
-        follows = overwrite or cur in (None, "") or _same(cur, ow)
-        if follows:
-            if nw in (None, ""):
-                if cur not in (None, ""):
-                    out["set"][k] = None
-            elif not _same(cur, nw):
-                out["set"][k] = str(nw)
-        elif not _same(cur, nw):
-            out["kept"].append(k)
-    return out
-
-
-def fill_method(params: dict) -> str:
-    # FillStitch.fill_method: get_param('fill_method', 'tatami_fill')
-    return params.get("fill_method") or "tatami_fill"
-
-
-# skill section 12: anything under 5 mm in any dimension is a small detail, and
-# small fills take a single underlay row, not a cross-hatch. P7-9 gate: towel's
-# cross-hatch on small_lettering's 4.9 x 6.0 mm "B", over a laydown, stacked a
-# cell to 40/mm² (24 without the fabric).
-SMALL_FILL_MM = 5.0
-CROSS_HATCH_KEYS = ("fill_underlay_angle", "fill_underlay_row_spacing_mm")
-
-
-def _preset(fabric: str, small: bool) -> dict:
-    p = dict(FILL_FABRICS.get(fabric, {}))
-    if small:
-        for k in CROSS_HATCH_KEYS:
-            p.pop(k, None)
-    return p
-
-
-def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool = False,
-                size_mm: tuple[float, float] | None = None) -> dict:
-    method = fill_method(params)
-    if method in NO_UNDERLAY_METHODS:
-        return {"set": {}, "kept": [], "unmanaged": [f"fill_method {method}"]}
-    keys = FILL_KEYS if method == "tatami_fill" else tuple(k for k in FILL_KEYS
-                                                         if k not in TATAMI_ONLY)
-    small = size_mm is not None and min(size_mm) < SMALL_FILL_MM
-    # the old fabric's value is matched either way, so a fill that shrank under
-    # 5 mm (or was set before this rule) still counts as following it
-    out = recalc_keyed(params, _preset(old_fabric, False), _preset(fabric, small), keys,
-                       overwrite=overwrite)
-    if small:
-        out["small_fill"] = True
-    return out
-
-
-def recalc_satin(params: dict, width: dict, fabric: str, old_fabric: str, *,
-                 overwrite: bool = False, thread_weight: int = 40,
-                 percent: float = 100.0) -> dict:
-    """Satin settings for ``fabric`` at the column's own width ({"median", "widest"} mm)."""
-    out = rz.recalc_satin(params, width, width, fabric=fabric, old_fabric=old_fabric,
-                          overwrite=overwrite, thread_weight=thread_weight, percent=percent,
-                          adopt_unset=True)
-    lo = rz.ladder(width["median"], width["widest"], old_fabric)
-    ln = rz.ladder(width["median"], width["widest"], fabric)
-    short = recalc_keyed(params, lo, ln, SHORT_KEYS, overwrite=overwrite)
-    out["set"].update(short["set"])
-    out["kept"] += short["kept"]
-    return out
-
-
-def _fill_size_mm(elem, mm_per_uu: float):
-    """Width and height of the fill's area in mm. Not svg/geometry.py
-    path_bbox: it takes an SVG arc to its endpoint only, so a circle drawn as
-    two `A` commands measured 0 mm tall and every disc counted as a small fill
-    (P7-9 gate). transform_d normalises arcs to curves first (as P7-8 found)."""
-    from cli_anything_inkstitch.embroidery.coverage import _fill_area
-    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
-    d = elem.get("d")
-    if not d:
-        return None
-    g = _fill_area(transform_d(d, ctm_for(elem)))
-    if g is None or g.is_empty:
-        return None
-    x0, y0, x1, y1 = g.bounds
-    return ((x1 - x0) * mm_per_uu, (y1 - y0) * mm_per_uu)
-
-
-def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
-          overwrite: bool = False, thread_weight: int = 40, percent: float = 100.0) -> dict:
-    """Recalculate every target ((elem, kind, params) triples) for ``fabric``.
-
-    Returns {"results": [(elem, result)], "counts": {kind: n}}; nothing is
-    written here.
-    """
-    from cli_anything_inkstitch.embroidery.wide_shapes import satin_advice
-
-    results, counts = [], {"satin": 0, "fill": 0, "run": 0, "skipped": 0}
-    for elem, kind, params in targets:
-        if kind == "satin":
-            a = satin_advice(elem, mm_per_uu)
-            if a is None:
-                counts["skipped"] += 1
-                continue
-            w = {"median": a["width_mm"]["median"], "widest": a["width_mm"]["widest"]}
-            r = recalc_satin(params, w, fabric, old_fabric, overwrite=overwrite,
-                             thread_weight=thread_weight, percent=percent)
-        elif kind == "fill":
-            size = _fill_size_mm(elem, mm_per_uu)
-            r = recalc_fill(params, fabric, old_fabric, overwrite=overwrite, size_mm=size)
-        elif kind == "run":
-            counts["run"] += 1
-            continue
+def _schema_known(schema, stitch_type: str, params: dict, skipped: set) -> dict:
+    """A preset's params less any the loaded schema doesn't know (an older engine, or the built-in
+    bootstrap schema when the engine source hasn't been mined): one unknown name would make the
+    whole element's params fail, and it would sew as a plain stroke. Skipped names are collected
+    in `skipped` for the report. Explicit overrides aren't filtered: an unknown one should fail."""
+    known = set(((schema.get("stitch_types") or {}).get(stitch_type) or {}).get("params") or {})
+    if not known:
+        return params
+    out = {}
+    for k, v in params.items():
+        if k in known:
+            out[k] = v
         else:
-            continue
-        counts[kind] += 1
-        results.append((elem, r))
-    return {"results": results, "counts": counts}
+            skipped.add(k)
+    return out
+
+
+def shape_band_width_mm(columns) -> float | None:
+    """One representative width for a shape's columns, for the shape-level underlay-band choice.
+
+    The median of each column's median width. Returns None when no column has width (so the
+    caller falls back to per-column widths). Deciding the underlay band from this, rather than
+    each column's own width, keeps the band consistent across one shape: two near-identical stems
+    (e.g. an H's legs at 2.01 and 1.92 mm) straddling a FABRICS width threshold would otherwise get
+    different underlay. The split-satin decision stays per column (a wide column snags regardless
+    of its neighbours)."""
+    import statistics
+
+    meds = [sorted(w)[len(w) // 2] for w in (c.widths() for c in columns) if w]
+    return statistics.median(meds) if meds else None
+
+
+SATIN_END_MAX_CUT_MM = 0.6     # a pointed satin end is cut back at most this far (FABRICS end_min_mm)
+UNDERLAY_REGION_GAP_MM = 6.0   # same-thread shapes this close form one design region (a knot's strands)
+UNDERLAY_PEER_RATIO = 1.4      # widths within this factor are peers: a shape follows its region's
+                               # underlay band, a column its shape's (and so its region's) zigzag
+
+
+def _median_width(widths) -> float:
+    return sorted(widths)[len(widths) // 2] if widths else 0.0
+
+
+def underlay_regions(planned, threads, skip) -> tuple[list[int | None], dict[int, float]]:
+    """Group satin shapes into design regions for the underlay choice, and each region's width.
+
+    A region is shapes of the same thread whose outlines come within UNDERLAY_REGION_GAP_MM of each
+    other (single link): the interlaced strands of one knot, a crown's points, a heart's lobes. Each
+    strand is usually its own shape, so a per-shape or per-column underlay choice lets strands of
+    near-identical width straddle a FABRICS threshold and sew differently (HIDA champ back: 5 of 24
+    emblem strands got zigzag, 19 did not, and they read as different thicknesses). The region's
+    width is the median of its columns' median widths. skip[i] true leaves shape i out (kept as
+    fill, no columns). Returns (region index per shape or None, {region: width_mm})."""
+    import statistics
+    from cli_anything_inkstitch.trace import glyph_columns as gc
+
+    idx = [i for i, lt in enumerate(planned) if not skip[i] and lt.columns]
+    geo = {i: gc.glyph_polygon(planned[i].contours) for i in idx}
+    idx = [i for i in idx if geo[i] is not None]
+    parent = {i: i for i in idx}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    gap = UNDERLAY_REGION_GAP_MM
+    boxes = {i: geo[i].bounds for i in idx}
+    for a_n, a in enumerate(idx):
+        ax0, ay0, ax1, ay1 = boxes[a]
+        for b in idx[a_n + 1:]:
+            if threads[a] != threads[b]:
+                continue
+            bx0, by0, bx1, by1 = boxes[b]
+            if bx0 > ax1 + gap or ax0 > bx1 + gap or by0 > ay1 + gap or ay0 > by1 + gap:
+                continue
+            if geo[a].distance(geo[b]) <= gap:
+                parent[find(a)] = find(b)
+    roots, region = {}, [None] * len(planned)
+    for i in idx:
+        region[i] = roots.setdefault(find(i), len(roots))
+    width: dict[int, float] = {}
+    for r in set(roots.values()):
+        meds = [_median_width(c.widths()) for i in idx if region[i] == r
+                for c in planned[i].columns if c.widths()]
+        if meds:
+            width[r] = statistics.median(meds)
+    return region, width
+
+
+def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None = None,
+                            fabric: str = "standard", band_width_mm: float | None = None,
+                            suppress_short_stitch: bool = False,
+                            zigzag_width_mm: float | None = None) -> dict:
+    """Satin params for one planned column, from its median width and the fabric preset.
+
+    Underlay by width (FABRICS): a centre walk below center_below_mm, an edge
+    walk (contour) above it, edge walk plus zigzag from zigzag_from_mm. The
+    centre-walk-vs-contour band is chosen from band_width_mm when given (a
+    shape-level representative width, so every column of one shape agrees on
+    that band; see shape_band_width_mm), else from this column's own median
+    width. The zigzag reinforcement stays per column: it is an add-on for a
+    genuinely wide column, so a shape of mixed widths doesn't zigzag its
+    medium columns just because its representative width is wide. Columns
+    wider than SPLIT_SATIN_MM get the engine's split satin
+    (max_stitch_length_mm), because one long stitch snags, and that too stays
+    a per-column decision. zigzag_width_mm, when given, decides the zigzag
+    instead of the column's own width: shapes-to-satin passes its design
+    region's width for a column of comparable width (underlay_regions), so
+    look-alike strands of one knot all get zigzag or none do. pull_comp_mm
+    overrides the preset's. Every name
+    here is checked against the mined schema by _apply_params_to_element
+    (readers: lib/elements/satin_column.py zigzag_spacing_mm,
+    pull_compensation_mm, center_walk_underlay, contour_underlay,
+    zigzag_underlay, max_stitch_length_mm).
+    """
+    from cli_anything_inkstitch.trace.glyph_columns import SPLIT_SATIN_MM
+
+    f = FABRICS[fabric]
+    w = sorted(widths_mm)[len(widths_mm) // 2] if widths_mm else 0.0
+    bw = w if band_width_mm is None else band_width_mm   # the centre/contour band width
+    pc = f["pull_comp_mm"] if pull_comp_mm is None else pull_comp_mm
+    if pull_comp_mm is None:
+        # narrow columns on pile: no more than PILE_NARROW_COMP_MM a side (P7-9a)
+        from cli_anything_inkstitch.embroidery import resize as _rz
+        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
+            pc = min(pc, _rz.PILE_NARROW_COMP_MM)
+    p = {"pull_compensation_mm": f"{pc:g}"}
+    if f["spacing_mm"] is not None:
+        sp_mm = f["spacing_mm"]
+        from cli_anything_inkstitch.embroidery import resize as _rz
+        if fabric in _rz.PILE_FABRICS and w < _rz.PILE_NARROW_BELOW_MM:
+            sp_mm = max(sp_mm, _rz.PILE_NARROW_SPACING_MM)   # lighter small text on pile
+        p["zigzag_spacing_mm"] = f"{sp_mm:g}"
+    if f.get("short_inset") is not None:
+        # A sharp inner-rail kink (a tail joining a ring) piles the short-stitch inset into two bare
+        # wedges; the column reads better with it off, at the same density (see short_stitch_kink).
+        p["short_stitch_inset"] = "0" if suppress_short_stitch else f["short_inset"]
+        p["short_stitch_distance_mm"] = f"{f['short_dist_mm']:g}"
+    if bw < f["center_below_mm"]:
+        p["center_walk_underlay"] = "true"
+    else:
+        p["contour_underlay"] = "true"
+        if f["contour_inset_mm"] is not None:
+            # readers: lib/elements/satin_column.py contour_underlay_inset_mm / _percent, summed per
+            # side by lib/utils/geometry.py offset_points (clamped at the midpoint). 25 % per side
+            # up to the target, a flat target above it, so it's ~target and never past a quarter.
+            if w * 0.25 <= f["contour_inset_mm"]:
+                p["contour_underlay_inset_mm"] = "0"
+                p["contour_underlay_inset_percent"] = "25"
+            else:
+                p["contour_underlay_inset_mm"] = f"{f['contour_inset_mm']:g}"
+                p["contour_underlay_inset_percent"] = "0"
+        if (w if zigzag_width_mm is None else zigzag_width_mm) >= f["zigzag_from_mm"]:
+            p["zigzag_underlay"] = "true"
+    if max(widths_mm or [0.0]) > SPLIT_SATIN_MM:
+        p["max_stitch_length_mm"] = f"{SPLIT_SATIN_MM:g}"
+        if p.get("zigzag_underlay") == "true" and fabric != "standard":
+            # the zigzag underlay crosses the column too and has its own limit (empty by default:
+            # a 10 mm column's underlay sewed 10 mm stitches). "standard" keeps its old output.
+            p["zigzag_underlay_max_stitch_length_mm"] = f"{SPLIT_SATIN_MM:g}"
+    return p

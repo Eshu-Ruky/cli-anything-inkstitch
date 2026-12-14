@@ -35,7 +35,6 @@ from cli_anything_inkstitch.history import (
 from cli_anything_inkstitch.project import ProjectFile, project_lock
 from cli_anything_inkstitch.svg.attrs import (
     SVG_NS,
-    XLINK_NS,
     iter_inkstitch_attrs,
     qname,
 )
@@ -95,56 +94,14 @@ def split_subpaths(d: str) -> list[str]:
     return _split(d)
 
 
-def _kind_of(elem, stitch_type: str) -> str:
-    """Element kind the way the ENGINE classes elements
-    (lib/elements/utils/nodes.py node_to_elements): satin_column param on a
-    stroked path → SatinColumn, any fill paint → FillStitch, any stroke →
-    Stroke. Method params (fill_method / stroke_method) are sub-parameters
-    of the class, never the class — deriving kind from paint keeps unknown
-    or newer-than-binary method values from orphaning an element as
-    'other' (bit us live with cross_stitch)."""
-    from cli_anything_inkstitch.svg.elements import has_fill, has_stroke
-    if stitch_type == "satin_column":
-        return "satin"
-    if has_fill(elem):
-        return "fill"
-    if has_stroke(elem):
-        return "run"
-    return "other"
-
-
-def _command_uses(tree, elem) -> list[dict[str, Any]]:
-    """The element's visual commands: real connector-attached ones (what the
-    engine honors) plus legacy bare-child markers (flagged legacy: the engine
-    ignores those; a drag in the editor migrates them)."""
-    from cli_anything_inkstitch.svg.commands import find_commands, find_legacy_markers
-    return find_commands(tree, elem) + find_legacy_markers(elem)
-
-
-def _is_command_use(elem) -> bool:
-    if etree.QName(elem.tag).localname != "use":
-        return False
-    href = elem.get(f"{{{XLINK_NS}}}href") or elem.get("href") or ""
-    return "inkstitch_" in href
-
-
-def _is_command_plumbing(elem) -> bool:
-    """Command connectors, anything inside a command group, and anything
-    inside <defs>/<symbol> (e.g. the command symbols' own artwork) are
-    infrastructure, not design objects — they must not render, list, or
-    count as stitchable elements."""
-    from cli_anything_inkstitch.svg.commands import CONNECTION_END, CONNECTION_START
-    if elem.get(CONNECTION_START) or elem.get(CONNECTION_END):
-        return True
-    parent = elem.getparent()
-    while parent is not None:
-        if isinstance(parent.tag, str) and \
-                etree.QName(parent.tag).localname in ("defs", "symbol"):
-            return True
-        if (parent.get("id") or "").startswith("command_group_"):
-            return True
-        parent = parent.getparent()
-    return False
+from cli_anything_inkstitch.svg.elements import (  # noqa: E402,F401  moved down (M-4 B2)
+    SHAPE_TAGS as _SHAPE_TAGS,
+    command_uses as _command_uses,
+    design_elements as _design_elements,
+    engine_kind as _kind_of,
+    is_command_plumbing as _is_command_plumbing,
+    is_command_use as _is_command_use,
+)
 
 
 def _param_meta_for(stitch_type: str, param_names) -> dict[str, dict]:
@@ -715,19 +672,6 @@ def _apply_one(proj: ProjectFile, tree, op: dict[str, Any]) -> dict[str, Any]:
 _KNIFE_SRC = "data-knife-src"        # our own marker; the engine never reads it
 
 
-def _design_elements(tree):
-    """Stitchable shapes: not command plumbing, not template geometry inside
-    defs/symbol/marker (svg/attrs.py in_nonrendered_container cites the
-    engine readers that skip those)."""
-    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
-    for e in tree.getroot().iter():
-        if (isinstance(e.tag, str) and e.get("id")
-                and etree.QName(e.tag).localname in _SHAPE_TAGS
-                and not _is_command_use(e) and not _is_command_plumbing(e)
-                and not in_nonrendered_container(e)):
-            yield e
-
-
 def _fresh_id(tree, taken: set[str]) -> str:
     import secrets
     while True:
@@ -862,12 +806,11 @@ def _copy_node(elem):
 
 
 def _invert(m):
-    a, b, c, d, e, f = m
-    det = a * d - b * c
-    if abs(det) < 1e-15:
+    from cli_anything_inkstitch.svg.geometry import invert_matrix
+    inv = invert_matrix(m)
+    if inv is None:
         raise UserError("knife: element has a degenerate transform")
-    return (d / det, -b / det, -c / det, a / det,
-            (c * f - d * e) / det, (b * e - a * f) / det)
+    return inv
 
 
 def _rails_bbox(d: str):
@@ -920,7 +863,7 @@ def _knife_satins(proj: ProjectFile, tree, satins, line) -> list[tuple[Any, list
     from cli_anything_inkstitch.svg.knife import knife_run
     from cli_anything_inkstitch.svg.units import check_scale_drift
     from cli_anything_inkstitch.trace.satinize import simplify_satin_d
-    from cli_anything_inkstitch.commands.tools import _fit_tolerance
+    from cli_anything_inkstitch.engine_tools import _fit_tolerance
 
     # only satins whose rails the line actually crosses go to the engine
     crossed = []
@@ -1126,7 +1069,7 @@ def _convert_via_engine(proj: ProjectFile, tree, elem, svg_id: str,
                           tolerance=tol)
     # node economy: simplify rails of satins this conversion produced
     # (same guard as commands/tools.py — untouched elements pass through)
-    from cli_anything_inkstitch.commands.tools import (
+    from cli_anything_inkstitch.engine_tools import (
         _fit_new_strokes,
         _simplify_new_satin_rails,
     )
@@ -1330,7 +1273,6 @@ def apply_history_step(project_file: str, *, redo: bool = False) -> dict[str, An
 
 # -- entry/exit routing for the editor overlay -----------------------------------
 
-_SHAPE_TAGS = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
 
 
 def _uu_per_mm(root) -> float:

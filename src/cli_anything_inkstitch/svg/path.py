@@ -194,3 +194,26 @@ def rail_node_count(rail_d: str) -> int:
     """Nodes on one satin rail as twist_risk counts them (one per M/L/C command). Shared with
     trace/rungs.py pair_unpaired_rails, so the fix fires exactly where this check does."""
     return len(re.findall(r"[MLCmlc]", rail_d))
+
+
+def element_d(el) -> str:
+    """A filled element's outline as path data: a path's own `d`; a circle, ellipse, rect or
+    polygon converted (svgelements), in the element's own coordinates."""
+    import svgelements as se
+    from lxml import etree
+
+    tag = etree.QName(el).localname
+    if tag == "path":
+        return el.get("d") or ""
+    a = {k: el.get(k) for k in ("cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "points")
+         if el.get(k) is not None}
+    if tag == "circle":
+        shape = se.Circle(a.get("cx", 0), a.get("cy", 0), a.get("r", 0))
+    elif tag == "ellipse":
+        shape = se.Ellipse(a.get("cx", 0), a.get("cy", 0), a.get("rx", 0), a.get("ry", 0))
+    elif tag == "rect":
+        shape = se.Rect(a.get("x", 0), a.get("y", 0), a.get("width", 0), a.get("height", 0),
+                        a.get("rx"), a.get("ry"))
+    else:
+        shape = se.Polygon(a.get("points", ""))
+    return se.Path(shape).d()

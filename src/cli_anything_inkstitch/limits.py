@@ -195,3 +195,14 @@ def not_checked(parsed: dict | None) -> list[dict]:
         if k in m:
             out.append({"key": f"machine.{k}", "why": NOT_CHECKED[f"machine.{k}"]})
     return out
+
+
+# Hoop sizes `document set-hoop --preset` offers (mm).
+HOOP_PRESETS = {
+    "100x100": {"width_mm": 100.0, "height_mm": 100.0},
+    "130x180": {"width_mm": 130.0, "height_mm": 180.0},
+    "150x240": {"width_mm": 150.0, "height_mm": 240.0},
+    "200x300": {"width_mm": 200.0, "height_mm": 300.0},
+    "260x160": {"width_mm": 260.0, "height_mm": 160.0},
+    "360x200": {"width_mm": 360.0, "height_mm": 200.0},
+}

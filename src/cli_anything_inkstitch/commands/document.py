@@ -368,14 +368,7 @@ def _record_session_change(proj, command: str, before: dict, after: dict) -> Non
     _push(proj.history, make_entry(command, metadata_diff(before, after), scope="project"))
 
 
-HOOP_PRESETS = {
-    "100x100": {"width_mm": 100.0, "height_mm": 100.0},
-    "130x180": {"width_mm": 130.0, "height_mm": 180.0},
-    "150x240": {"width_mm": 150.0, "height_mm": 240.0},
-    "200x300": {"width_mm": 200.0, "height_mm": 300.0},
-    "260x160": {"width_mm": 260.0, "height_mm": 160.0},
-    "360x200": {"width_mm": 360.0, "height_mm": 200.0},
-}
+from cli_anything_inkstitch.limits import HOOP_PRESETS  # noqa: E402,F401  moved down (M-4 B2)
 
 
 @document.command("set-units")
@@ -995,8 +988,11 @@ def _resize_factor(scale, width_mm, height_mm, fit_mm, bbox_mm) -> float:
 def _resize_targets(root):
     """(element, kind) for every stitchable shape, as the engine classes it."""
     from lxml import etree
-    from cli_anything_inkstitch.artifact.design_model import (
-        _is_command_plumbing, _is_command_use, _kind_of)
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
+        engine_kind as _kind_of,
+    )
     from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
     for elem in root.iter():
         if not isinstance(elem.tag, str) or not elem.get("id"):

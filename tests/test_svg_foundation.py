@@ -82,3 +82,21 @@ def test_one_scale_authority():
                  if p not in allowed and "planner" not in p.parts
                  and _HAND_SCALE.search(p.read_text(encoding="utf-8"))]
     assert not offenders, f"hand-written 96/25.4 constants: {offenders}"
+
+
+# B2: the command layer sits on top; pure logic never reaches up into it
+_CLICK_LAYER_OK = {"cli.py", "repl.py", "mcp_server.py"}
+
+
+def test_nothing_below_the_command_layer_imports_it():
+    offenders = []
+    for path in PKG.rglob("*.py"):
+        rel = path.relative_to(PKG)
+        if rel.parts[0] == "commands" or rel.as_posix() in _CLICK_LAYER_OK:
+            continue
+        bad = [m for m in _imports(path)
+               if m == "cli_anything_inkstitch.commands"
+               or m.startswith("cli_anything_inkstitch.commands.")]
+        if bad:
+            offenders.append(f"{rel.as_posix()}: {bad}")
+    assert not offenders, offenders

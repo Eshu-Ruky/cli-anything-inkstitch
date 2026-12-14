@@ -94,12 +94,11 @@ def parse_offsets(spec: str | None, n: int) -> list[float]:
 
 
 def _invert(m):
-    a, b, c, d, e, f = m
-    det = a * d - b * c
-    if abs(det) < 1e-12:
+    from cli_anything_inkstitch.svg.geometry import invert_matrix
+    inv = invert_matrix(m)
+    if inv is None:
         raise GradientError("element transform is singular")
-    ia, ib, ic, id_ = d / det, -b / det, -c / det, a / det
-    return (ia, ib, ic, id_, -(ia * e + ic * f), -(ib * e + id_ * f))
+    return inv
 
 
 def _apply(m, x, y):
