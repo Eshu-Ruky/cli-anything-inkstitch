@@ -100,3 +100,32 @@ def test_nothing_below_the_command_layer_imports_it():
         if bad:
             offenders.append(f"{rel.as_posix()}: {bad}")
     assert not offenders, offenders
+
+
+class TestToolsFacade:
+    """M-4e: commands/tools.py was split into sibling modules behind a re-export facade."""
+
+    MOVED = {
+        "tools_lettering": ["shapes_to_satin", "text_to_satin", "review"],
+        "tools_layout": ["laydown", "auto_overlap", "auto_knockout", "letter_spacing",
+                         "wide_satins", "_satin_colour"],
+        "tools_lineart": ["digitize_lineart", "_style_autorun_tops"],
+    }
+
+    def test_every_command_still_registered(self):
+        from cli_anything_inkstitch.commands.tools import tools
+        for name in ("shapes-to-satin", "text-to-satin", "review", "laydown", "auto-overlap",
+                     "auto-knockout", "letter-spacing", "wide-satins", "digitize-lineart",
+                     "auto-run", "auto-satin", "cleanup"):
+            assert name in tools.commands, name
+
+    def test_moved_names_resolve_through_tools(self):
+        import importlib
+
+        from cli_anything_inkstitch.commands import tools
+        for mod_name, names in self.MOVED.items():
+            mod = importlib.import_module(f"cli_anything_inkstitch.commands.{mod_name}")
+            for name in names:
+                assert getattr(tools, name) is getattr(mod, name), (mod_name, name)
+        with pytest.raises(AttributeError):
+            tools.no_such_name  # noqa: B018

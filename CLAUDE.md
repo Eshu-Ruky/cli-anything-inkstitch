@@ -137,7 +137,10 @@ src/cli_anything_inkstitch/
         element.py
         params.py
         commands_group.py
-        tools.py
+        tools.py            # engine-tool pipeline (run_tool_core) + engine tool commands; re-exports
+        tools_lettering.py  #   the split-outs: shapes-to-satin/review/text-to-satin,
+        tools_layout.py     #   laydown/overlap/knockout/letter-spacing/wide-satins,
+        tools_lineart.py    #   digitize-lineart
         validate.py
         preview.py
         export.py
