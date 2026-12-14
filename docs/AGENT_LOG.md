@@ -1686,3 +1686,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: lessons 45-47 (engine display colour, rasteriser disc width, manual stitch proof). The closed-form zigzag model overstated a 1 mm pitch by up to 0.07 (strokes overlap at the turns) and a satin at swing p - t leaves gaps at its edges (0.9, not 1): compute coverage from the geometry.
 - Follow-up tasks added to ROADMAP: P9-2m-a (bare background; hide the edge-link border)
 - Needs Ruky to test on a machine?: optional (pull compensation of narrow engraving satins is a sew-out question; sew-outs live in the other project)
+
+### P9-2m-a — engraving: bare background, rows without the edge border
+- Date / agent: 2026-12-14 / Claude Code (thread "Finish low-priority item P9-2m")
+- Branch / PR: `claude/project-thread-wj9ktg` / PR #77
+- Status: done
+- What changed: `trace/engrave.py sew_pieces` (pieces of rows; `sew` kept as the one-line case), `subject_mask` (alpha, else plain surround with a 70 % border-agreement check), `photo engrave --remove-background/--background-tolerance/--join frame|trim`; pieces are separate manual-stitch paths, trimmed apart by the engine's Jump to Trim. Row tone near the outline blurred from the subject alone.
+- How it was verified: whole designs (docs/evidence/P9-2m-a): horse 5 pieces / 4 trims, logo 2 / 1, cameraman refused with a warning (control: scenery is not a surround), astronaut `--join trim` 59 rows / 58 trims, no border; DST longest loose thread ≤ 2.06 mm in all; render vs prediction 0.4-0.8 Delta-E. Tests: masks for alpha / surround / scenery control / light hole inside, every stitch of a piece over the subject, the engine trims every piece (control: default 0 trims).
+- Lessons / gotchas for future agents: lessons 48-49. Main CI after #75: green.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional (Ruky's sew-out notes on pull compensation are in recipes.md)

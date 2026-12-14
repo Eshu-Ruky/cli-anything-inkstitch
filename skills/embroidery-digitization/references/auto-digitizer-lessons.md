@@ -536,3 +536,11 @@ the reference designs (`docs/evidence/P7-9/`):
     `stroke_method="manual_stitch"` sews every node of the path; locks are off unless
     `force_lock_stitches`. Prove the attribute is read by a stitch the default would change: a running
     stitch keeps a zigzag's corners, so the difference shows only on a run longer than its 2.5 mm.
+48. **Under collapse_len there is no jump to trim** (P9-2m-a): rows sewn back and forth start a pitch
+    (1.6 mm) from the last one's end, under the engine's 3 mm `collapse_len`, so the engine stitched
+    them together and Jump to Trim found nothing (0 trims on a "trimmed" engraving). To get a trim,
+    make the move a jump: sew every row the same way.
+49. **A backdrop is only a backdrop if the border agrees** (P9-2m-a): the median border colour of a
+    scene (sky above, grass below) is neither, and "remove background" took half the cameraman away.
+    Require most of the border (70 %) to be alike before treating it as a surround; silhouettes read
+    1.0, scenery 0.57 or less.
