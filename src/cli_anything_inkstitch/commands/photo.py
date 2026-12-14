@@ -265,6 +265,19 @@ def paint_cmd(ctx, thread_count, follow_direction, **kw):
                    "pulls a satin narrower than it is sewn [default: 0.15]. "
                    "The --check render shows the needle's swing, so it reads "
                    "darker by it; 0 holds the render to the tone model.")
+@click.option("--join", type=click.Choice(["frame", "trim"]), default="frame",
+              show_default=True,
+              help="frame: every row joined along the picture's edge, one "
+                   "line, no trims (the joins show as a border). trim: each "
+                   "row on its own, a trim and tie-in/off per row, no border.")
+@click.option("--remove-background", is_flag=True,
+              help="Sew the subject only, the background left bare: the "
+                   "photo's transparency, or else the plain surround its "
+                   "edges are in. Rows stop where the subject does; pieces "
+                   "of it are trimmed apart.")
+@click.option("--background-tolerance", type=float, default=None,
+              help="Delta-E from the surround's colour still counted as "
+                   "background [default: 12].")
 @click.option("--preview", "preview_path", type=click.Path(), default=None,
               help="PNG: resampled source | predicted thread-on-fabric.")
 @click.option("--check", "check_path", type=click.Path(), default=None,
@@ -279,10 +292,11 @@ def engrave_cmd(ctx, **kw):
 
     Each row changes how it is sewn along its length: a satin as wide as
     the rows are apart where the photo is dark, narrowing, then opening
-    into a zigzag and finally a running stitch where it is light.  All rows
-    are one line joined along the picture's edge (no jumps, no trims),
-    written as one manual-stitch path: the engine sews every node as
-    given.
+    into a zigzag and finally a running stitch where it is light.  By
+    default all rows are one line joined along the picture's edge (no
+    jumps, no trims), written as one manual-stitch path: the engine sews
+    every node as given.  --join trim and --remove-background (P9-2m-a)
+    sew pieces, trimmed apart by the engine's Jump to Trim.
     """
     from cli_anything_inkstitch.trace import engrave as eg
 
@@ -302,15 +316,38 @@ def engrave_cmd(ctx, **kw):
     if not 0.2 <= kw["gamma"] <= 5:
         raise UserError("--gamma must be 0.2-5")
     try:
+        tol = kw["background_tolerance"]
+        if tol is not None and not 1 <= tol <= 60:
+            raise UserError("--background-tolerance must be 1-60")
         result = eg.engrave(image_path, kw["width_mm"], kw["height_mm"],
                             thread=kw["thread"], fabric=kw["fabric"],
-                            gamma=kw["gamma"], **knobs)
+                            gamma=kw["gamma"], join=kw["join"],
+                            remove_background=kw["remove_background"],
+                            background_tolerance=eg.BACKGROUND_DE if tol is None else tol,
+                            **knobs)
         tree = eg.build_document(result)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     proj, created = _attach(project_path, svg_out, tree, kw["force"])
     payload = {"project": project_path, "svg": svg_out, "created_project": created,
                "mode": "engrave", **eg.summary(result)}
+    if kw["remove_background"] and result.background == "none":
+        payload["warning"] = ("no background found (no transparency, no plain "
+                              "surround): sewn as the whole frame")
+    if len(result.pieces_mm) > 1:
+        # pieces are separate lines: the engine's own Jump to Trim cuts every
+        # same-colour jump of 3 mm or more (as photo stitch, _run above);
+        # a shorter gap is stitched through (collapse_len)
+        from lxml import etree
+
+        from cli_anything_inkstitch.commands.tools import run_tool_core
+        run_tool_core(ctx, project_path, "jump_to_trim", [],
+                      {"minimum-jump-length": 3.0, "maximum-jump-length": 0,
+                       "command": "trim", "use-command-symbols": "false"})
+        t = etree.parse(svg_out)
+        payload["trims_added"] = sum(
+            1 for el in t.getroot().iter()
+            if el.get("{http://inkstitch.org/namespace}trim_after") in ("true", "True"))
     if kw["preview_path"]:
         eg.preview_png(result, kw["preview_path"])
         payload["preview"] = str(kw["preview_path"])

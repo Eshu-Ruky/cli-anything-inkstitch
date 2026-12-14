@@ -309,3 +309,105 @@ def test_size_required(tmp_path):
     res = CliRunner().invoke(main, ["photo", "engrave", "--project", str(tmp_path / "x.json"),
                                     "--image", str(ramp_png(tmp_path / "r.png"))])
     assert res.exit_code != 0
+
+
+# ---- P9-2m-a: bare background, trimmed rows ------------------------------------------------
+
+def blobs_png(path, w=240, h=160, rgba=False):
+    """Two dark discs on a plain light surround (or transparent)."""
+    yy, xx = np.mgrid[0:h, 0:w]
+    a = (xx - 60) ** 2 + (yy - 80) ** 2 < 45 ** 2
+    b = (xx - 180) ** 2 + (yy - 80) ** 2 < 40 ** 2
+    subj = a | b
+    g = np.where(subj, 40 + (xx % 60).astype(np.uint8), 235).astype(np.uint8)
+    if rgba:
+        rgba_arr = np.dstack([g, g, g, np.where(subj, 255, 0).astype(np.uint8)])
+        Image.fromarray(rgba_arr.astype(np.uint8), "RGBA").save(path)
+    else:
+        Image.fromarray(g, "L").save(path)
+    return path, subj
+
+
+class TestSubjectMask:
+    @pytest.mark.parametrize("rgba", [False, True])
+    def test_finds_the_subject(self, tmp_path, rgba):
+        path, subj = blobs_png(tmp_path / "b.png", rgba=rgba)
+        mask, how = eg.subject_mask(str(path), (240, 160))
+        assert how == ("alpha" if rgba else "surround")
+        agree = (mask == subj).mean()
+        assert agree > 0.97      # the 0.5 mm blur softens the outline
+
+    def test_scenery_has_no_surround(self, tmp_path):
+        """Control: a picture whose edges differ (ramp) keeps everything."""
+        mask, how = eg.subject_mask(str(ramp_png(tmp_path / "r.png")), (240, 120))
+        assert mask is None and how == "none"
+
+    def test_light_hole_inside_stays_subject(self, tmp_path):
+        g = np.full((160, 160), 235, np.uint8)
+        yy, xx = np.mgrid[0:160, 0:160]
+        ring = ((xx - 80) ** 2 + (yy - 80) ** 2 < 60 ** 2)
+        g[ring] = 40
+        g[(xx - 80) ** 2 + (yy - 80) ** 2 < 25 ** 2] = 235   # same as surround
+        Image.fromarray(g, "L").save(tmp_path / "ring.png")
+        mask, _how = eg.subject_mask(str(tmp_path / "ring.png"), (160, 160))
+        assert mask[80, 80] and not mask[5, 5]
+
+
+class TestPieces:
+    def test_rows_stay_on_the_subject(self, tmp_path):
+        path, subj = blobs_png(tmp_path / "b.png")
+        r = eg.engrave(str(path), 60, remove_background=True, angle=20)
+        assert r.background == "surround" and len(r.pieces_mm) >= 2
+        mask = r.mask
+        from scipy.ndimage import binary_dilation
+        # a satin's half swing past the row line, plus a pixel
+        grown = binary_dilation(mask, iterations=int(1.6 / 2 / r.mm_per_px) + 1)
+        h, w = mask.shape
+        for piece in r.pieces_mm:
+            for a, b in zip(piece, piece[1:]):
+                # every stitch, at its middle, is over the subject: no thread
+                # crosses bare fabric inside a piece
+                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                assert grown[min(int(y / r.mm_per_px), h - 1), min(int(x / r.mm_per_px), w - 1)]
+        # and the prediction leaves the background bare
+        pred = np.asarray(r.predicted.convert("L"))
+        assert pred[~mask].min() == 255
+
+    def test_without_the_flag_the_frame_is_sewn(self, tmp_path):
+        path, _subj = blobs_png(tmp_path / "b.png")
+        r = eg.engrave(str(path), 60)
+        assert len(r.pieces_mm) == 1 and r.mask is None
+
+    def test_trim_join_is_one_piece_per_row(self):
+        cov = np.full((80, 80), 0.6)
+        pieces, rows, _l = eg.sew_pieces(cov, 0.25, 20, 20, 1.6, 0, join="trim")
+        assert len(pieces) == rows
+        # no border: nothing runs along the frame's left/right edge between rows
+        for p in pieces:
+            assert max(y for _x, y in p) - min(y for _x, y in p) <= 1.6 + 1e-6
+
+
+@needs_binary
+class TestPiecesOnTheEngine:
+    @pytest.mark.parametrize("args", [["--remove-background"], ["--join", "trim"]])
+    def test_pieces_are_trimmed_apart(self, tmp_path, args):
+        """Every jump between pieces gets the engine's trim; no loose
+        thread over bare fabric (control: the default one-line engraving
+        has 0 trims, test_engrave_check_and_dst)."""
+        from cli_anything_inkstitch.cli import root as main
+        from cli_anything_inkstitch.engine_output import decode_machine_file
+        path, _subj = blobs_png(tmp_path / "b.png")
+        proj = tmp_path / "e.json"
+        res = CliRunner().invoke(main, ["--json", "photo", "engrave", "--project", str(proj),
+                                        "--image", str(path), "--width-mm", "60", *args])
+        assert res.exit_code == 0, res.output
+        out = json.loads(res.output)
+        assert out["pieces"] >= 2
+        dst = tmp_path / "e.dst"
+        res = CliRunner().invoke(main, ["--json", "--project", str(proj), "export", "file",
+                                        "--format", "dst", "--out", str(dst),
+                                        "--no-engine-check"])
+        assert res.exit_code == 0, res.output
+        m = decode_machine_file(str(dst))
+        assert m["trims"] >= out["pieces"] - 1 >= 1
+        assert m["longest_thread_mm"] <= eg.RUN_MM + 0.3
