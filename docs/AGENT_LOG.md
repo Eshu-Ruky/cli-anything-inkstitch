@@ -1746,3 +1746,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: `mcp_effects` derives MCP read-only hints statically from `if mutate:` guards, so a wrapper that forwards `mutate=mutate` makes every caller look like a writer; spell it as two calls. Check a module path is free before creating one (`embroidery/fabric.py` already existed and was nearly overwritten).
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-4c — B3 engine-tool pipeline + plan reader, B6 bootstrap from mined tables, B7/B9 cleanups
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #84
+- Status: done (M-4d lists what is left)
+- What changed: see ROADMAP M-4c.
+- How it was verified: `tests/test_engine_plan.py` (connector paths are not stitches; the editor half fails on the old code), `TestEngineConvertSharesTheToolPipeline` (fails on the old code), bootstrap output diffed byte-for-byte against the old build, `tests/test_engine_param_table.py` updated (no hand fallback to test any more), full suite with the engine.
+- Lessons / gotchas for future agents: a "fallback" of hand-written engine facts is still a hand-written list (rule 2); building it from the shipped mined table made it identical and two-thirds shorter.
+- Follow-up tasks added to ROADMAP: M-4d
+- Needs Ruky to test on a machine?: no
