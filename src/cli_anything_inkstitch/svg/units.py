@@ -270,13 +270,25 @@ def art_bbox(tree):
         rails = None
         if (elem.get("{http://inkstitch.org/namespace}satin_column") or "").lower() == "true":
             rails = satin_rails_d(elem.get("d") or "")
-        if rails is not None:
-            from cli_anything_inkstitch.svg.geometry import (
-                IDENTITY, ctm_for, path_bbox, transformed_bbox)
-            bb = path_bbox(rails)
-            m = ctm_for(elem)
-            if bb is not None and m != IDENTITY:
-                bb = transformed_bbox(bb, m)
+        d = rails if rails is not None else (
+            elem.get("d") if _etree.QName(elem.tag).localname == "path" else None)
+        if d is not None and not re.search(r"[Aa]", d):
+            # The curve itself, not its control points (path_bbox's bound): a curved rail's
+            # handles reach well past it, and an engine tool that writes the same rail as a
+            # polyline (auto_satin) then read as a rescale. Measured: text-to-satin's keep-curves
+            # rails on Lora "b" at 8 mm bounded 15 % wider than the letter, and the drift check
+            # refused auto_satin's correct output (P1-26f; 8 census letters at 8 mm failed so).
+            from cli_anything_inkstitch.artifact.gate import flatten_path
+            from cli_anything_inkstitch.svg.geometry import IDENTITY, ctm_for, transformed_bbox
+            pts = flatten_path(d)
+            bb = None
+            if pts:
+                xs = [q[0] for q in pts]
+                ys = [q[1] for q in pts]
+                bb = (min(xs), min(ys), max(xs), max(ys))
+                m = ctm_for(elem)
+                if m != IDENTITY:
+                    bb = transformed_bbox(bb, m)
         else:
             bb, _meta = element_bbox_in_root(elem)
         if bb is not None:

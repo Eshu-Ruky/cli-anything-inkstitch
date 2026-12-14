@@ -310,6 +310,47 @@ class TestScaleGuardIgnoresRungs:
         x0, y0, x1, y1 = art_bbox(self._tree(d))
         assert (y0, y1) == (0.0, 10.0)
 
+    def test_bbox_is_the_curve_not_its_handles(self):
+        """P1-26f: a cubic's handles reach past the curve. Bounded by them, keep-curves rails read
+        15 % wider than the letter, and auto_satin's polyline output then tripped the drift check."""
+        d = "M 0,0 C 0,10 20,10 20,0 M 0,-5 C 0,5 20,5 20,-5"   # both humps peak at 3/4 of the handle
+        x0, y0, x1, y1 = art_bbox(self._tree(d))
+        assert (x0, x1) == (0.0, 20.0)
+        assert y0 == -5.0 and y1 == pytest.approx(7.5, abs=0.01)
+
+    def test_curved_and_polyline_rails_read_the_same_extent(self, tmp_path):
+        """The same letter written with bezier rails (keep-curves) and with one node per stitch pair
+        must bound the same: the drift check compares exactly these two kinds (text-to-satin's input
+        against auto_satin's output). Lora "b" at 8 mm differed by 15 % with control points."""
+        lora = Path(__file__).parent / "fixtures" / "fonts" / "Lora[wght].ttf"
+        if not HAVE_PLANNER:
+            pytest.skip("needs the lettering extra")
+        spans = []
+        for flag in ("--keep-curves", "--no-keep-curves"):
+            (tmp_path / flag.strip("-")).mkdir()
+            proj = _project(tmp_path / flag.strip("-"))
+            r = CliRunner().invoke(root, ["--json", "tools", "text-to-satin", "--project", str(proj),
+                                          "--font", str(lora), "--text", "b", "--height-mm", "8",
+                                          "--no-route", flag])
+            assert r.exit_code == 0, r.output
+            tree = etree.parse(json.loads(proj.read_text())["svg_path"])
+            x0, y0, x1, y1 = art_bbox(tree)
+            spans.append((x1 - x0, y1 - y0))
+        (w0, h0), (w1, h1) = spans
+        assert w0 == pytest.approx(w1, rel=0.02) and h0 == pytest.approx(h1, rel=0.02)
+
+    @needs_binary
+    def test_routed_serif_letter_is_not_refused(self, tmp_path):
+        """Lora "b" at 8 mm is routed through auto_satin; its curved rails come back as polylines.
+        With handle-bounded boxes the drift check refused the correct output and text-to-satin
+        failed outright (P1-26f, 8 census letters at 8 mm)."""
+        lora = Path(__file__).parent / "fixtures" / "fonts" / "Lora[wght].ttf"
+        proj = _project(tmp_path)
+        r = CliRunner().invoke(root, ["--json", "tools", "text-to-satin", "--project", str(proj),
+                                      "--font", str(lora), "--text", "b", "--height-mm", "8"])
+        assert r.exit_code == 0, r.output
+        assert json.loads(r.output)["routed_letters"] == 1
+
 
 # ---------------------------------------------------------------- planner
 

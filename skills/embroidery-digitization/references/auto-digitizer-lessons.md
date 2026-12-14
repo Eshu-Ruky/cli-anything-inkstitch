@@ -495,7 +495,18 @@ the reference designs (`docs/evidence/P7-9/`):
     (P1-26e): a synthesized rung ends on rail nodes, where two segments meet;
     shapely can return that one crossing twice. Count points closer than the
     file's own rounding as one, or a simulator drops a rung the engine keeps.
-38. **A satin piece a few tenths of a millimetre long is a knot** (P1-26e):
-    the engine sews a 0.3 mm foot-serif piece as 15 stitches, mostly locks
-    and underlay, in under 1 mm. Leave such pieces out at small sizes where
-    the bare fabric they leave is negligible.
+38. **A satin piece a few tenths of a millimetre long sews no differently in place** (P1-26e,
+    corrected by P1-26f): P1-26e counted 15-17 stitches per foot-serif piece, but it sewed each piece
+    alone, and the engine gives a section's first and last element a tie-in and tie-off. In the
+    letter a 0.65 mm Lora "m" piece sews 9 drops at the stems' density. Pieces under 0.5 mm are still
+    left out where the bare fabric they leave is negligible; the knot was in the measurement.
+39. **Count an element's stitches in place, or with its ties off** (P1-26f): an element sewn alone
+    is its own section and gets locks it never sews in the design. Check any per-element count
+    against a part whose answer you know (a long stem: 2 drops per zigzag spacing).
+40. **A letter's locks land where the router starts and ends** (P1-26f): auto_satin starts at the
+    far-left node and ends at the far-right one, in a serif letter a serif, so the tie-in and tie-off
+    add about three drops there. Pinning the ends elsewhere moved the pile to the next junction as
+    often as it helped; leave it unless a sew-out shows it.
+41. **A curve's handles are not its extent** (P1-26f): bounding bezier rails by their control points
+    read text-to-satin's letters up to 15 % larger than the same rails as polylines, and a scale
+    check comparing the two refused correct output. Flatten before measuring.
