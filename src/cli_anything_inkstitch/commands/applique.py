@@ -144,9 +144,7 @@ def convert(ctx, project_path, ids_csv, cover_width_mm, cover_spacing_mm, pull_c
     if cut_file:
         cut_file = require_absolute(cut_file, "cut-file")
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         replaced = _remove_groups(root, proj, set(ids))

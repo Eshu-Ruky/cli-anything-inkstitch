@@ -103,9 +103,7 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
         if not out_dir:
             raise UserError("--out-dir is required (or --dry-run)")
         out_dir = require_absolute(out_dir, "out-dir")
-    with open_project(ctx, project_path) as (proj, tree):
-        if tree is None:
-            raise UserError("the project has no SVG")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
         fw, fh, hoop_name = _field(proj.session.get("hoop") or {}, hoop, margin_mm)
         work = etree.ElementTree(etree.fromstring(etree.tostring(tree.getroot())))
         try:

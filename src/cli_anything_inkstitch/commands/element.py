@@ -34,9 +34,7 @@ def element():
 @click.option("--with-params", is_flag=True, help="Include set_params in output.")
 @click.pass_context
 def list_cmd(ctx, project_path, refresh, stitch_type_filter, with_params):
-    with open_project(ctx, project_path, mutate=refresh) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached; use `document open --svg <path>`")
+    with open_project(ctx, project_path, mutate=refresh, require_svg=True) as (proj, tree):
         rows = []
         for elem in all_addressable_elements(tree):
             if not elem.get("id"):

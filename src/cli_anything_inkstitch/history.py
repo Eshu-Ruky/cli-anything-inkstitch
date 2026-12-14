@@ -102,6 +102,48 @@ def apply_metadata_to_tree(tree, desired: dict) -> None:
             set_inkstitch_metadata(tree, ENGINE_METADATA_KEYS[k], v)
 
 
+def set_session_keys(session: dict, desired: dict, tree=None) -> None:
+    """Set a metadata_diff side on the session (None means "key absent",
+    matching attr_diff) and move the engine-read keys into the SVG with it
+    (ENGINE_METADATA_KEYS: set-palette, set-collapse-len, set-min-stitch-len
+    and set-machine record session diffs the engine reads from <metadata>)."""
+    for k, v in desired.items():
+        if v is None:
+            session.pop(k, None)
+        else:
+            session[k] = v
+    apply_metadata_to_tree(tree, desired)
+
+
+def step(tree, patch: dict, *, reverse: bool, session: dict | None = None) -> None:
+    """THE undo/redo step (M-4 B4): apply or reverse one history patch.
+
+    A metadata_diff goes to the session (when given) and its engine-read keys
+    to the tree's <metadata>; a multi holding metadata parts (an MCP batch,
+    P9-1b) is stepped part by part, in reverse order when undoing; anything
+    else is an SVG patch. `session undo/redo`, the editor's Cmd+Z and
+    checkpoint reconstruction (session=None: the SVG side only) all step
+    through here, so a set-collapse-len undone in the browser moves the
+    engine's setting too."""
+    ptype = patch["type"]
+    if ptype == "metadata_diff":
+        desired = patch.get("before" if reverse else "after") or {}
+        if session is not None:
+            set_session_keys(session, desired, tree)
+        else:
+            apply_metadata_to_tree(tree, desired)
+        return
+    if ptype == "multi" and has_metadata(patch):
+        subs = patch["patches"]
+        for sub in (reversed(subs) if reverse else subs):
+            step(tree, sub, reverse=reverse, session=session)
+        return
+    if tree is None:
+        from cli_anything_inkstitch.errors import UserError
+        raise UserError(f"project has no SVG to {'undo' if reverse else 'redo'} against")
+    apply_patch(tree, patch, reverse=reverse)
+
+
 def metadata_diff(before: dict, after: dict) -> dict:
     return {"type": "metadata_diff", "before": before, "after": after}
 

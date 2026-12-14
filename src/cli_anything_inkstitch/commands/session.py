@@ -5,10 +5,7 @@ from __future__ import annotations
 import click
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import (
-    apply_patch,
-    has_metadata,
     can_redo,
     can_undo,
     peek_redo,
@@ -180,21 +177,14 @@ def checkpoint_delete(ctx, project_path, checkpoint_id):
 
 
 def _step(proj, tree, patch: dict, *, reverse: bool) -> None:
-    """Apply or reverse one history patch. A multi (an MCP batch, P9-1b) may
-    hold metadata parts; each part goes to the session or the SVG tree, in
-    order (reverse order when undoing)."""
-    ptype = patch["type"]
-    if ptype == "metadata_diff":
-        (_reverse_metadata if reverse else _apply_metadata)(proj, patch, tree)
-        return
-    if ptype == "multi" and has_metadata(patch):
-        subs = patch["patches"]
-        for sub in (reversed(subs) if reverse else subs):
-            _step(proj, tree, sub, reverse=reverse)
-        return
-    if tree is None:
-        raise UserError(f"project has no SVG to {'undo' if reverse else 'redo'} against")
-    apply_patch(tree, patch, reverse=reverse)
+    """history.step with this project's session."""
+    from cli_anything_inkstitch.history import step
+    step(tree, patch, reverse=reverse, session=proj.session)
+
+
+def _set_session_keys(proj, desired: dict, tree=None) -> None:
+    from cli_anything_inkstitch.history import set_session_keys
+    set_session_keys(proj.session, desired, tree)
 
 
 def _apply_metadata(proj, patch, tree=None):
@@ -203,17 +193,3 @@ def _apply_metadata(proj, patch, tree=None):
 
 def _reverse_metadata(proj, patch, tree=None):
     _set_session_keys(proj, patch.get("before", {}), tree)
-
-
-def _set_session_keys(proj, desired: dict, tree=None) -> None:
-    # None means "key absent", matching attr_diff semantics in history.py.
-    for k, v in desired.items():
-        if v is None:
-            proj.session.pop(k, None)
-        else:
-            proj.session[k] = v
-    # keys the engine reads from <metadata> move with the session (history.py
-    # ENGINE_METADATA_KEYS: set-palette, set-collapse-len, set-min-stitch-len,
-    # set-machine record them as session diffs)
-    from cli_anything_inkstitch.history import apply_metadata_to_tree
-    apply_metadata_to_tree(tree, desired)

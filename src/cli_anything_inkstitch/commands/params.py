@@ -401,9 +401,7 @@ def save_style(ctx, project_path, name, ids_csv, skip, description, brand, force
     from cli_anything_inkstitch.embroidery import styles as sty
     schema = load_schema()
     skip_set = {s.strip() for s in (skip or "").split(",") if s.strip()}
-    with open_project(ctx, project_path) as (_proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached; use `document open --svg <path>`")
+    with open_project(ctx, project_path, require_svg=True) as (_proj, tree):
         captured, varies = sty.capture(_style_targets(tree, ids_csv), schema, skip_set)
     if not captured:
         raise UserError("no params to save: no element sets a param that its whole "
@@ -444,9 +442,7 @@ def apply_style(ctx, project_path, style_name, ids_csv, dry_run, refresh_schema)
     schema = load_schema(refresh=refresh_schema)
     data, path = sty.load(style_name)
     by_type = sty.resolve(data, schema)
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached; use `document open --svg <path>`")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         patches, changed, untouched = [], [], {}
         for elem in _style_targets(tree, ids_csv):
             st = sty.style_type(classify(elem))

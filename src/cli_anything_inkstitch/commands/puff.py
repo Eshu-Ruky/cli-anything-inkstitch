@@ -12,7 +12,7 @@ import click
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 _SHAPES = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
@@ -201,9 +201,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             if v != "" and k in known:
                 vals[k] = validate_param(st, k, v)
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         mm_uu = mm_per_user_unit(root)

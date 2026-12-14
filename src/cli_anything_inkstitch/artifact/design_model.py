@@ -22,7 +22,7 @@ from typing import Any
 
 from lxml import etree
 
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import (
     attr_diff,
     document_replace,
@@ -32,7 +32,7 @@ from cli_anything_inkstitch.history import (
     push,
     subtree_replace,
 )
-from cli_anything_inkstitch.project import ProjectFile, project_lock
+from cli_anything_inkstitch.project import ProjectFile
 from cli_anything_inkstitch.svg.attrs import (
     SVG_NS,
     iter_inkstitch_attrs,
@@ -40,9 +40,6 @@ from cli_anything_inkstitch.svg.attrs import (
 )
 from cli_anything_inkstitch.svg.document import (
     find_by_id,
-    load_svg,
-    save_svg,
-    sha256_of,
 )
 from cli_anything_inkstitch.svg.elements import classify, element_summary
 
@@ -64,25 +61,17 @@ _PREVIEW_ARGS = {
 
 @contextmanager
 def _open_locked(project_file: str, *, mutate: bool = False):
-    """Non-Click twin of commands._helpers.open_project: lock, load, SHA-check,
-    yield (proj, tree), save on clean exit when mutating."""
-    with project_lock(project_file):
-        proj = ProjectFile.load(project_file)
-        if not proj.svg_path:
-            raise ProjectError("project has no SVG attached (run `document open` first)")
-        if not Path(proj.svg_path).exists():
-            raise ProjectError(f"SVG referenced by project not found: {proj.svg_path}")
-        current_sha = sha256_of(proj.svg_path)
-        if proj.svg_sha256 and current_sha != proj.svg_sha256:
-            raise ProjectError(
-                "SVG modified outside cli-anything-inkstitch since last command "
-                "(re-open with `document open --force` to resync)"
-            )
-        tree = load_svg(proj.svg_path)
-        yield proj, tree
-        if mutate:
-            proj.svg_sha256 = save_svg(tree, proj.svg_path)
-            proj.save()
+    """The editor's project open: project.open_project with an SVG required."""
+    from cli_anything_inkstitch.project import open_project
+    hint = "re-open with `document open --force` to resync"
+    # two calls so mcp_effects sees the write behind `if mutate:`
+    if mutate:
+        with open_project(project_file, mutate=True, require_svg=True,
+                          resync_hint=hint) as pt:
+            yield pt
+    else:
+        with open_project(project_file, require_svg=True, resync_hint=hint) as pt:
+            yield pt
 
 
 # -- read side ----------------------------------------------------------------
@@ -1249,23 +1238,16 @@ def _fold_batch_history(history: dict, before_ids: set) -> None:
 def apply_history_step(project_file: str, *, redo: bool = False) -> dict[str, Any]:
     """Step the project history one entry back (or forward with redo=True).
 
-    Same machinery as `session undo`/`session redo`, so browser Cmd+Z and CLI
-    undo interleave on one history. Artifact edits only produce SVG patches;
-    a metadata entry (e.g. set-palette) is refused rather than half-applied.
+    Same machinery as `session undo`/`session redo` (history.step), so
+    browser Cmd+Z and CLI undo interleave on one history, metadata entries
+    (set-palette, set-collapse-len, ...) included: they used to be refused.
     """
-    from cli_anything_inkstitch.history import apply_patch, peek_redo, peek_undo
+    from cli_anything_inkstitch.history import peek_redo, peek_undo, step
     with _open_locked(project_file, mutate=True) as (proj, tree):
         entry = (peek_redo if redo else peek_undo)(proj.history)
         if entry is None:
             return {"applied": None, "cursor": proj.history.get("cursor", -1)}
-        patch = entry["patch"]
-        from cli_anything_inkstitch.history import has_metadata
-        if has_metadata(patch):
-            raise UserError(
-                "next history entry is a session-metadata change; "
-                "use `session undo` in the CLI for it"
-            )
-        apply_patch(tree, patch, reverse=not redo)
+        step(tree, entry["patch"], reverse=not redo, session=proj.session)
         proj.history["cursor"] += 1 if redo else -1
         return {"applied": entry["id"], "command": entry["command"],
                 "cursor": proj.history["cursor"]}

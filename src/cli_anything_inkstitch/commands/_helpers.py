@@ -3,18 +3,14 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from pathlib import Path
 
 import click
 
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import push as push_history
-from cli_anything_inkstitch.project import ProjectFile, project_lock, require_absolute
+from cli_anything_inkstitch.project import require_absolute
 from cli_anything_inkstitch.svg.document import (
     find_by_id,
-    load_svg,
-    save_svg,
-    sha256_of,
 )
 
 
@@ -26,30 +22,20 @@ def get_project_path(ctx: click.Context, override: str | None = None) -> str:
 
 
 @contextmanager
-def open_project(ctx: click.Context, override: str | None = None, *, mutate: bool = False, force: bool = False):
-    """Yield a (ProjectFile, tree-or-None) pair under the project lock.
-
-    If `mutate` is True the project (and SVG, if dirty) are saved on clean exit.
-    """
+def open_project(ctx: click.Context, override: str | None = None, *, mutate: bool = False,
+                 force: bool = False, require_svg: bool = False):
+    """Yield a (ProjectFile, tree-or-None) pair under the project lock
+    (project.open_project, the one open). If `mutate` is True the project
+    (and SVG) are saved on clean exit."""
+    from cli_anything_inkstitch.project import open_project as _open
     path = get_project_path(ctx, override)
-    with project_lock(path):
-        proj = ProjectFile.load(path)
-        tree = None
-        if proj.svg_path:
-            if not Path(proj.svg_path).exists():
-                raise ProjectError(f"SVG referenced by project not found: {proj.svg_path}")
-            current_sha = sha256_of(proj.svg_path)
-            if proj.svg_sha256 and current_sha != proj.svg_sha256 and not force:
-                raise ProjectError(
-                    "SVG modified outside cli-anything-inkstitch since last command "
-                    "(use --force to proceed)"
-                )
-            tree = load_svg(proj.svg_path)
-        yield proj, tree
-        if mutate:
-            if tree is not None and proj.svg_path:
-                proj.svg_sha256 = save_svg(tree, proj.svg_path)
-            proj.save()
+    # spelled as two calls so mcp_effects sees the write behind `if mutate:`
+    if mutate:
+        with _open(path, mutate=True, force=force, require_svg=require_svg) as pt:
+            yield pt
+    else:
+        with _open(path, force=force, require_svg=require_svg) as pt:
+            yield pt
 
 
 def require_id(tree, svg_id: str):

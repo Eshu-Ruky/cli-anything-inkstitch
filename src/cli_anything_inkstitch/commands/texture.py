@@ -12,7 +12,7 @@ import click
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -127,9 +127,7 @@ def carve(ctx, project_path, ids_csv, angle, spacing_mm, interval, emboss_csv, n
     except ValueError:
         raise UserError("--interval is one or more whole numbers >= 1, e.g. '1' or '1 3'")
     spacing = spacing_mm or tx.CARVE_SPACING_MM
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before = etree.tostring(root).decode("utf-8")
         by_id = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
@@ -373,9 +371,7 @@ def hand_stitch(ctx, project_path, ids_csv, length_mm, length_jitter, angle, spa
     angle = tx.ANGLE_DEG if angle is None else angle
     sp_jit = tx.SATIN_SPACING_JITTER if spacing_jitter is None else spacing_jitter
     ids = [s.strip() for s in ids_csv.split(",") if s.strip()]
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before = etree.tostring(root).decode("utf-8")
         by_id = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}

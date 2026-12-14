@@ -67,13 +67,13 @@ EPS = 1e-6
 
 
 def _fabrics() -> dict:
-    from cli_anything_inkstitch.embroidery.fabric import FABRICS
+    from cli_anything_inkstitch.embroidery.fabric_presets import FABRICS
     return FABRICS
 
 
 def ladder(median_mm: float, widest_mm: float, fabric: str) -> dict:
     """The fabric ladder's satin params for a column of this width."""
-    from cli_anything_inkstitch.embroidery.fabric import _lettering_satin_params
+    from cli_anything_inkstitch.embroidery.fabric_presets import _lettering_satin_params
     return _lettering_satin_params([median_mm, median_mm, widest_mm], fabric=fabric)
 
 

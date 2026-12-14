@@ -407,7 +407,7 @@ def verify_knockouts(binary: str, root, items: list[Item], changes: list[Change]
 
 
 def fabric_preset(name: str) -> dict:
-    from cli_anything_inkstitch.embroidery.fabric import FABRICS
+    from cli_anything_inkstitch.embroidery.fabric_presets import FABRICS
     return FABRICS[name]
 
 

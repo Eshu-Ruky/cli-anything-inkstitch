@@ -45,7 +45,7 @@ def apply_knockouts(tree, session: dict) -> dict:
     design for a machine file uses it: `export file/zip/worksheet` through
     engine_svg, and `colorway export` and `multihoop` on their own copies,
     which used to skip it and sewed fills under fills."""
-    from cli_anything_inkstitch.embroidery.fabric import FABRICS
+    from cli_anything_inkstitch.embroidery.fabric_presets import FABRICS
     from cli_anything_inkstitch.embroidery.overlap import export_knockouts
     name = (((session or {}).get("context") or {}).get("fabric")) or "standard"
     fabric = FABRICS.get(name, FABRICS["standard"])

@@ -33,9 +33,7 @@ def static(ctx, project_path, strict, refresh_schema):
     binary_version = installed_version(ctx.obj.get("binary_override") if ctx.obj else None)
     schema = load_schema(refresh=refresh_schema, prefer_version=binary_version)
     issues = []
-    with open_project(ctx, project_path) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
         for elem in all_addressable_elements(tree):
             if not elem.get("id"):
                 continue

@@ -1353,7 +1353,7 @@ def _style_autorun_tops(ctx, project_path, stitch_length_mm, bean_repeats):
 
 # ---------------------------------------------------------------- lettering
 
-from cli_anything_inkstitch.embroidery.fabric import (  # noqa: E402,F401  moved down (M-4 B2)
+from cli_anything_inkstitch.embroidery.fabric_presets import (  # noqa: E402,F401  moved down (M-4 B2)
     FABRICS,
     _schema_known,
     shape_band_width_mm,
@@ -2145,9 +2145,7 @@ def review(ctx, project_path, out_png, zoom_shape, warn):
     from cli_anything_inkstitch.svg.units import document_scale
     from cli_anything_inkstitch.trace import review as rv
 
-    with open_project(ctx, project_path) as (proj, tree):
-        if tree is None:
-            raise UserError("the project has no SVG: document open --svg first")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
         root = tree.getroot()
         scale = document_scale(root) or (1.0, 1.0)
         uu_per_mm = user_units_per_mm(root)
@@ -2307,9 +2305,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
     schema = load_schema(prefer_version=installed_version(
         ctx.obj.get("binary_override") if ctx.obj else None))
 
-    with open_project(ctx, project_path, mutate=True) as (proj, tree):
-        if tree is None:
-            raise UserError("the project has no SVG: document open --svg first")
+    with open_project(ctx, project_path, mutate=True, require_svg=True) as (proj, tree):
         root = tree.getroot()
         uu_per_mm = user_units_per_mm(root)
         vb = [float(v) for v in (root.get("viewBox") or "").replace(",", " ").split()] or None
@@ -2554,9 +2550,7 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, s
     from cli_anything_inkstitch.svg.elements import set_params_on
     from cli_anything_inkstitch.svg.units import mm_per_user_unit
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         old = [e for e in root.iter() if isinstance(e.tag, str) and ld.is_laydown_id(e.get("id"))]
@@ -2799,9 +2793,7 @@ def letter_spacing(ctx, project_path, add_mm, ids, dry_run):
     from cli_anything_inkstitch.svg.geometry import ctm_for
     from cli_anything_inkstitch.svg.units import mm_per_user_unit
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         lines = _letter_lines(root, set(ids) if ids else None)

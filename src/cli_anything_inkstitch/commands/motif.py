@@ -152,9 +152,7 @@ def resolve_motif(name: str | None, motif_from: str | None, by_id: dict):
 
 def _save(ctx, project_path, command: str, mutate) -> dict:
     from cli_anything_inkstitch.svg.elements import classify, set_params_on
-    with open_project(ctx, project_path, mutate=True) as (proj, tree):
-        if tree is None:
-            raise UserError("the project has no SVG")
+    with open_project(ctx, project_path, mutate=True, require_svg=True) as (proj, tree):
         before = etree.tostring(tree.getroot()).decode("utf-8")
         result = mutate(tree)
         after = etree.tostring(tree.getroot()).decode("utf-8")
@@ -174,9 +172,7 @@ def _save(ctx, project_path, command: str, mutate) -> dict:
 
 
 def _load_tree(ctx, project_path):
-    with open_project(ctx, project_path) as (_proj, tree):
-        if tree is None:
-            raise UserError("the project has no SVG")
+    with open_project(ctx, project_path, require_svg=True) as (_proj, tree):
         return tree
 
 

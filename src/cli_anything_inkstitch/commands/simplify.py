@@ -11,7 +11,6 @@ import click
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.export_knockout import knockout_options, wanted
 from cli_anything_inkstitch.output import emit
 
@@ -56,9 +55,7 @@ def simplify(ctx, project_path, n_threads, no_cleanup, fill_threshold_mm2,
     from cli_anything_inkstitch.history import document_replace, make_entry, push
     from cli_anything_inkstitch.svg.document import save_svg
 
-    with open_project(ctx, project_path, mutate=False) as (proj, tree):
-        if tree is None:
-            raise UserError("project has no SVG attached")
+    with open_project(ctx, project_path, mutate=False, require_svg=True) as (proj, tree):
         binary = require(ctx.obj.get("binary_override"), proj.session)
         fmt = (fmt or proj.session.get("machine_target") or "dst").lower().lstrip(".")
         ko = wanted(knockout, overlay)

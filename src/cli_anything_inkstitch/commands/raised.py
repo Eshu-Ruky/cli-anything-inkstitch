@@ -12,7 +12,7 @@ import click
 from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
-from cli_anything_inkstitch.errors import ProjectError, UserError
+from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
 PAD_SUFFIX = "_raise_pad"
@@ -89,9 +89,7 @@ def raise_lettering(ctx, project_path, line_ids, ids_csv, style, layers, foam_mm
     command = "tools raise-lettering --style " + style + "".join(f" --id {i}" for i in line_ids)
 
     if style == "puff":
-        with open_project(ctx, project_path) as (_proj, tree):
-            if tree is None:
-                raise ProjectError("project has no SVG; run `document open --svg` first")
+        with open_project(ctx, project_path, require_svg=True) as (_proj, tree):
             cols, lines = _columns_in(tree.getroot(), list(line_ids), elem_ids)
         if not cols:
             raise UserError("no satin columns in that lettering")
@@ -103,9 +101,7 @@ def raise_lettering(ctx, project_path, line_ids, ids_csv, style, layers, foam_mm
         emit(ctx, out)
         return
 
-    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
-        if tree is None:
-            raise ProjectError("project has no SVG; run `document open --svg` first")
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         cols, lines = _columns_in(root, list(line_ids), elem_ids)

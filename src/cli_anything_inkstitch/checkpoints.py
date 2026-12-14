@@ -32,7 +32,6 @@ from lxml import etree
 
 from cli_anything_inkstitch.errors import ProjectError, UserError
 from cli_anything_inkstitch.history import (
-    apply_patch,
     document_replace,
     make_entry,
     push,
@@ -107,21 +106,11 @@ def materialize_state(tree, history: dict, entry_id: str | None) -> bytes:
 
 
 def _materialize_step(tree, patch: dict, *, reverse: bool) -> None:
-    """apply_patch, plus the SVG side of a metadata_diff: set-collapse-len and
-    its kin write the engine-read value into <metadata> but record a session
-    diff, which apply_patch skips, so a reconstructed state kept today's
-    collapse_len (history.py ENGINE_METADATA_KEYS)."""
-    from cli_anything_inkstitch.history import apply_metadata_to_tree
-    ptype = patch.get("type")
-    if ptype == "metadata_diff":
-        apply_metadata_to_tree(tree, patch.get("before" if reverse else "after") or {})
-        return
-    if ptype == "multi":
-        subs = patch["patches"]
-        for sub in (reversed(subs) if reverse else subs):
-            _materialize_step(tree, sub, reverse=reverse)
-        return
-    apply_patch(tree, patch, reverse=reverse)
+    """history.step on the SVG side only: a metadata_diff's engine-read keys
+    (set-collapse-len and kin) land in <metadata>, so a reconstructed state
+    does not keep today's collapse_len."""
+    from cli_anything_inkstitch.history import step
+    step(tree, patch, reverse=reverse)
 
 
 # ---- thumbnail --------------------------------------------------------------
@@ -230,25 +219,17 @@ def find_checkpoint(proj, checkpoint_id: str) -> dict[str, Any]:
 # ---- locked entry points ----------------------------------------------------
 
 def _open(project_path: str, mutate: bool):
-    """(context manager) lock + load project and its SVG tree.
-
-    mutate saves the project JSON only — the SVG is written back solely by
-    restore_checkpoint, so index-only operations (create/annotate/delete)
-    never touch the design file or trigger editor live-reloads.
-    """
-    from contextlib import contextmanager
-    from cli_anything_inkstitch.project import ProjectFile, project_lock
-    from cli_anything_inkstitch.svg.document import load_svg
-
-    @contextmanager
-    def cm():
-        with project_lock(project_path):
-            proj = ProjectFile.load(project_path)
-            tree = load_svg(proj.svg_path) if proj.svg_path else None
-            yield proj, tree
-            if mutate:
-                proj.save()
-    return cm()
+    """(context manager) lock + load project and its SVG tree
+    (project.open_project). mutate saves the project JSON only: the SVG is
+    written back solely by restore_checkpoint, so index-only operations
+    (create/annotate/delete) never touch the design file or trigger editor
+    live-reloads. No SHA check: a checkpoint is how an outside edit is kept."""
+    from cli_anything_inkstitch.project import open_project
+    # two calls so mcp_effects sees the write behind `if mutate:`
+    if mutate:
+        return open_project(project_path, mutate=True, check_sha=False,
+                            save_svg_on_exit=False)
+    return open_project(project_path, check_sha=False, save_svg_on_exit=False)
 
 
 def create_checkpoint(project_path: str, annotation: str,
