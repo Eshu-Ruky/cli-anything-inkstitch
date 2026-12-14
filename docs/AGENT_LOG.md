@@ -1796,3 +1796,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a split module is only safe to load at the end of its source when nothing left in the source calls it; the planning steps in glyph_columns.py are all called by `plan_text`/`plan_shapes`, so they stay. When two split modules are loaded, load the one the other imports from first.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-4d — review leftovers: B5 thresholds, planner stitchpilot code, regress/ (decisions)
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #89
+- Status: done. Ruky said "Continue"; each item took the recommended option, recorded in ROADMAP M-4d.
+- What changed: B5 thresholds and names kept, reason written at both definitions; planner stitchpilot-only names kept and listed in the smoke test; regress `_invoke` now raises on non-JSON output from a `--json` command instead of returning `{}`.
+- How it was verified: `tests/test_regress.py::TestInvoke` (the non-JSON test fails on the old code), fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: a helper that turns bad output into an empty result makes a broken harness look like a clean one; fail loudly in test tooling.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

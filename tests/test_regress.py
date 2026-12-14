@@ -302,3 +302,42 @@ class TestVersus:
         p = _write_results(tmp_path, "r", r)
         res = K.compare(K.load(p), K.load(p), None, images=False)
         assert res["rows"] == []
+
+
+class TestInvoke:
+    """M-4d (B9): a --json command whose output does not parse fails the run instead of
+    reporting an empty {} that a case would then pass on."""
+
+    def test_non_json_output_raises(self, monkeypatch):
+        from cli_anything_inkstitch.regress import runner
+
+        class _R:
+            exit_code = 0
+            stdout = "Traceback-ish text, not JSON"
+            exception = None
+
+        monkeypatch.setattr("click.testing.CliRunner.invoke", lambda self, root, args: _R())
+        with pytest.raises(RuntimeError, match="non-JSON"):
+            runner._invoke(["--json", "tools", "text-to-satin"])
+
+    def test_side_effect_command_returns_empty(self, monkeypatch):
+        from cli_anything_inkstitch.regress import runner
+
+        class _R:
+            exit_code = 0
+            stdout = "opened"
+            exception = None
+
+        monkeypatch.setattr("click.testing.CliRunner.invoke", lambda self, root, args: _R())
+        assert runner._invoke(["document", "open"]) == {}
+
+    def test_json_output_is_parsed(self, monkeypatch):
+        from cli_anything_inkstitch.regress import runner
+
+        class _R:
+            exit_code = 0
+            stdout = '{"letters": 3}'
+            exception = None
+
+        monkeypatch.setattr("click.testing.CliRunner.invoke", lambda self, root, args: _R())
+        assert runner._invoke(["--json", "tools", "x"]) == {"letters": 3}
