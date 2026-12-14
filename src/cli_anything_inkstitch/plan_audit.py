@@ -69,6 +69,8 @@ stitches for them.
 
 from __future__ import annotations
 
+from cli_anything_inkstitch.stitch_stream import CUT_COMMANDS, POSITIONED
+
 import math
 from typing import Any
 
@@ -102,7 +104,7 @@ def stream_pieces(stream: list[tuple[str, float, float]]) -> list[dict[str, Any]
     """Thread pieces between cuts: [{"stitches", "span_mm", "at": [x, y]}]."""
     pieces: list[list[tuple[float, float]]] = [[]]
     for cmd, x, y in stream:
-        if cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
+        if cmd in CUT_COMMANDS:
             if pieces[-1]:
                 pieces.append([])
         elif cmd == "STITCH":
@@ -350,7 +352,7 @@ def stream_moves(stream: list[tuple[str, float, float]]) -> list[dict[str, Any]]
     in_jump = False
     first = True
     for cmd, x, y in stream:
-        if cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
+        if cmd in CUT_COMMANDS:
             cut = True
         if cmd == "JUMP":
             if not in_jump:
@@ -367,7 +369,7 @@ def stream_moves(stream: list[tuple[str, float, float]]) -> list[dict[str, Any]]
             if cmd == "STITCH":
                 cut = False
                 first = False
-        if cmd in ("STITCH", "JUMP", "TRIM"):
+        if cmd in POSITIONED:
             prev = (x, y)
     return [m for m in moves if m is not None]
 

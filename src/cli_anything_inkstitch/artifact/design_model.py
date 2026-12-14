@@ -1582,22 +1582,13 @@ def _cut_moves(binary: str, svg_path: str,
 
 
 def _cut_from_commands(out: bytes) -> list[bool]:
-    seq = [m.group(1) for m in re.finditer(
-        r'"\*","\d+","(\w+)"', out.decode("utf-8", "replace"))]
-    # one flag per JUMP record: was the thread cut since the last STITCH? The
-    # cut rule of engine_gate.stream_stats / plan_audit.stream_moves (P9-3c:
-    # TRIM, COLOR_CHANGE or STOP). A 3-record look-back window lost the trim
-    # on the 4th jump of a long travel run, and ignored STOP.
-    cut: list[bool] = []
-    since_stitch = False
-    for cmd in seq:
-        if cmd == "STITCH":
-            since_stitch = False
-        elif cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
-            since_stitch = True
-        elif cmd == "JUMP":
-            cut.append(since_stitch)
-    return cut
+    """One flag per JUMP record of the CSV: was the thread cut since the last
+    STITCH (stitch_stream.jump_cut_flags, the cut rule of engine_gate.stream_stats
+    and plan_audit.stream_moves). A 3-record look-back window lost the trim on
+    the 4th jump of a long travel run, and ignored STOP."""
+    from cli_anything_inkstitch.stitch_stream import jump_cut_flags
+    return jump_cut_flags(m.group(1) for m in re.finditer(
+        r'"\*","\d+","(\w+)"', out.decode("utf-8", "replace")))
 
 
 def _mark_cut(blocks: list[dict[str, Any]], cut: list[bool] | None) -> None:

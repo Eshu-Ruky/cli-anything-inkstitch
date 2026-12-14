@@ -104,29 +104,23 @@ def machine_summary(pattern) -> dict:
     (engine_output.decode_machine_file counts them apart). Coordinates are
     pyembroidery's 0.1 mm.
     """
-    import pyembroidery as pe
+    from cli_anything_inkstitch import stitch_stream
 
-    blocks = [{"stitches": 0, "trims": 0, "jumps": 0}]
+    stream = stitch_stream.from_pattern(pattern)
+    key = {"STITCH": "stitches", "TRIM": "trims", "JUMP": "jumps", "STOP": "stops"}
     totals = {"stitches": 0, "trims": 0, "jumps": 0, "color_changes": 0, "stops": 0}
-    for _x, _y, c in pattern.stitches:
-        cmd = c & pe.COMMAND_MASK
-        if cmd == pe.STITCH:
-            blocks[-1]["stitches"] += 1
-            totals["stitches"] += 1
-        elif cmd == pe.TRIM:
-            blocks[-1]["trims"] += 1
-            totals["trims"] += 1
-        elif cmd == pe.JUMP:
-            blocks[-1]["jumps"] += 1
-            totals["jumps"] += 1
-        elif cmd == pe.STOP:
-            totals["stops"] += 1
-        elif cmd in (pe.COLOR_CHANGE, pe.NEEDLE_SET):
-            if blocks[-1]["stitches"]:
-                blocks.append({"stitches": 0, "trims": 0, "jumps": 0})
-        elif cmd == pe.END:
+    for cmd, _x, _y in stream:
+        if cmd == "END":
             break
-    blocks = [b for b in blocks if b["stitches"]]
+        if cmd in key:
+            totals[key[cmd]] += 1
+    blocks = []
+    for recs in stitch_stream.color_blocks(stream):
+        b = {"stitches": 0, "trims": 0, "jumps": 0}
+        for cmd, _x, _y in recs:
+            if key.get(cmd) in b:
+                b[key[cmd]] += 1
+        blocks.append(b)
     totals["color_changes"] = max(len(blocks) - 1, 0)
     return {**totals, "blocks": blocks}
 
