@@ -42,6 +42,7 @@ table (``schema/engine_params.json``, CLAUDE.md rule 2).
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from dataclasses import dataclass, field
@@ -106,7 +107,10 @@ RAIL_TOL_MM = 0.08
 _PARAMS_FILE = Path(__file__).resolve().parent.parent / "schema" / "engine_params.json"
 
 
+@functools.lru_cache(maxsize=1)
 def _mined() -> dict:
+    """The shipped mined param table, read once (it is 118 KB and was
+    re-parsed for every element written)."""
     return json.loads(_PARAMS_FILE.read_text())["stitch_types"]
 
 

@@ -26,29 +26,24 @@ from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, SVG_NS
 
 # Pure-logic helpers were moved out of this module into the embroidery/ and
-# font_format/ packages.  Every moved name is re-imported here explicitly so
-# existing imports of `cli_anything_inkstitch.commands.font` keep working.
+# font_format/ packages; only the names this module uses are imported here
+# (the 16 unused back-compat re-exports were dropped in M-4 B7: import from
+# the owning module).
 from cli_anything_inkstitch.embroidery.analysis import (
     _detect_exit_advance,
     _emb_to_svg_paths,
     _stitch_extents,
     _exit_advance_at_connection_y,
     _last_stitch_svg_y,
-    _rotate_coords,  # noqa: F401  (re-exported for back-compat)
     _visual_baseline_y,
 )
 from cli_anything_inkstitch.embroidery.bx import (
     _BX_DESCENDER_MAX_BF,
     _BX_DESCENDER_MIN_BF,
     _extract_bx_connection_offsets,
-    _locate_bzip2_payload,  # noqa: F401  (re-exported for back-compat)
-    _parse_bx_glyphs,  # noqa: F401  (re-exported for back-compat)
 )
 from cli_anything_inkstitch.embroidery.files import (
-    _DST_MM_PER_UNIT,  # noqa: F401  (re-exported for back-compat)
     _DST_TO_SVG,
-    _EMB_EXTS,  # noqa: F401  (re-exported for back-compat)
-    _PUNCT_MAP,  # noqa: F401  (re-exported for back-compat)
     _SVG_MM_PER_PX,
     _find_embroidery_files,
     _parse_char_from_stem,
@@ -60,26 +55,16 @@ from cli_anything_inkstitch.font_format.metadata import (
     _save_font_json,
 )
 from cli_anything_inkstitch.font_format.svg_build import (
-    FONT_NSMAP,  # noqa: F401  (re-exported for back-compat)
-    FONT_SVG_VERSION,  # noqa: F401
     font_svg_path,
-    SODIPODI_NS,  # noqa: F401  (re-exported for back-compat)
-    _DOC_HEIGHT,  # noqa: F401  (re-exported for back-compat)
-    _DOC_WIDTH,  # noqa: F401  (re-exported for back-compat)
-    _TOKEN_RE,  # noqa: F401  (re-exported for back-compat)
     _build_font_svg,
-    _build_guide,  # noqa: F401  (re-exported for back-compat)
     _elem_x_range,
     _find_elem_by_id,
     _find_elems_by_label,
     _find_source_baseline_y,
     _get_font_baseline_y,
-    _inkscape_y,  # noqa: F401  (re-exported for back-compat)
     _load_font_svg,
     _load_source_svg,
-    _path_x_range,  # noqa: F401  (re-exported for back-compat)
     _save_font_svg,
-    _tokenize_path,  # noqa: F401  (re-exported for back-compat)
 )
 
 

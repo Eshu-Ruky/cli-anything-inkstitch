@@ -16,8 +16,8 @@ from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.project import require_absolute
 
-_SVG_NS = "http://www.w3.org/2000/svg"
-_INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
+from cli_anything_inkstitch.svg.attrs import SVG_NS as _SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS as _INKSCAPE_NS  # noqa: E402,F401  one namespace constant
 _STROKE_RE = re.compile(r"stroke:\s*(#[0-9a-fA-F]{3,6})")
 _NUM_RE = re.compile(r"[-+]?[0-9]*\.?[0-9]+")
 

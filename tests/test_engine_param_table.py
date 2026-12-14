@@ -93,18 +93,24 @@ def test_wrong_unit_and_label_values_are_refused_or_mapped():
 
 
 def test_merge_does_not_mutate_the_module_table():
-    bootstrap_schema()
-    for st in STITCH_TYPES.values():
-        for spec in st["params"].values():
-            assert "value_kind" not in spec
+    import copy
+    before = copy.deepcopy(STITCH_TYPES)
+    s = bootstrap_schema()
+    s["stitch_types"]["auto_fill"]["params"]["angle"]["default"] = 99
+    assert STITCH_TYPES == before
 
 
-def test_missing_table_falls_back_to_hand_values(monkeypatch, tmp_path):
+def test_missing_table_invents_no_params(monkeypatch, tmp_path):
+    """No hand-written engine facts to fall back on (M-4 B6, CLAUDE.md rule
+    2): without the mined table a type keeps its vocabulary entry and the
+    params every element has, and nothing else is guessed."""
     import cli_anything_inkstitch.schema.bootstrap as b
     monkeypatch.setattr(b, "PARAM_TABLE_PATH", tmp_path / "absent.json")
     s = b.bootstrap_schema()
     assert "engine_params_from" not in s["source"]
-    assert "value_kind" not in s["stitch_types"]["auto_fill"]["params"]["angle"]
+    af = s["stitch_types"]["auto_fill"]
+    assert af["defining_attribute"] == {"name": "auto_fill", "value": "True"}
+    assert set(af["params"]) == {"trim_after", "stop_after"}
 
 
 def test_usual_range_warns_on_list_valued_params():

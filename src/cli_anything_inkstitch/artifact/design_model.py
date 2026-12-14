@@ -1025,7 +1025,6 @@ def _convert_element(proj: ProjectFile, tree, op: dict[str, Any]) -> dict[str, A
 def _convert_via_engine(proj: ProjectFile, tree, elem, svg_id: str,
                         kind: str, to: str) -> dict[str, Any]:
     from cli_anything_inkstitch.binary import require, run_extension
-    from cli_anything_inkstitch.svg.attrs import ensure_inkstitch_namespace
     ext, args = _ENGINE_CONVERSIONS[(kind, to)]
     binary = require(None, proj.session)
     # the binary reads the file on disk — apply_edits guarantees this op is
@@ -1037,35 +1036,12 @@ def _convert_via_engine(proj: ProjectFile, tree, elem, svg_id: str,
         raise UserError(
             f"{ext}: engine made no changes — the element may not meet the "
             "tool's geometry requirements")
-    new_root = etree.fromstring(stdout)
-    # fill_to_stroke leaves its px-space correction transform as an attribute
-    # (engine writer lib/extensions/fill_to_stroke.py _insert_elements;
-    # svg/units.py has the measured details) — bake it so raw path data
-    # equals effective geometry, then refuse output that still drifted.
-    # Same per-tool tolerances as commands/tools.py _SCALE_GUARD: span
-    # checks are meaningless for stroke_to_satin (a zigzag run legitimately
-    # collapses to the satin band around its spine).
-    from cli_anything_inkstitch.svg.units import (
-        art_bbox,
-        bake_transforms,
-        check_scale_drift,
-    )
-    new_tree = etree.ElementTree(new_root)
-    bake_transforms(new_tree)
-    tol = {"fill_to_stroke": 0.5, "satin_to_stroke": 0.5}.get(ext)
-    if tol is not None:
-        check_scale_drift(ext, art_bbox(tree), art_bbox(new_tree),
-                          tolerance=tol)
-    # node economy: simplify rails of satins this conversion produced
-    # (same guard as commands/tools.py — untouched elements pass through)
-    from cli_anything_inkstitch.engine_tools import (
-        _fit_new_strokes,
-        _simplify_new_satin_rails,
-    )
-    _simplify_new_satin_rails(ext, before_xml, new_tree)
-    _fit_new_strokes(ext, before_xml, new_tree)
+    # the same pipeline as `tools ...` (engine_tools.rewrite_from_engine):
+    # bake, scale guard, satin ids/paints, rail and stroke refit
+    from cli_anything_inkstitch.engine_tools import rewrite_from_engine
+    new_tree, _post, _baked = rewrite_from_engine(ext, tree, stdout, before_xml=before_xml)
+    new_root = new_tree.getroot()
     tree._setroot(new_root)
-    ensure_inkstitch_namespace(tree)
     push(proj.history, make_entry(
         command=f"artifact edit convert_element --id {svg_id} --to {to} ({ext})",
         patch=document_replace(before_xml,
@@ -1438,47 +1414,22 @@ def extract_stitch_blocks(svg_bytes: bytes) -> dict[str, Any]:
     block, one path per continuous stitch section; every path vertex is a
     needle penetration, in stitch order.
     """
-    from cli_anything_inkstitch.svg.path import flatten_path
-    from cli_anything_inkstitch.svg.geometry import apply_matrix, parse_transform
-
-    svg_ns = "{http://www.w3.org/2000/svg}"
-    root = etree.fromstring(svg_bytes)
-    plan = None
-    for g in root.iter(svg_ns + "g"):
-        if g.get("id") == "__inkstitch_stitch_plan__":
-            plan = g
-            break
-    if plan is None:
-        raise UserError("no stitch plan layer in preview output")
-
+    from cli_anything_inkstitch.engine_plan import plan_blocks
+    try:
+        raw = plan_blocks(etree.fromstring(svg_bytes))
+    except LookupError:
+        raise UserError("no stitch plan layer in preview output") from None
     blocks: list[dict[str, Any]] = []
     total = 0
-    for block in plan:
-        if not isinstance(block.tag, str) or etree.QName(block.tag).localname != "g":
-            continue
-        color = None
-        paths: list[list[list[float]]] = []
-        for p in block.iter(svg_ns + "path"):
-            style = p.get("style") or ""
-            if color is None:
-                m = _STROKE_RE.search(style)
-                color = m.group(1).strip() if m else "#000000"
-            # The engine writes each plan path in px with a transform back to user
-            # units: scale() when the viewBox starts at 0, but a full matrix() (scale +
-            # the viewBox origin) when it doesn't, as in Illustrator exports. Apply the
-            # whole transform; reading only scale() drew such designs offset and ~3x big.
-            mtx = parse_transform(p.get("transform"))
-            pts = [[round(v, 3) for v in apply_matrix(mtx, x, y)]
-                   for x, y in flatten_path(p.get("d") or "")]
-            if len(pts) >= 2:
-                paths.append(pts)
-                total += len(pts)
+    for b in raw:
+        paths = [p for p in b["paths"] if len(p) >= 2]
+        total += sum(len(p) for p in paths)
         if paths:
             # paths split at needle-up moves (render-jumps=false), so each
             # inter-path gap is a jump/trim travel segment
             jumps = [[*paths[i - 1][-1], *paths[i][0]]
                      for i in range(1, len(paths))]
-            blocks.append({"color": color or "#000000", "paths": paths,
+            blocks.append({"color": b["color"] or "#000000", "paths": paths,
                            "jumps": jumps})
     return {"blocks": blocks, "total_stitches": total}
 

@@ -932,3 +932,29 @@ class TestAddElementIntoGroupedDocument:
         new_id = r["results"][0]["id"]
         objs = read_design(str(proj_path))["objects"]
         assert objs[-1]["id"] == new_id
+
+
+class TestEngineConvertSharesTheToolPipeline:
+    """The editor's engine-backed convert runs engine_tools.rewrite_from_engine,
+    the pipeline `tools ...` uses (M-4 B3). Its own copy skipped the satin
+    normalising: an id-less engine satin was dropped from the editor payload,
+    so the converted element vanished from the canvas while it still sewed."""
+
+    def test_id_less_engine_satin_gets_an_id_and_paint(self, project, monkeypatch):
+        from cli_anything_inkstitch import binary
+        from lxml import etree as _et
+        svg_path = ProjectFile.load(project).svg_path
+        root = _et.parse(svg_path).getroot()
+        run = root.find(".//{http://www.w3.org/2000/svg}path[@id='elem_run']")
+        run.getparent().remove(run)
+        sat = _et.SubElement(root, "{http://www.w3.org/2000/svg}path",
+                             d="M2,19 L28,19 M2,21 L28,21",
+                             style="fill:none;stroke:#123456")
+        sat.set("{http://inkstitch.org/namespace}satin_column", "True")
+        out = _et.tostring(root)
+        monkeypatch.setattr(binary, "require", lambda *a, **k: "/bin/true")
+        monkeypatch.setattr(binary, "run_extension", lambda *a, **k: out)
+        apply_edits(project, [{"op": "convert_element", "id": "elem_run", "to": "satin"}])
+        objs = read_design(project)["objects"]
+        satins = [o for o in objs if o["kind"] == "satin" and o.get("stroke") == "#123456"]
+        assert satins and all(o["id"] for o in satins)

@@ -46,8 +46,8 @@ from lxml import etree
 
 from cli_anything_inkstitch.svg.geometry import ctm_for, element_bbox
 
-SVG_NS = "http://www.w3.org/2000/svg"
-XLINK_NS = "http://www.w3.org/1999/xlink"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import XLINK_NS  # noqa: E402,F401  one namespace constant
 
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _URL = re.compile(r"url\(\s*['\"]?#([^)'\"]+)['\"]?\s*\)")

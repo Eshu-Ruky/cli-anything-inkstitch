@@ -62,8 +62,8 @@ from lxml import etree
 
 from cli_anything_inkstitch.embroidery import sequence as seq
 
-SVG_NS = "http://www.w3.org/2000/svg"
-INK_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
 INKSCAPE_LABEL = "{http://www.inkscape.org/namespaces/inkscape}label"
 MARK = "data-branch-travel"           # value: "trim" or "none" (the trim it replaced)
 TRAVEL_ID = "branch_travel_"

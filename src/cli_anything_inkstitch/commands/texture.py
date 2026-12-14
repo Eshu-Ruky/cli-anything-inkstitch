@@ -15,7 +15,7 @@ from cli_anything_inkstitch.commands._helpers import open_project
 from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.output import emit
 
-SVG_NS = "http://www.w3.org/2000/svg"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
 _SHAPES = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
 SOURCE_ATTR = "data-cli-hand-source"      # the line's own d before hand-stitch (ours)
 _FILLS = ("auto_fill", "tatami_fill", "contour_fill", "guided_fill", "circular_fill",

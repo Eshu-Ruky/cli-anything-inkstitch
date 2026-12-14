@@ -145,8 +145,8 @@ def run_engine(binary: str, texts: list[str], font_name: str, scale_pct: int,
     return files
 
 
-INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
-SVG_NS = "http://www.w3.org/2000/svg"
+from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
 # The engine positions the lettering on the element labeled this
 # (lib/extensions/batch_lettering.py generate_output_files:
 # findone(".//*[@inkscape:label='batch lettering']")), then deletes it before

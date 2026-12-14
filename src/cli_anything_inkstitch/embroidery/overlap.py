@@ -49,8 +49,8 @@ from dataclasses import dataclass, field
 
 from lxml import etree
 
-INK_NS = "http://inkstitch.org/namespace"
-SVG_NS = "http://www.w3.org/2000/svg"
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
 
 # fill methods that lay parallel rows at row_spacing_mm (lib/elements/fill_stitch.py
 # row_spacing select_items: tatami, contour, guided, circular, linear gradient, legacy).

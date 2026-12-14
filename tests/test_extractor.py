@@ -105,9 +105,12 @@ def test_load_schema_prefers_extracted_cache(source_root, tmp_path, monkeypatch)
     write_cache(schema)
     loaded = load_schema()
     assert loaded["source"]["kind"] == "ast-extract"
-    assert len(loaded["stitch_types"]["satin_column"]["params"]) > len(
-        BOOTSTRAP_TYPES["satin_column"]["params"]
-    )
+    # the bootstrap now carries every mined param too (M-4 B6); the extracted
+    # cache is told apart by what only the AST walk records (the GUI group)
+    sat = loaded["stitch_types"]["satin_column"]["params"]
+    assert set(sat) >= set(BOOTSTRAP_TYPES["satin_column"]["params"])
+    assert any("group" in spec for spec in sat.values())
+    assert not any("group" in spec for spec in BOOTSTRAP_TYPES["satin_column"]["params"].values())
 
 
 # ---------------------------------------------------------------------------

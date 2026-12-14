@@ -64,7 +64,7 @@ from cli_anything_inkstitch.trace.lineart import INKSTITCH_NS, PX_PER_MM, SVG_NS
 # Fill stitch length of every tone region (see the region writer).
 PHOTO_STITCH_LEN_MM = 3.0
 
-INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
+from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS  # noqa: E402,F401  one namespace constant
 
 # Coverage of a 20 x 20 mm tatami square (underlay off, underpath off,
 # angle 45, engine defaults otherwise) by its own plan, measured with

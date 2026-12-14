@@ -26,29 +26,6 @@ def tools():
     """Binary-backed geometry rewrites (auto-satin, convert, flip, route, ...)."""
 
 
-# Scale-preservation contract per tool: allowed relative span deviation for
-# svg/units.py check_scale_drift (that module documents the measured engine
-# px-space write bug this refuses).
-#
-#   strict — routing tools rewrite every element but must keep the art's
-#            scale exactly (5% span tolerance covers stitch-path jitter).
-#   loose  — centerline-ish converters keep spans within a stroke/band
-#            width, so only a multiplicative rescale (>1.5×) is refused.
-#   None   — the span comparison is meaningless: cleanup removes elements,
-#            and stroke_to_satin legitimately collapses a zigzag run's span
-#            to the satin band around its spine (measured 20 → 6.6 units on
-#            a plain wavy stroke).
-_SCALE_GUARD = {
-    "auto_run": 0.05,
-    "auto_satin": 0.05,
-    "stroke_to_satin": None,
-    "satin_to_stroke": 0.5,
-    "flip": 0.5,
-    "break_apart": 0.5,
-    "cleanup": None,
-}
-
-
 def _strip_stale_underpaths(tree, ids):
     """Remove previous auto_run travel output before re-routing.
 
@@ -78,99 +55,17 @@ def _run_tool(ctx, project_path, extension_name, ids, args, *, pre_process=None)
                             pre_process=pre_process))
 
 
-from cli_anything_inkstitch.engine_tools import (  # noqa: E402,F401  moved down (M-4 B2)
+from cli_anything_inkstitch.engine_tools import (  # noqa: E402,F401  moved down (M-4 B2/B3)
+    _SCALE_GUARD,
+    _color_satin_underpaths,
+    _normalize_new_satins,
+    rewrite_from_engine,
     _SATIN_PRODUCERS,
     _STROKE_PRODUCERS,
     _fit_new_strokes,
     _fit_tolerance,
     _simplify_new_satin_rails,
 )
-
-
-def _normalize_new_satins(extension_name: str, new_tree) -> int:
-    """Give engine-emitted satins an id and attribute paints.
-
-    fill_to_satin emits satin columns with NO id and their colors buried
-    in a style attribute (measured on v3.3.0; the celtic v9 build fixed
-    this by hand and the lesson was nearly lost: the artifact editor's
-    design payload SKIPS id-less elements, so the satin exists, stitches,
-    and exports — but is invisible and uneditable in the editor). Assign
-    fsat_N ids and lift stroke/fill out of style (style wins the SVG
-    cascade, so the stale declarations must go).
-    """
-    if extension_name not in _SATIN_PRODUCERS:
-        return 0
-    import re as _re
-    ink_sat = "{http://inkstitch.org/namespace}satin_column"
-    root = new_tree.getroot()
-    taken = {e.get("id") for e in root.iter() if e.get("id")}
-    n = 0
-    fixed = 0
-    for el in root.iter():
-        if not isinstance(el.tag, str):
-            continue
-        if not engine_bool(el.get(ink_sat)):
-            continue
-        changed = False
-        if not el.get("id"):
-            while True:
-                n += 1
-                if f"fsat_{n}" not in taken:
-                    break
-            el.set("id", f"fsat_{n}")
-            taken.add(f"fsat_{n}")
-            changed = True
-        style = el.get("style") or ""
-        for prop in ("stroke", "fill"):
-            m = _re.search(rf"(?:^|;)\s*{prop}\s*:\s*([^;]+)", style)
-            if m and not el.get(prop):
-                el.set(prop, m.group(1).strip())
-                changed = True
-        if changed and style:
-            kept = [s for s in style.split(";") if s.strip()
-                    and not s.strip().startswith(("stroke:", "fill:"))]
-            if kept:
-                el.set("style", ";".join(kept))
-            else:
-                el.attrib.pop("style", None)
-        fixed += 1 if changed else 0
-    return fixed
-
-
-def _color_satin_underpaths(extension_name: str, new_tree) -> int:
-    """Give auto_satin's travel strokes the stroke colour of the satins they run under.
-
-    auto_satin builds each travel stroke's style from its source satin's `style` attribute only
-    (lib/stitches/auto_satin.py RunningStitch.to_element). Once _normalize_new_satins has lifted a
-    satin's colour out of `style` into a `stroke` attribute (any earlier engine tool run on the same
-    document: text-to-satin routes one letter at a time), the next run's travel strokes come out with
-    no stroke colour at all, and the engine never sews a path without one
-    (lib/elements/utils/nodes.py node_to_elements: Stroke only when stroke_color is set). Their travel
-    then sews as a jump instead of a running stitch under the satins (measured: a 9.4 mm untrimmed
-    jump across a routed 'a'). The colour is taken from a satin in the same parent group (one
-    auto_satin run routes one group of one colour). Returns how many strokes were coloured."""
-    if extension_name != "auto_satin":
-        return 0
-    import re as _re
-    ptype = "{http://inkstitch.org/namespace}path_type"
-    ink_sat = "{http://inkstitch.org/namespace}satin_column"
-
-    def colour(el):
-        m = _re.search(r"(?:^|;)\s*stroke\s*:\s*([^;]+)", el.get("style") or "")
-        c = (m.group(1).strip() if m else None) or el.get("stroke")
-        return None if c in (None, "", "none") else c
-
-    n = 0
-    for el in new_tree.getroot().iter():
-        if not isinstance(el.tag, str) or el.get(ptype) != "satin-underpath" or colour(el):
-            continue
-        parent = el.getparent()
-        sib = next((colour(s) for s in (parent if parent is not None else [])
-                    if isinstance(s.tag, str) and engine_bool(s.get(ink_sat)) and colour(s)), None)
-        if sib:
-            el.set("stroke", sib)
-            n += 1
-    return n
 
 
 from cli_anything_inkstitch.svg.units import engine_rail_indices as _engine_rail_indices  # noqa: E402,F401  moved down (M-4 B2)
@@ -282,11 +177,8 @@ def run_tool_core(ctx, project_path, extension_name, ids, args, *,
     doesn't clobber the binary's output with the original tree.
     """
     from cli_anything_inkstitch.svg.document import save_svg
-    from cli_anything_inkstitch.svg.attrs import ensure_inkstitch_namespace
     from cli_anything_inkstitch.svg.units import (
         art_bbox,
-        bake_transforms,
-        check_scale_drift,
         unit_scale_warning,
     )
     with open_project(ctx, project_path, mutate=False) as (proj, _tree):
@@ -362,70 +254,13 @@ def run_tool_core(ctx, project_path, extension_name, ids, args, *,
                         "note": (f"no changes — Ink/Stitch says: {says}" if says else
                                  "no changes — selection may not match tool requirements"),
                         **extra_payload, **heard}
-            new_tree = etree.ElementTree(etree.fromstring(stdout))
-            ensure_inkstitch_namespace(new_tree)
-            # engine tools may leave their px-space correction transform as an
-            # attribute (svg/units.py has the measured details) — bake it so raw
-            # path data equals effective geometry for every downstream reader
-            baked = bake_transforms(new_tree)
-            if extension_name == "auto_satin":
-                # auto_satin's satin cut drops a column's end piece or leaves a rung read as a rail
-                # (lib/elements/satin_column.py SatinColumn.split / _add_rung / rail_indices); rewrite
-                # those pieces from their source columns, keeping the engine's route (P1-26g)
-                import copy
-                from cli_anything_inkstitch.svg.route_repair import repair_routed_satins
-                from cli_anything_inkstitch.svg.units import mm_per_user_unit
-                given = copy.deepcopy(_tree)
-                bake_transforms(given)
-                fixed = repair_routed_satins(given, new_tree,
-                                             0.1 / mm_per_user_unit(new_tree.getroot()))
-                if any(fixed.get(k) for k in ("rebuilt", "extended", "unrepaired")):
-                    extra_payload["route_repair"] = fixed
-            # refuse silently-rescaled output before it reaches the document —
-            # see _SCALE_GUARD for the measured engine behavior this catches
-            tol = _SCALE_GUARD.get(extension_name, 0.5)
-            if tol is not None:          # a refusal here is undone by _restore below
-                check_scale_drift(extension_name, before_bbox,
-                                  art_bbox(new_tree), tol)
-            # fill_to_satin fails SILENT when rungs mis-section a fill: it
-            # consumes the fill and its rungs and emits NOTHING (measured on an
-            # arc-band whose rungs came from degenerate geometry). Refuse to
-            # save a document that lost the selection without gaining a satin.
-            if extension_name == "fill_to_satin":
-                ink_sat = "{http://inkstitch.org/namespace}satin_column"
-
-                def _satins(node):
-                    return sum(1 for e in node.iter()
-                               if isinstance(e.tag, str)
-                               and engine_bool(e.get(ink_sat)))
-
-                before_sats = _satins(etree.fromstring(before_xml.encode("utf-8")))
-                if _satins(new_tree.getroot()) <= before_sats:
-                    raise UserError(
-                        "fill_to_satin consumed the selection without emitting "
-                        "a satin — the rungs did not section the fill (each "
-                        "rung must cross the fill boundary exactly twice and "
-                        "the sections must chain). Nothing was changed; check "
-                        "the rung placement and retry.")
-            # engine satins arrive id-less with style-buried colors — normalize
-            # so the editor can see them (details on _normalize_new_satins)
-            normalized = _normalize_new_satins(extension_name, new_tree)
-            if normalized:
-                extra_payload["normalized_satins"] = normalized
-            colored = _color_satin_underpaths(extension_name, new_tree)
-            if colored:
-                extra_payload["colored_underpaths"] = colored
-            # node economy: engine satin output samples its rails from the input
-            # density — simplify NEW/CHANGED satin rails before they enter the
-            # document (helper contract + reader citation: trace/satinize.py
-            # simplify_satin_d)
-            simplified = _simplify_new_satin_rails(extension_name, before_xml,
-                                                   new_tree)
-            if simplified:
-                extra_payload["simplified_rails"] = simplified
-            fitted = _fit_new_strokes(extension_name, before_xml, new_tree)
-            if fitted:
-                extra_payload["fitted_strokes"] = fitted
+            # the one post-processing pipeline (engine_tools.rewrite_from_engine):
+            # bake, route repair, scale guard, fill_to_satin check, satin
+            # normalising, rail / stroke refit
+            new_tree, post, baked = rewrite_from_engine(
+                extension_name, _tree, stdout, before_xml=before_xml,
+                before_bbox=before_bbox)
+            extra_payload.update(post)
             # binary tools rewrite the whole document — record it so undo/redo
             # and the artifact History panel see it like any other edit
             push(proj.history, make_entry(

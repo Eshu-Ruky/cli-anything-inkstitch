@@ -63,7 +63,7 @@ from lxml import etree
 
 from cli_anything_inkstitch.svg.attrs import SVG_NS, XLINK_NS
 
-INKSTITCH_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS  # noqa: E402,F401  one namespace constant
 INKSCAPE_LABEL = "{http://www.inkscape.org/namespaces/inkscape}label"
 XLINK_HREF = f"{{{XLINK_NS}}}href"
 

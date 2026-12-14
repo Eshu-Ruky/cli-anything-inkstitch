@@ -52,8 +52,8 @@ from lxml import etree
 
 from cli_anything_inkstitch.svg.elements import _style_dict, has_fill, has_stroke
 
-SVG_NS = "http://www.w3.org/2000/svg"
-INK_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
 # lib/svg/tags.py EMBROIDERABLE_TAGS (+ <use> clones, lib/elements/clone.py)
 EMBROIDERABLE = {"path", "circle", "rect", "ellipse", "line", "polyline", "polygon", "use"}
 BRANCH_MARK = "data-branch-travel"   # embroidery/branching.py MARK

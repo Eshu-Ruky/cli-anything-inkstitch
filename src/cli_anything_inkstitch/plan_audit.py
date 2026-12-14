@@ -74,7 +74,7 @@ from cli_anything_inkstitch.stitch_stream import CUT_COMMANDS, POSITIONED
 import math
 from typing import Any
 
-INK_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
 BRANCH_MARK = "data-branch-travel"          # embroidery/branching.py MARK
 # Travel on earlier stitching: the earlier stitching is shrunk by this before
 # the test, so the step off the element just sewn (the connector starts on
