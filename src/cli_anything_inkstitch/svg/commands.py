@@ -24,7 +24,7 @@ from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.svg.attrs import SVG_NS, XLINK_NS
 from cli_anything_inkstitch.svg.geometry import element_bbox
 
-INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
+from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS  # noqa: E402,F401  one namespace constant
 CONNECTION_START = f"{{{INKSCAPE_NS}}}connection-start"
 CONNECTION_END = f"{{{INKSCAPE_NS}}}connection-end"
 INKSCAPE_LABEL = f"{{{INKSCAPE_NS}}}label"

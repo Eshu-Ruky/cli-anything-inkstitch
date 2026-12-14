@@ -28,8 +28,8 @@ from pathlib import Path
 from lxml import etree
 from cli_anything_inkstitch.svg.document import stamp_current_version
 
-SVG_NS = "http://www.w3.org/2000/svg"
-INKSTITCH_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS  # noqa: E402,F401  one namespace constant
 from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 
 

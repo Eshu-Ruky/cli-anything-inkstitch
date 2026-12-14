@@ -27,7 +27,7 @@ import re
 
 from lxml import etree
 
-INK_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
 
 
 def _subpaths(d: str) -> list[str]:

@@ -63,9 +63,9 @@ import math
 
 from lxml import etree
 
-SVG_NS = "http://www.w3.org/2000/svg"
-INK_NS = "http://inkstitch.org/namespace"
-INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS  # noqa: E402,F401  one namespace constant
 
 GROUP_PREFIX = "applique_"
 MARK = "data-applique-fabric"       # on the group: ids of the hidden fabric shapes

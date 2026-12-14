@@ -17,7 +17,7 @@ from cli_anything_inkstitch.svg.attrs import SVG_NS, ensure_inkstitch_namespace
 # hand-written as 3 while the engine moved to 4, so every document this CLI
 # opened was "outdated" to the engine (P1-30).
 INKSTITCH_SVG_VERSION = 4
-_INK_NS = "http://inkstitch.org/namespace"
+from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as _INK_NS  # noqa: E402,F401  one namespace constant
 # What an unversioned document that already carries Ink/Stitch params gets.
 # The engine treats such a file as legacy (version 0) and asks the user before
 # upgrading it (lib/update.py automatic_version_update -> RequestUpdate, a GUI

@@ -23,7 +23,7 @@ from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import document_replace, make_entry, push
 from cli_anything_inkstitch.output import emit
 
-SVG_NS = "http://www.w3.org/2000/svg"
+from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
 INKSCAPE_LABEL = "{http://www.inkscape.org/namespaces/inkscape}label"
 # Where a command keeps the geometry it replaced, so running it again works
 # from the original line / shape / satin instead of its own output. Plain
