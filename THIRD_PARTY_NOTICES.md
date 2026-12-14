@@ -182,3 +182,15 @@ code is in this repository, only the profile data above.
 values, ranges and reader rules. No zigzag code is used. zigzag is licensed
 under the Apache License, Version 2.0; its NOTICE file reads in part:
 "zigzag / Licensed under the Apache License, Version 2.0."
+
+## zigzag "Flash" photo stitch (idea)
+
+`photo engrave` (`src/cli_anything_inkstitch/trace/engrave.py`, P9-2m) sews
+the same kind of picture as zigzag's "Flash" photo stitch
+(`src/photo.rs`, https://github.com/simpsoka/zigzag): one thread in
+parallel rows, a satin where the photo is dark opening into a zigzag and a
+running stitch where it is light, rows joined along the picture's edge. The
+idea is zigzag's; no zigzag code is used, and the tone model (exact
+coverage geometry checked on the Ink/Stitch plan) is our own. zigzag is
+licensed under the Apache License, Version 2.0; its NOTICE file reads in
+part: "zigzag / Licensed under the Apache License, Version 2.0."

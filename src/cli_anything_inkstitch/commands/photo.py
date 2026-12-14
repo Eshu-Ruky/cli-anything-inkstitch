@@ -1,6 +1,7 @@
-"""`photo` command group: photo stitch (P8-8) and layered thread painting
-(P8-9).  Logic: trace/photo_stitch.py (the tone model, its measurements and
-the engine readers it writes for)."""
+"""`photo` command group: photo stitch (P8-8), layered thread painting
+(P8-9) and engraving (P9-2m).  Logic: trace/photo_stitch.py and
+trace/engrave.py (the tone models, their measurements and the engine
+readers they write for)."""
 
 from __future__ import annotations
 
@@ -70,13 +71,8 @@ def _common(f):
     return f
 
 
-def _run(ctx, kw, *, gray=False, layered=False, follow=False, n_threads=1):
-    from cli_anything_inkstitch.svg.document import save_svg
-    from cli_anything_inkstitch.trace import photo_stitch as ps
-
-    width_mm, height_mm = kw["width_mm"], kw["height_mm"]
-    if (width_mm is None) == (height_mm is None):
-        raise UserError("give exactly one of --width-mm / --height-mm")
+def _paths(kw):
+    """(project, image, svg_out) from the common options, checked."""
     project_path = require_absolute(kw["project_path"], "project")
     image_path = kw["image_path"]
     if not Path(image_path).exists():
@@ -90,6 +86,30 @@ def _run(ctx, kw, *, gray=False, layered=False, follow=False, n_threads=1):
     svg_out = require_absolute(str(Path(svg_out).resolve()), "svg-out")
     if Path(svg_out).exists() and not kw["force"]:
         raise UserError(f"{svg_out} exists (use --force to overwrite)")
+    return project_path, image_path, svg_out
+
+
+def _attach(project_path, svg_out, tree, force):
+    """Write the SVG and point the project at it -> (proj, created)."""
+    from cli_anything_inkstitch.svg.document import save_svg
+    with project_lock(project_path):
+        proj, created = ProjectFile.load_or_create(project_path)
+        if proj.svg_path and proj.svg_path != svg_out and not force:
+            raise UserError(
+                f"project already attached to {proj.svg_path} (use --force to switch)")
+        proj.svg_sha256 = save_svg(tree, svg_out)
+        proj.svg_path = svg_out
+        proj.save()
+    return proj, created
+
+
+def _run(ctx, kw, *, gray=False, layered=False, follow=False, n_threads=1):
+    from cli_anything_inkstitch.trace import photo_stitch as ps
+
+    width_mm, height_mm = kw["width_mm"], kw["height_mm"]
+    if (width_mm is None) == (height_mm is None):
+        raise UserError("give exactly one of --width-mm / --height-mm")
+    project_path, image_path, svg_out = _paths(kw)
     pal_threads = None
     if kw["palette"]:
         from cli_anything_inkstitch.embroidery.palettes import (
@@ -122,14 +142,7 @@ def _run(ctx, kw, *, gray=False, layered=False, follow=False, n_threads=1):
         from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
         set_inkstitch_metadata(tree, "thread-palette", kw["palette"])
 
-    with project_lock(project_path):
-        proj, created = ProjectFile.load_or_create(project_path)
-        if proj.svg_path and proj.svg_path != svg_out and not kw["force"]:
-            raise UserError(
-                f"project already attached to {proj.svg_path} (use --force to switch)")
-        proj.svg_sha256 = save_svg(tree, svg_out)
-        proj.svg_path = svg_out
-        proj.save()
+    proj, created = _attach(project_path, svg_out, tree, kw["force"])
 
     trims = None
     if kw["trims"]:
@@ -159,7 +172,7 @@ def _run(ctx, kw, *, gray=False, layered=False, follow=False, n_threads=1):
         from cli_anything_inkstitch.binary import require
         binary = require(ctx.obj.get("binary_override") if ctx.obj else None,
                          proj.session)
-        blocks = ps.plan_blocks(svg_out, binary)
+        blocks = ps.plan_blocks(svg_out, binary, threads=result.threads)
         size = (result.size[0] * result.mm_per_px, result.size[1] * result.mm_per_px)
         render = ps.render_plan(blocks, size, result.fabric)
         render.save(kw["check_path"])
@@ -211,3 +224,113 @@ def paint_cmd(ctx, thread_count, follow_direction, **kw):
     --follow-direction each region's rows run along the photo's strokes.
     """
     _run(ctx, kw, layered=True, follow=follow_direction, n_threads=thread_count)
+
+
+@photo.command("engrave")
+@click.option("--project", "project_path", required=True, type=click.Path())
+@click.option("--image", "image_path", required=True, type=click.Path(),
+              help="Source photo (PNG/JPG/...); only its tone is used.")
+@click.option("--svg-out", type=click.Path(), default=None,
+              help="Where to write the SVG (default: next to the project).")
+@click.option("--width-mm", type=float, default=None)
+@click.option("--height-mm", type=float, default=None,
+              help="Physical size; give one, the other follows the aspect.")
+@click.option("--thread", default=None,
+              help="#rrggbb thread colour [default: black on a light fabric, "
+                   "white on a dark one].")
+@click.option("--fabric", default="#ffffff", show_default=True,
+              help="Fabric colour: shows between the rows, so it is part of "
+                   "every tone.")
+@click.option("--pitch-mm", type=float, default=None,
+              help="Row to row [default: 1.6; 0.8-4]. Closer rows show more "
+                   "detail in more stitches; the lightest tone is a running "
+                   "stitch, 0.37/pitch of the fabric covered.")
+@click.option("--angle", type=float, default=None,
+              help="Row angle, degrees CCW, 0 = rows across [default: 0].")
+@click.option("--gamma", type=float, default=1.0, show_default=True,
+              help="Over 1 sews mid-tones heavier, under 1 lighter (1 = the "
+                   "photo's tones in linear light).")
+@click.option("--blur-mm", type=float, default=None,
+              help="Smooth the photo first [default: 0.5].")
+@click.option("--min-swing-mm", type=float, default=None,
+              help="Narrowest satin; lighter, the row opens into a zigzag "
+                   "this wide [default: 0.5].")
+@click.option("--satin-step-mm", type=float, default=None,
+              help="Satin stitch-to-stitch along the row [default: 0.2, half "
+                   "the engine's 0.4 mm zigzag spacing].")
+@click.option("--run-mm", type=float, default=None,
+              help="Running stitch / edge link length [default: 2].")
+@click.option("--pull-comp-mm", type=float, default=None,
+              help="Added to every satin swing (half each side): thread "
+                   "pulls a satin narrower than it is sewn [default: 0.15]. "
+                   "The --check render shows the needle's swing, so it reads "
+                   "darker by it; 0 holds the render to the tone model.")
+@click.option("--preview", "preview_path", type=click.Path(), default=None,
+              help="PNG: resampled source | predicted thread-on-fabric.")
+@click.option("--check", "check_path", type=click.Path(), default=None,
+              help="Run the engine and write a render of its stitch plan "
+                   "here; the payload then has the plan's stitch count and "
+                   "Delta-E against the prediction.")
+@click.option("--force", is_flag=True,
+              help="Overwrite an existing SVG / re-point an attached project.")
+@click.pass_context
+def engrave_cmd(ctx, **kw):
+    """Engraving-style photo stitch (P9-2m): one thread in parallel rows.
+
+    Each row changes how it is sewn along its length: a satin as wide as
+    the rows are apart where the photo is dark, narrowing, then opening
+    into a zigzag and finally a running stitch where it is light.  All rows
+    are one line joined along the picture's edge (no jumps, no trims),
+    written as one manual-stitch path: the engine sews every node as
+    given.
+    """
+    from cli_anything_inkstitch.trace import engrave as eg
+
+    if (kw["width_mm"] is None) == (kw["height_mm"] is None):
+        raise UserError("give exactly one of --width-mm / --height-mm")
+    project_path, image_path, svg_out = _paths(kw)
+    knobs = {"pitch_mm": (kw["pitch_mm"], eg.DEFAULT_PITCH_MM),
+             "angle": (kw["angle"], eg.DEFAULT_ANGLE),
+             "blur_mm": (kw["blur_mm"], eg.BLUR_MM),
+             "min_swing_mm": (kw["min_swing_mm"], eg.MIN_SWING_MM),
+             "satin_step_mm": (kw["satin_step_mm"], eg.SATIN_STEP_MM),
+             "run_mm": (kw["run_mm"], eg.RUN_MM),
+             "pull_comp_mm": (kw["pull_comp_mm"], eg.PULL_COMP_MM)}
+    knobs = {k: (d if v is None else v) for k, (v, d) in knobs.items()}
+    if knobs["blur_mm"] < 0:
+        raise UserError("--blur-mm must be >= 0")
+    if not 0.2 <= kw["gamma"] <= 5:
+        raise UserError("--gamma must be 0.2-5")
+    try:
+        result = eg.engrave(image_path, kw["width_mm"], kw["height_mm"],
+                            thread=kw["thread"], fabric=kw["fabric"],
+                            gamma=kw["gamma"], **knobs)
+        tree = eg.build_document(result)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
+    proj, created = _attach(project_path, svg_out, tree, kw["force"])
+    payload = {"project": project_path, "svg": svg_out, "created_project": created,
+               "mode": "engrave", **eg.summary(result)}
+    if kw["preview_path"]:
+        eg.preview_png(result, kw["preview_path"])
+        payload["preview"] = str(kw["preview_path"])
+    if kw["check_path"]:
+        from cli_anything_inkstitch.binary import require
+        from cli_anything_inkstitch.trace import photo_stitch as ps
+        binary = require(ctx.obj.get("binary_override") if ctx.obj else None,
+                         proj.session)
+        blocks = ps.plan_blocks(svg_out, binary, threads=[result.thread])
+        size = (result.size[0] * result.mm_per_px, result.size[1] * result.mm_per_px)
+        render = ps.render_plan(blocks, size, result.fabric)
+        render.save(kw["check_path"])
+        payload["check"] = {
+            "render": str(kw["check_path"]),
+            "stitches": sum(len(p) for b in blocks for p in b["paths"]),
+            "color_blocks": len(blocks),
+            "fidelity": eg.fidelity(result, render),
+            # the render shows the needle's swing; pull is what the fabric
+            # takes back, so the render reads darker by it
+            "pull_comp_mm": knobs["pull_comp_mm"],
+        }
+    emit(ctx, payload, human=(
+        f"{payload['rows']} rows, {payload['needle_points']} stitches -> {svg_out}"))

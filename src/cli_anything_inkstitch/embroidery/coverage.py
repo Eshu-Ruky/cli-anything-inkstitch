@@ -142,7 +142,7 @@ def coverage_grid(paths, area, uu_per_mm: float, cell_mm: float = 1.0) -> Covera
     thread = Image.new("1", (W, H), 0)
     gt = ImageDraw.Draw(thread)
     wpx = 8
-    r = wpx / 2
+    r = (wpx - 1) / 2     # PIL ellipse bounds are inclusive: a wpx disc
     for path in paths:
         pts = [px(*p) for p in path]
         if len(pts) >= 2:
