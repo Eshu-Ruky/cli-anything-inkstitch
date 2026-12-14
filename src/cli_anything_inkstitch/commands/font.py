@@ -727,7 +727,7 @@ def _path_polylines(d: str) -> list[list[tuple[float, float]]]:
     (artifact/gate.py flatten_path). The old reader paired up every number in
     `d`, which only fit our own absolute `M x,y L ...` glyphs; the shipped
     fonts' relative curves came out as scribbles (P9-3d, small_font)."""
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.path import split_subpaths
     out = []
     for chunk in split_subpaths(d):   # re-anchors relative ``m`` subpaths

@@ -69,7 +69,7 @@ def unrunged_fills(tree, ids: list[str]) -> list[str]:
     for f in fills:
         hit = False
         for s in strokes:
-            from cli_anything_inkstitch.artifact.gate import flatten_path
+            from cli_anything_inkstitch.svg.path import flatten_path
             pts = flatten_path(s.get("d"))
             if len(pts) >= 2 and segment_crosses_path(
                     pts[0], pts[-1], f.get("d")) >= 2:
@@ -81,7 +81,7 @@ def unrunged_fills(tree, ids: list[str]) -> list[str]:
 
 
 def _flatten_subpaths(d: str, per_curve: int = 16):
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     rings = []
     from cli_anything_inkstitch.svg.path import split_subpaths
     for chunk in split_subpaths(d):
@@ -347,7 +347,7 @@ def _edge_hits(rung, rings) -> list:
 
 def _worst_edge_skew_deg(rung, rings) -> float:
     """Largest departure from square (degrees) where the rung crosses the outline."""
-    from cli_anything_inkstitch.artifact.gate import segments_intersect
+    from cli_anything_inkstitch.svg.polyline import segments_intersect
     (x1, y1), (x2, y2) = rung
     rx, ry = x2 - x1, y2 - y1
     rl = math.hypot(rx, ry) or 1.0
@@ -364,7 +364,7 @@ def _worst_edge_skew_deg(rung, rings) -> float:
 
 
 def _segments_cross(a, b) -> bool:
-    from cli_anything_inkstitch.artifact.gate import segments_intersect
+    from cli_anything_inkstitch.svg.polyline import segments_intersect
     return segments_intersect(a[0], a[1], b[0], b[1])
 
 
@@ -506,7 +506,8 @@ def pair_unpaired_rails(d: str, units_per_mm: float, **kw) -> tuple[str, int]:
     byte; rungs are appended as extra subpaths, which is how the engine reads them
     (lib/elements/satin_column.py rail_indices: subpaths crossing exactly two others are rungs).
     Returns (d, rungs added)."""
-    from cli_anything_inkstitch.artifact.gate import flatten_path, rail_node_count
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.path import rail_node_count
 
     from cli_anything_inkstitch.svg.path import split_subpaths
     subs = split_subpaths(d)

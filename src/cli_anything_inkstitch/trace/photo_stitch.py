@@ -748,7 +748,7 @@ def _shape(d: str):
     from shapely.geometry import Polygon
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     rings = [flatten_path(sub, 8) for sub in split_subpaths(d)]
     rings = [r for r in rings if len(r) >= 3]
     if not rings:

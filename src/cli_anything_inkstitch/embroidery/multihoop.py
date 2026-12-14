@@ -157,7 +157,7 @@ def _flat_root_points(elem, per_curve: int = 16) -> list[list[tuple[float, float
     """Each subpath of a <path>, flattened ON the curve, in root user units
     (bezier control points overstate a curve's extent)."""
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import (
         IDENTITY,
         apply_matrix,

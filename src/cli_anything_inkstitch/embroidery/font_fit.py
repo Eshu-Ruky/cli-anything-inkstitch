@@ -41,7 +41,7 @@ from cli_anything_inkstitch.embroidery.lettering import (
     shipped_fonts_dir,
 )
 
-PX_PER_MM = 96.0 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 # Kinds a lettering suggestion should not switch into unless the font asked
 # about is one already: they sew as a different technique, not a different face.
 # suggest() budgets width as if the estimate were this much narrow (worst
@@ -87,21 +87,14 @@ def missing_glyphs(meta: dict, text: str) -> list[str]:
     return sorted({c for c in cased(meta, text) if not c.isspace() and c not in have})
 
 
-_UNIT_PX = {"": 1.0, "px": 1.0, "in": 96.0, "mm": PX_PER_MM, "cm": PX_PER_MM * 10,
-            "pt": 96.0 / 72, "pc": 16.0}
-
-
 def _user_unit_px(root) -> float:
-    """px per user unit of an SVG root: width / viewBox width. The engine reads
-    glyph paths through the document's correction transform (Glyph
-    _process_group, get_correction_transform), so an mm-viewBox font
-    (Bluenesia: 2 in wide, viewBox 50.8) measures in px only after this."""
-    import re
-    vb = (root.get("viewBox") or "").replace(",", " ").split()
-    m = re.fullmatch(r"\s*([0-9.eE+-]+)\s*([a-z]*)\s*", root.get("width") or "")
-    if len(vb) != 4 or not m or m.group(2) not in _UNIT_PX or not float(vb[2]):
-        return 1.0
-    return float(m.group(1)) * _UNIT_PX[m.group(2)] / float(vb[2])
+    """px per user unit of an SVG root, as the engine's viewBox transform gives
+    it (svg.units.document_scale). The engine reads glyph paths through the
+    document's correction transform (Glyph _process_group,
+    get_correction_transform), so an mm-viewBox font (Bluenesia: 2 in wide,
+    viewBox 50.8) measures in px only after this."""
+    from cli_anything_inkstitch.svg.units import document_scale
+    return (document_scale(root) or (1.0, 1.0))[0]
 
 
 def glyph_right_edges(meta: dict) -> dict[str, float]:

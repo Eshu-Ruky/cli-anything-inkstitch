@@ -47,7 +47,7 @@ def satin_pairs(d: str, step: float | None = None):
     if len(subs) < 3 or re.search(r"[a-z]", re.sub(r"e[+-]?\d", "", d)):
         return None                                   # relative commands: not ours
     from shapely.geometry import LineString
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     try:
         r0, r1 = (LineString(flatten_path(s, 16)) for s in subs[:2])
     except Exception:
@@ -149,7 +149,8 @@ def stitch_flags(blocks, to_mm, nearest_shape, warn: float = 20.0) -> tuple[list
     for sh, (n, worst, at) in longs.items():            # one flag per shape, at its longest stitch
         flags.append({"kind": "long_stitch", "shape": sh, "at_mm": [round(at[0], 2), round(at[1], 2)],
                       "detail": f"{n} stitch(es) over {LONG_STITCH_MM:g} mm, longest {worst:.1f} mm"})
-    k = 96.0 / 25.4                              # density_grid takes px; these are already mm
+    from cli_anything_inkstitch.svg.units import PIXELS_PER_MM
+    k = PIXELS_PER_MM                            # density_grid takes px; these are already mm
     grid = density_grid([(x * k, y * k) for x, y in pts_mm], cell_mm=1.0)
     for h in (hotspots(grid, warn=warn) if grid else []):
         c = (h["x_mm"] + h["w_mm"] / 2, h["y_mm"] + h["h_mm"] / 2)

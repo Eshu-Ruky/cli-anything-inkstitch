@@ -133,7 +133,7 @@ def render_thumbnail(svg_xml: bytes, out_path: Path,
     checkpoint, so callers treat False as 'no thumbnail'."""
     try:
         from PIL import Image, ImageDraw
-        from cli_anything_inkstitch.artifact.gate import flatten_path
+        from cli_anything_inkstitch.svg.path import flatten_path
         root = etree.fromstring(svg_xml)
         SVG = "{http://www.w3.org/2000/svg}"
         shapes = []

@@ -55,7 +55,7 @@ class _Source:
 
     def __init__(self, elem):
         from shapely.geometry import LineString
-        from cli_anything_inkstitch.artifact.gate import flatten_path
+        from cli_anything_inkstitch.svg.path import flatten_path
         from cli_anything_inkstitch.svg.units import satin_rail_indices
         chunks = _chunks(elem.get("d"))
         lines = [flatten_path(c) for c in chunks]
@@ -122,7 +122,7 @@ class _Piece:
 def _rail_lines(elem):
     """The piece's subpaths as LineStrings and the indices the engine reads as rails."""
     from shapely.geometry import LineString
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.units import satin_rail_indices
     chunks = _chunks(elem.get("d"))
     if any(c.lstrip()[0] == "m" for c in chunks):

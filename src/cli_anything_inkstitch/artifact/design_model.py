@@ -874,7 +874,7 @@ def _rails_bbox(d: str):
     """Bbox of a satin's two rails ON the curve (flattened), not of the
     bezier control polygon — control points overstate a curved rail's span
     and made the drift guard below fire on an exact cut."""
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     pts = [q for sub in split_subpaths(d)[:2] for q in flatten_path(sub, 32)]
     if not pts:
         return None
@@ -1374,7 +1374,7 @@ def route_plan(project_file: str) -> dict[str, Any]:
     millimetres. Without the geometry libraries (shapely), entry/exit still come
     back; no travel is classified as a jump.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
     from cli_anything_inkstitch.trace.glyph_columns import (
@@ -1514,7 +1514,7 @@ def extract_stitch_blocks(svg_bytes: bytes) -> dict[str, Any]:
     block, one path per continuous stitch section; every path vertex is a
     needle penetration, in stitch order.
     """
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import apply_matrix, parse_transform
 
     svg_ns = "{http://www.w3.org/2000/svg}"

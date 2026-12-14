@@ -94,7 +94,7 @@ def _geometry(el, vbm, outline_only: bool = False):
     import shapely.geometry as sg
     from shapely.ops import unary_union
 
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
 
     d = _shape_d(el)
     if not d:

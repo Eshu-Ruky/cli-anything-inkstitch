@@ -48,8 +48,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cli_anything_inkstitch.errors import UserError
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: F401  re-exported; one scale authority
 
-PX_PER_MM = 96.0 / 25.4
 
 # Satin wider than this is split into shorter stitches by the engine's
 # max_stitch_length_mm. A long satin stitch snags, and a 7-8 mm limit is
@@ -2262,7 +2262,7 @@ def _rails_read_first(d: str, margin: float) -> str | None:
     `margin`; a rung crossing a rung kept before it is dropped."""
     import math as _m
     from shapely.geometry import LineString
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.units import satin_rail_indices
     from cli_anything_inkstitch.svg.path import split_subpaths
     chunks = split_subpaths(d)

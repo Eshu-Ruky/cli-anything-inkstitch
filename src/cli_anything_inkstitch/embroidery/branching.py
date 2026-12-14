@@ -387,8 +387,8 @@ def _write_travel(after_unit, points, color, had_trim, k, taken):
 
 
 def _uu_per_mm(root) -> float:
-    from cli_anything_inkstitch.svg.units import mm_per_user_unit
-    return 1.0 / mm_per_user_unit(root)
+    from cli_anything_inkstitch.svg.units import user_units_per_mm
+    return user_units_per_mm(root)
 
 
 def _unit_ends(unit, tree, uu):

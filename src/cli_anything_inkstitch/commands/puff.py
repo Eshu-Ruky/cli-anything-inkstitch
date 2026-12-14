@@ -69,7 +69,7 @@ def _local_scale(elem) -> float:
 
 def _rails(elem):
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     subs = split_subpaths(elem.get("d") or "")
     rails = [flatten_path(s, per_curve=48) for s in subs[:2]]
     if len(rails) != 2 or any(len(r) < 2 for r in rails):
@@ -78,7 +78,7 @@ def _rails(elem):
 
 
 def _widths_mm(rails, mm_per_local):
-    from cli_anything_inkstitch.artifact.gate import point_to_poly_dist, sample_poly
+    from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
     w = sorted(point_to_poly_dist(p, rails[1]) * mm_per_local for p in sample_poly(rails[0], 24))
     inner = w[1:-1] if len(w) > 4 else w
     return min(inner), max(inner)

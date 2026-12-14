@@ -188,7 +188,8 @@ def place_on_template(svg_text: str, *, max_w: float | None, max_h: float | None
     if scale is not None and (abs(scale[0] - 1) > 0.01 or abs(scale[1] - 1) > 0.01):
         raise ValueError(f"the template is not a px-unit document (user unit = {scale[0]:.3f} px):"
                          " the engine's text-along-path mixes px and user units there")
-    mm = 96 / 25.4                                    # px per mm
+    from cli_anything_inkstitch.svg.units import PIXELS_PER_MM
+    mm = PIXELS_PER_MM                                # px per mm
     existing = root.xpath(f".//*[@inkscape:label='{POSITION_LABEL}']",
                           namespaces={"inkscape": INKSCAPE_NS})
     if existing:

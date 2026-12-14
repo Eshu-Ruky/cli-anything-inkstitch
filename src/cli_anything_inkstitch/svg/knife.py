@@ -183,7 +183,7 @@ def _intersect(seg: Seg, k0: Point, k1: Point) -> list[tuple[float, float]]:
 def parse_rings(d: str) -> list[tuple[list[Seg], bool]]:
     """Every subpath of ``d`` as (segments-with-starts, closed)."""
     from cli_anything_inkstitch.svg.curvefit import parse_segments
-    from cli_anything_inkstitch.artifact.design_model import split_subpaths
+    from cli_anything_inkstitch.svg.path import split_subpaths
     out = []
     for sub in split_subpaths(_absolutize(d)):
         start, segs, closed = parse_segments(sub)

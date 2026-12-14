@@ -30,7 +30,7 @@ from cli_anything_inkstitch.svg.document import stamp_current_version
 
 SVG_NS = "http://www.w3.org/2000/svg"
 INKSTITCH_NS = "http://inkstitch.org/namespace"
-PX_PER_MM = 96 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 
 
 # ---- raster preparation -----------------------------------------------------
@@ -165,7 +165,7 @@ def ink_fraction(pts_doc, img, kd: float, radius: int = 3,
     mapping itself must NOT be assumed but derives from kd and the crop
     (guessing an offset once falsely condemned 37 real lines).
     """
-    from cli_anything_inkstitch.artifact.gate import poly_length, sample_poly
+    from cli_anything_inkstitch.svg.polyline import poly_length, sample_poly
     w, h = img.size
     px = img.load()
     samples = sample_poly(pts_doc, max(8, int(poly_length(pts_doc) / sample_step)))

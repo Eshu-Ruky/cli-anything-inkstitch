@@ -137,7 +137,7 @@ def raise_lettering(ctx, project_path, line_ids, ids_csv, style, layers, foam_mm
             # padding stops where this column meets an earlier one of the
             # same letter (same parent and transform: the same local frame)
             from cli_anything_inkstitch.artifact.design_model import split_subpaths
-            from cli_anything_inkstitch.artifact.gate import flatten_path
+            from cli_anything_inkstitch.svg.path import flatten_path
             from cli_anything_inkstitch.embroidery.puff import outline_polygon
             earlier = [outline_polygon(*r["rails"]) for r in raised
                        if r["elem"].getparent() is c.getparent()

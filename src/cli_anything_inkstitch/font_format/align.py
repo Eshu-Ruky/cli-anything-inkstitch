@@ -52,7 +52,7 @@ SVG_NS = "http://www.w3.org/2000/svg"
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 LABEL = f"{{{INKSCAPE_NS}}}label"
 CONNECTION_END = f"{{{INKSCAPE_NS}}}connection-end"
-PX_PER_MM = 96.0 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 
 # Medians over the 92 non-script shipped fonts with capitals to measure
 # (docs/evidence/P6-7/mine_shipped_spacing.py -> summary.json, Ink/Stitch 3.3.0).
@@ -184,7 +184,7 @@ def layer_points(layer, unit_px: float, step_px: float = 0.5) -> list[tuple[floa
     """Every path of a glyph layer flattened to px points, transforms applied
     (the layer's own included), command connectors left out like the engine's
     Glyph._process_bbox does."""
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.geometry import transform_d
     pts: list[tuple[float, float]] = []
     for node in layer.iter(f"{{{SVG_NS}}}path"):

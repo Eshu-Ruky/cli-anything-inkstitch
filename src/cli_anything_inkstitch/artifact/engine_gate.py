@@ -474,7 +474,7 @@ def _cache_path(sha: str, binary_version: str | None) -> Path:
 def _satin_columns(project_file: str):
     from lxml import etree
     from cli_anything_inkstitch.artifact import design_model as dm
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
 

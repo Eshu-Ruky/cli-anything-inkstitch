@@ -16,6 +16,7 @@ from cli_anything_inkstitch.errors import UserError
 from cli_anything_inkstitch.history import document_replace, make_entry, push
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.svg.document import collapse_len_mm
+from cli_anything_inkstitch.svg.units import user_units_per_mm
 from cli_anything_inkstitch.svg.attrs import SVG_NS
 from cli_anything_inkstitch.svg.curvefit import uu_tolerance
 
@@ -204,7 +205,7 @@ def _routed_handoffs(group, uu_per_mm: float, trim_mm: float | None = None) -> l
     from shapely.ops import unary_union
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
-    from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.trace import glyph_columns as gc
 
@@ -1234,7 +1235,8 @@ def digitize_lineart(ctx, project_path, image_path, width_mm, height_mm,
         apply_edits,
         read_design,
     )
-    from cli_anything_inkstitch.artifact.gate import flatten_path, run_gate
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.artifact.gate import run_gate
     from cli_anything_inkstitch.project import (
         ProjectFile,
         project_lock,
@@ -2085,7 +2087,6 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
     from cli_anything_inkstitch.commands.params import _apply_params_to_element
     from cli_anything_inkstitch.schema.cache import load_schema
     from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, qname
-    from cli_anything_inkstitch.svg.units import document_scale
     from cli_anything_inkstitch.trace import glyph_columns as gc
     from cli_anything_inkstitch.trace import shape_prep as sp
 
@@ -2107,8 +2108,7 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
         if tree is None:
             raise UserError("the project has no SVG: document open --svg first")
         root = tree.getroot()
-        scale = document_scale(root) or (1.0, 1.0)
-        uu_per_mm = gc.PX_PER_MM / scale[0]
+        uu_per_mm = user_units_per_mm(root)
         tx = gc.make_transform(uu_per_mm, 0.0, 0.0)
         before_xml = etree.tostring(root).decode("utf-8")
         targets = _filled_shapes(root, want)
@@ -2467,7 +2467,6 @@ def review(ctx, project_path, out_png, zoom_shape, warn):
     from cli_anything_inkstitch.artifact.design_model import extract_stitch_blocks, stitch_plan_svg
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.svg.units import document_scale
-    from cli_anything_inkstitch.trace import glyph_columns as gc
     from cli_anything_inkstitch.trace import review as rv
 
     with open_project(ctx, project_path) as (proj, tree):
@@ -2475,7 +2474,7 @@ def review(ctx, project_path, out_png, zoom_shape, warn):
             raise UserError("the project has no SVG: document open --svg first")
         root = tree.getroot()
         scale = document_scale(root) or (1.0, 1.0)
-        uu_per_mm = gc.PX_PER_MM / scale[0]
+        uu_per_mm = user_units_per_mm(root)
         vb = (root.get("viewBox") or "0 0 0 0").replace(",", " ").split()
         vx, vy = (float(vb[0]), float(vb[1])) if len(vb) == 4 else (0.0, 0.0)
         to_mm = lambda p: ((p[0] - vx) / uu_per_mm, (p[1] - vy) / uu_per_mm)
@@ -2616,7 +2615,6 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
     from cli_anything_inkstitch.commands.params import _apply_params_to_element
     from cli_anything_inkstitch.schema.cache import load_schema
     from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, qname
-    from cli_anything_inkstitch.svg.units import document_scale
     from cli_anything_inkstitch.trace import glyph_columns as gc
 
     font = gc.static_font(font_path, wght)
@@ -2637,8 +2635,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
         if tree is None:
             raise UserError("the project has no SVG: document open --svg first")
         root = tree.getroot()
-        scale = document_scale(root) or (1.0, 1.0)
-        uu_per_mm = gc.PX_PER_MM / scale[0]
+        uu_per_mm = user_units_per_mm(root)
         vb = [float(v) for v in (root.get("viewBox") or "").replace(",", " ").split()] or None
         if vb and len(vb) == 4:
             cx = vb[0] + (cx_mm * uu_per_mm if cx_mm is not None else vb[2] / 2)
@@ -2766,8 +2763,7 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
         before_xml = etree.tostring(root).decode("utf-8")
         sat, ptype = qname("satin_column"), qname("path_type")
         routed_trims = routed_travel = 0
-        from cli_anything_inkstitch.svg.units import document_scale as _ds
-        uu_routed = gc.PX_PER_MM / ((_ds(root) or (1.0, 1.0))[0])
+        uu_routed = user_units_per_mm(root)
         for gid in routed_groups:
             g = next((e for e in root.iter() if e.get("id") == gid), None)
             for e in (g.iter(f"{{{SVG_NS}}}path") if g is not None else []):
@@ -3192,8 +3188,9 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
     Run params auto-spacing after a split. One history entry.
     """
     from cli_anything_inkstitch.artifact.design_model import _uu_per_mm, read_design
-    from cli_anything_inkstitch.artifact.gate import (flatten_path, design_mm_per_unit,
-                                                      point_to_poly_dist, sample_poly)
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
+    from cli_anything_inkstitch.artifact.gate import design_mm_per_unit
     from cli_anything_inkstitch.commands._helpers import get_project_path
     from cli_anything_inkstitch.embroidery import wide_shapes as ws
     from cli_anything_inkstitch.schema.cache import load_schema

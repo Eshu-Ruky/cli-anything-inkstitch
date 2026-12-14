@@ -19,223 +19,39 @@ and after every edit batch.
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 from typing import Any
 
-# stitchable satin width, mm (zigzag physics: too narrow = perforation,
-# too wide = loose loops that snag)
-SATIN_MIN_WIDTH_MM = 0.5
-SATIN_MAX_WIDTH_MM = 12.0
-SATIN_NARROW_WARN_MM = 1.0
-SATIN_WIDE_WARN_MM = 8.0
-SATIN_LONG_WARN_MM = 150.0
+# stitchable satin width, mm (limits.py holds them; re-exported here)
+from cli_anything_inkstitch.limits import (  # noqa: E402,F401
+    SATIN_LONG_WARN_MM,
+    SATIN_MAX_WIDTH_MM,
+    SATIN_MIN_WIDTH_MM,
+    SATIN_NARROW_WARN_MM,
+    SATIN_WIDE_WARN_MM,
+)
 RUNG_PAIR_TOL_MM = 0.8
 FILL_HANDLE_FAR_MM = 10.0
 _WIDTH_SAMPLES = 24
 
-_PX_TO_MM = 25.4 / 96.0  # SVG default: 1 user unit = 1 CSS px
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM  # noqa: E402
+_PX_TO_MM = 1 / PIXELS_PER_MM  # SVG default: 1 user unit = 1 CSS px
 
 
 # -- geometry primitives -------------------------------------------------------
-
-# An SVG number has at most one decimal point — Illustrator compacts
-# "-3.3 0.5" to "-3.3.5", so a greedy [\d.]+ would glue them into one token.
-_TOKEN = re.compile(r"[MmLlCcZzHhVvSsQqTtAa]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
-
-
-def flatten_path(d: str, per_curve: int = 12) -> list[tuple[float, float]]:
-    """Flatten one subpath's d into a polyline.
-
-    M/L/C/H/V/Z handled directly; S reflects the previous cubic control and
-    Q/T degree-elevate to cubics (exact — Illustrator exports lean on s, and
-    endpoint-flattening them misstated satin widths). A still flattens to
-    its endpoint (rare in this domain).
-    """
-    tokens = _TOKEN.findall(d or "")
-    pts: list[tuple[float, float]] = []
-    i = 0
-    cx = cy = sx = sy = 0.0
-    cmd = None
-    last_c: tuple[float, float] | None = None   # trailing cubic control (for S)
-    last_q: tuple[float, float] | None = None   # trailing quadratic control (for T)
-
-    def num() -> float:
-        nonlocal i
-        v = float(tokens[i]); i += 1
-        return v
-
-    def cubic(x1: float, y1: float, x2: float, y2: float, x: float, y: float) -> None:
-        nonlocal cx, cy
-        for k in range(1, per_curve + 1):
-            t = k / per_curve; u = 1 - t
-            pts.append((
-                u*u*u*cx + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x,
-                u*u*u*cy + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y,
-            ))
-        cx, cy = x, y
-
-    while i < len(tokens):
-        if re.match(r"[A-Za-z]", tokens[i]):
-            cmd = tokens[i]; i += 1
-        rel = cmd.islower()
-        c = cmd.upper()
-        if c == "M":
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            cx, cy, sx, sy = x, y, x, y
-            pts.append((x, y))
-            cmd = "l" if rel else "L"
-            last_c = last_q = None
-        elif c == "L":
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            cx, cy = x, y
-            pts.append((x, y))
-            last_c = last_q = None
-        elif c == "H":
-            cx = num() + (cx if rel else 0)
-            pts.append((cx, cy))
-            last_c = last_q = None
-        elif c == "V":
-            cy = num() + (cy if rel else 0)
-            pts.append((cx, cy))
-            last_c = last_q = None
-        elif c == "C":
-            x1 = num() + (cx if rel else 0); y1 = num() + (cy if rel else 0)
-            x2 = num() + (cx if rel else 0); y2 = num() + (cy if rel else 0)
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            cubic(x1, y1, x2, y2, x, y)
-            last_c = (x2, y2); last_q = None
-        elif c == "S":
-            x2 = num() + (cx if rel else 0); y2 = num() + (cy if rel else 0)
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            x1 = 2 * cx - last_c[0] if last_c else cx
-            y1 = 2 * cy - last_c[1] if last_c else cy
-            cubic(x1, y1, x2, y2, x, y)
-            last_c = (x2, y2); last_q = None
-        elif c in ("Q", "T"):
-            if c == "Q":
-                qx = num() + (cx if rel else 0); qy = num() + (cy if rel else 0)
-            else:
-                qx = 2 * cx - last_q[0] if last_q else cx
-                qy = 2 * cy - last_q[1] if last_q else cy
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            cubic(cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy),
-                  x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), x, y)
-            last_q = (qx, qy); last_c = None
-        elif c == "A":
-            rx = abs(num()); ry = abs(num())
-            phi = math.radians(num())
-            large = num() != 0; sweep = num() != 0
-            x = num() + (cx if rel else 0); y = num() + (cy if rel else 0)
-            # endpoint → center parameterization (SVG 1.1 F.6.5) so arcs
-            # flatten with real curvature. The old endpoint-only shortcut
-            # made every ellipse-derived shape degenerate: a half-annulus
-            # flattened to two chords, suggest-rungs skeletonized the
-            # sliver, and the engine silently consumed the mis-runged fill.
-            if rx < 1e-9 or ry < 1e-9 or (abs(x - cx) < 1e-12 and abs(y - cy) < 1e-12):
-                cx, cy = x, y
-                pts.append((x, y))
-            else:
-                cosp, sinp = math.cos(phi), math.sin(phi)
-                x1p = (cosp * (cx - x) + sinp * (cy - y)) / 2
-                y1p = (-sinp * (cx - x) + cosp * (cy - y)) / 2
-                lam = (x1p / rx) ** 2 + (y1p / ry) ** 2
-                if lam > 1:                       # F.6.6: scale radii up
-                    s = math.sqrt(lam)
-                    rx *= s; ry *= s
-                num_ = (rx * ry) ** 2 - (rx * y1p) ** 2 - (ry * x1p) ** 2
-                den = (rx * y1p) ** 2 + (ry * x1p) ** 2
-                coef = math.sqrt(max(num_, 0.0) / den) if den else 0.0
-                if large == sweep:
-                    coef = -coef
-                cxp = coef * rx * y1p / ry
-                cyp = -coef * ry * x1p / rx
-                ccx = cosp * cxp - sinp * cyp + (cx + x) / 2
-                ccy = sinp * cxp + cosp * cyp + (cy + y) / 2
-
-                def ang(ux, uy, vx, vy):
-                    d = math.hypot(ux, uy) * math.hypot(vx, vy) or 1.0
-                    a = math.acos(max(-1.0, min(1.0, (ux * vx + uy * vy) / d)))
-                    return a if ux * vy - uy * vx >= 0 else -a
-
-                th1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry)
-                dth = ang((x1p - cxp) / rx, (y1p - cyp) / ry,
-                          (-x1p - cxp) / rx, (-y1p - cyp) / ry)
-                if not sweep and dth > 0:
-                    dth -= 2 * math.pi
-                elif sweep and dth < 0:
-                    dth += 2 * math.pi
-                steps = max(per_curve, int(abs(dth) / (math.pi / 12)))
-                for k in range(1, steps + 1):
-                    t = th1 + dth * k / steps
-                    pts.append((ccx + rx * math.cos(t) * cosp - ry * math.sin(t) * sinp,
-                                ccy + rx * math.cos(t) * sinp + ry * math.sin(t) * cosp))
-                cx, cy = x, y
-            last_c = last_q = None
-        elif c == "Z":
-            cx, cy = sx, sy
-            pts.append((sx, sy))
-        else:
-            i += 1
-    return pts
-
-
-def poly_length(pts: list[tuple[float, float]]) -> float:
-    return sum(math.dist(pts[i - 1], pts[i]) for i in range(1, len(pts)))
-
-
-def sample_poly(pts: list[tuple[float, float]], n: int) -> list[tuple[float, float]]:
-    """n points at equal arc-length spacing along the polyline."""
-    total = poly_length(pts)
-    if total <= 0 or len(pts) < 2 or n < 2:
-        return list(pts)
-    out = [pts[0]]
-    want = total / (n - 1)
-    acc, nxt = 0.0, want
-    for i in range(1, len(pts)):
-        (px_, py_), (qx, qy) = pts[i - 1], pts[i]
-        seg = math.dist((px_, py_), (qx, qy))
-        while seg > 0 and acc + seg >= nxt - 1e-9 and len(out) < n - 1:
-            t = (nxt - acc) / seg
-            out.append((px_ + (qx - px_) * t, py_ + (qy - py_) * t))
-            nxt += want
-        acc += seg
-    out.append(pts[-1])
-    return out
-
-
-def _arc_position(pt, pts) -> tuple[float, float]:
-    """(distance from pt to the polyline, arc length of the nearest point)."""
-    x, y = pt
-    best, at, acc = math.inf, 0.0, 0.0
-    for i in range(1, len(pts)):
-        (ax, ay), (bx, by) = pts[i - 1], pts[i]
-        vx, vy = bx - ax, by - ay
-        l2 = vx * vx + vy * vy
-        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / l2))
-        d = math.dist((x, y), (ax + vx * t, ay + vy * t))
-        if d < best:
-            best, at = d, acc + math.sqrt(l2) * t
-        acc += math.sqrt(l2)
-    return best, at
-
-
-def _sub_poly(pts, a: float, b: float) -> list[tuple[float, float]]:
-    """The part of the polyline between arc lengths a < b."""
-    out, acc = [], 0.0
-    for i in range(1, len(pts)):
-        p, q = pts[i - 1], pts[i]
-        seg = math.dist(p, q)
-        lo, hi = acc, acc + seg
-        if hi >= a and lo <= b and seg > 0:
-            t0, t1 = max(0.0, (a - lo) / seg), min(1.0, (b - lo) / seg)
-            p0 = (p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0)
-            p1 = (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)
-            if not out or out[-1] != p0:
-                out.append(p0)
-            out.append(p1)
-        acc = hi
-    return out
+# They live in svg/path.py (flatten_path) and svg/polyline.py; re-exported
+# here for callers that still import them from the gate.
+from cli_anything_inkstitch.svg.path import flatten_path, rail_node_count  # noqa: E402,F401
+from cli_anything_inkstitch.svg.polyline import (  # noqa: E402,F401
+    _arc_position,
+    _sub_poly,
+    point_to_poly_dist,
+    poly_length,
+    poly_self_intersects,
+    sample_poly,
+    seg_to_poly_distance,
+    segments_intersect,
+)
 
 
 def sectioned_widths(flat, rungs, samples: int = 24) -> list[float] | None:
@@ -285,86 +101,6 @@ def sectioned_widths(flat, rungs, samples: int = 24) -> list[float] | None:
     return widths or None
 
 
-def point_to_poly_dist(pt: tuple[float, float], pts: list[tuple[float, float]]) -> float:
-    x, y = pt
-    best = math.inf
-    for i in range(1, len(pts)):
-        (ax, ay), (bx, by) = pts[i - 1], pts[i]
-        vx, vy = bx - ax, by - ay
-        l2 = vx * vx + vy * vy
-        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / l2))
-        best = min(best, math.dist((x, y), (ax + vx * t, ay + vy * t)))
-    return best
-
-
-def _orient(a, b, c) -> float:
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-
-def segments_intersect(p1, p2, p3, p4) -> bool:
-    d1, d2 = _orient(p3, p4, p1), _orient(p3, p4, p2)
-    d3, d4 = _orient(p1, p2, p3), _orient(p1, p2, p4)
-    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
-        return True
-    return False
-
-
-def poly_self_intersects(pts: list[tuple[float, float]]) -> bool:
-    """True if any two non-adjacent segments of the polyline cross.
-
-    On a CLOSED polyline (first point repeated at the end — e.g. ring-satin
-    rails from a letter outline) the closing segment is adjacent to the
-    first segment: they legitimately share an endpoint and must not count
-    as a crossing.  Index distance alone can't see that adjacency.
-
-    Consecutive duplicate points are dropped first: the engine's
-    fill_to_satin emits rails whose closure point repeats 2-3 times, which
-    shifts the true closing segment away from the last index and defeats
-    the adjacency exemption (a celtic border ring false-positived exactly
-    this way).
-    """
-    deduped = [pts[0]] if pts else []
-    for p in pts[1:]:
-        if abs(p[0] - deduped[-1][0]) > 1e-6 or abs(p[1] - deduped[-1][1]) > 1e-6:
-            deduped.append(p)
-    pts = deduped
-    n = len(pts) - 1
-    closed = (n >= 2 and abs(pts[0][0] - pts[n][0]) < 1e-6
-              and abs(pts[0][1] - pts[n][1]) < 1e-6)
-    for i in range(n):
-        for j in range(i + 2, n):
-            if closed and i == 0 and j == n - 1:
-                continue
-            if segments_intersect(pts[i], pts[i + 1], pts[j], pts[j + 1]):
-                return True
-    return False
-
-
-def _point_to_segment_dist(p, a, b) -> float:
-    vx, vy = b[0] - a[0], b[1] - a[1]
-    l2 = vx * vx + vy * vy
-    t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2))
-    return math.dist(p, (a[0] + vx * t, a[1] + vy * t))
-
-
-def seg_to_poly_distance(a, b, pts: list[tuple[float, float]]) -> float:
-    """Minimum distance between segment a-b and a polyline (0 if they cross).
-
-    Proper crossings, T-touches, and endpoint touches all yield ~0 — this is
-    the pairing test for rungs: a rung counts as meeting a rail if it crosses
-    it OR ends on/near it.
-    """
-    best = math.inf
-    for i in range(1, len(pts)):
-        c, d = pts[i - 1], pts[i]
-        if segments_intersect(a, b, c, d):
-            return 0.0
-        best = min(best,
-                   _point_to_segment_dist(a, c, d), _point_to_segment_dist(b, c, d),
-                   _point_to_segment_dist(c, a, b), _point_to_segment_dist(d, a, b))
-    return best
-
-
 # -- document scale ---------------------------------------------------------------
 
 def mm_per_unit(width: str | None, view_box: str | None, height: str | None = None,
@@ -399,12 +135,6 @@ def design_mm_per_unit(design: dict) -> float:
 def _finding(severity: str, obj_id: str, check: str, message: str, **data) -> dict:
     return {"severity": severity, "object": obj_id, "check": check,
             "message": message, **data}
-
-
-def rail_node_count(rail_d: str) -> int:
-    """Nodes on one satin rail as twist_risk counts them (one per M/L/C command). Shared with
-    trace/rungs.py pair_unpaired_rails, so the fix fires exactly where this check does."""
-    return len(re.findall(r"[MLCmlc]", rail_d))
 
 
 def split_length_mm(obj: dict[str, Any]) -> float | None:

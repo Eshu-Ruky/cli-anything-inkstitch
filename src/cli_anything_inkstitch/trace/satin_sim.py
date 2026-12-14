@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import math
 
-PX_PER_MM = 96 / 25.4
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
 SPACING_MM = 0.4            # zigzag_spacing_mm default (lib/elements/satin_column.py zigzag_spacing)
 SHORT_INSET = 0.15          # short_stitch_inset default "15" (percent)
 SHORT_DIST_MM = 0.25        # short_stitch_distance_mm default

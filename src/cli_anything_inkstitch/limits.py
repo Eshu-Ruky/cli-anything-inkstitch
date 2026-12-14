@@ -54,10 +54,20 @@ from cli_anything_inkstitch.errors import UserError
 FORMAT = "stitch-limits"
 VERSION = 1
 
+# Satin width limits, mm (zigzag physics: too narrow = perforation, too wide =
+# loose loops that snag). The gate's error/warning lines and the lint
+# defaults below are these same numbers; they live here, not in the gate, so
+# pure modules (embroidery/, trace/) need not import the editor package.
+SATIN_MIN_WIDTH_MM = 0.5
+SATIN_MAX_WIDTH_MM = 12.0
+SATIN_NARROW_WARN_MM = 1.0
+SATIN_WIDE_WARN_MM = 8.0
+SATIN_LONG_WARN_MM = 150.0
+
 # key -> (our usual value, (low, high)) — ranges from zigzag docs/stitch-limits.md
 LIMITS: dict[str, tuple[float, tuple[float, float]]] = {
-    "narrowest_satin": (1.0, (0.0, 3.0)),
-    "widest_satin": (8.0, (3.0, 15.0)),
+    "narrowest_satin": (SATIN_NARROW_WARN_MM, (0.0, 3.0)),
+    "widest_satin": (SATIN_WIDE_WARN_MM, (3.0, 15.0)),
     "smallest_fill": (1.5, (0.0, 10.0)),
     "narrowest_fill": (2.5, (0.0, 10.0)),
     "smallest_letters": (4.0, (0.0, 15.0)),
