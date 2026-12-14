@@ -1689,7 +1689,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### M-2 — the known machine-import test failure; engine tests in CI
 - Date / agent: 2026-12-14 / Claude Code (thread "Fix failing machine-import test")
-- Branch / PR: `claude/project-thread-5ex524` / PR #76
+- Branch / PR: `claude/project-thread-5ex524` / PR #78
 - Status: done
 - What changed: `tests/test_machine_import.py TestP810cEngine::test_travel_split_reaches_the_engine` also turns `SPLIT_CORNERS` off, so it judges the travel rule alone again. New CI job `pytest (engine, py3.12)` installs Ink/Stitch 3.3.0 (same tarball as P0-1) and runs `pytest -n auto` with the engine. No import code changed.
 - How it was verified: why CI passed: the CI jobs install no Ink/Stitch, so every `discover() is None` test skipped (main run 49203268623: 2150 passed, 389 skipped). Bisected the test's measure over merges #63-#74 on ALEXANDER (turn split off, as the test does): 840 vs 920 mm through #67, 859 vs 855 from #68 (P8-10e). Each P8-10e flag off in turn: only `SPLIT_CORNERS` brings the signal back (846 vs 921), so the corner split cuts where the travel rule used to (rule fires 20 → 12 times). Is the rule still worth keeping? Corpus rebuilt (`docs/evidence/P8-10c/make_corpus.sh`), P8-10e `regress.py` with `BREAK_STEP_SPACINGS` at 3 vs 1e9: excess + missing 36.0 vs 36.4 m, 15 of 21 files better, thread ratio error 0.795 vs 0.829, holes 35 vs 34 mm², DejaVu satins 62/57/61 vs 53/49/55. Kept. Full suite (`pytest -n auto`) with the engine in this container: all passed, none failed.
