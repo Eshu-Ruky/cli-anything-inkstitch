@@ -1806,3 +1806,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a helper that turns bad output into an empty result makes a broken harness look like a clean one; fail loudly in test tooling.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-4i — B7 split of planner/columns.py behind a re-export facade
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #90
+- Status: done (closes the B7/B8 file splits)
+- What changed: see ROADMAP M-4i.
+- How it was verified: `tests/planner/test_planner_smoke.py` (public names, self-containment), `tests/test_svg_foundation.py::TestPlannerFacade` (caught a module named after the public `builtin_strokes` function shadowing it), fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: inside planner/ the facade and split modules must import relatively; the smoke test rejects any `cli_anything_inkstitch` import there. Never name a split module after a name its source exports: `from . import x` rebinds `x` in the source.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

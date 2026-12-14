@@ -182,7 +182,8 @@ src/cli_anything_inkstitch/
     trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
                             # glyph_svg/glyph_route, satinize, rungs,
                             # image_import, photo_stitch, engrave, lineart)
-    planner/                # satin column planning for lettering (columns, autostrokes, art_columns)
+    planner/                # satin column planning for lettering (columns + its split-outs caps/
+                            # checks/builtin_tables, autostrokes, art_columns); self-contained
     regress/                # letter census + regression harness (developer tool)
     schema/                 # INX/param schema extraction and cache. Degraded states surface as
                             # a schema_warning payload field: bootstrap fallback, or extracted
