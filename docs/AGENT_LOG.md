@@ -1671,7 +1671,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Date / agent: 2026-12-14 / Claude Code (thread "Fix C059 J ball end")
 - Branch / PR: `claude/project-thread-9oara1` / PR #76
 - Status: done
-- What changed: `trace/glyph_columns.py dot_ball_columns` (+ `ball_dot`, `_ball_area`), run last in `plan_text` (`ball_dots=True`) and in `plan_shapes` after the end ease: a column whose fans cover ≥ 0.5 of its long rail is rebuilt as a satin dot over its area grown by the bare glyph pieces touching it; rails are the area's two halves split along the axis square to its narrowest direction. Refused unless round (hull ≥ 0.85, narrowest/widest ≥ 0.5), fan-free, no more satin_sim crossings, no more bare (`joins.BARE_TOL_MM2`). Census ratchet updated (the two "J"s). Lesson 48.
+- What changed: `trace/glyph_columns.py dot_ball_columns` (+ `ball_dot`, `_ball_area`), run last in `plan_text` (`ball_dots=True`) and in `plan_shapes` after the end ease: a column whose fans cover ≥ 0.5 of its long rail is rebuilt as a satin dot over its area grown by the bare glyph pieces touching it; rails are the area's two halves split along the axis square to its narrowest direction. Refused unless round (hull ≥ 0.85, narrowest/widest ≥ 0.5), fan-free, no more satin_sim crossings, no more bare (`joins.BARE_TOL_MM2`). Census ratchet updated (the two "J"s). Lesson 50.
 - How it was verified: whole-letter engine plans before/after (`docs/evidence/P1-26h/images/engine_whole.png`); densest 0.5 mm needle-drop disc checked against the known pivot first (16 drops at the 15 mm throat, 12 at 8 mm), gone after. Plans by eye at both sizes. Census, all 1,612 letters: only C059 "J" 8/15 move, both better, 0 worse; ball survey: no other passing letter qualifies, the DejaVu "s" 15 mm spine (76 % fan) is refused by roundness. tests/test_ball_dots.py incl. an engine differential. Fast suite and full suite (see PR).
 - Lessons / gotchas for future agents: a fan detector's "how much" matters more than "whether": the 19 fanned letters were 18 short pivots and one ball. Rebuild a bad column from the area it must cover (grown to the outline), not from its rails, and the bare gap next to it goes too.
 - Follow-up tasks added to ROADMAP: none
@@ -1696,3 +1696,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: lessons 45-47 (engine display colour, rasteriser disc width, manual stitch proof). The closed-form zigzag model overstated a 1 mm pitch by up to 0.07 (strokes overlap at the turns) and a satin at swing p - t leaves gaps at its edges (0.9, not 1): compute coverage from the geometry.
 - Follow-up tasks added to ROADMAP: P9-2m-a (bare background; hide the edge-link border)
 - Needs Ruky to test on a machine?: optional (pull compensation of narrow engraving satins is a sew-out question; sew-outs live in the other project)
+
+### P9-2m-a — engraving: bare background, rows without the edge border
+- Date / agent: 2026-12-14 / Claude Code (thread "Finish low-priority item P9-2m")
+- Branch / PR: `claude/project-thread-wj9ktg` / PR #77
+- Status: done
+- What changed: `trace/engrave.py sew_pieces` (pieces of rows; `sew` kept as the one-line case), `subject_mask` (alpha, else plain surround with a 70 % border-agreement check), `photo engrave --remove-background/--background-tolerance/--join frame|trim`; pieces are separate manual-stitch paths, trimmed apart by the engine's Jump to Trim. Row tone near the outline blurred from the subject alone.
+- How it was verified: whole designs (docs/evidence/P9-2m-a): horse 5 pieces / 4 trims, logo 2 / 1, cameraman refused with a warning (control: scenery is not a surround), astronaut `--join trim` 59 rows / 58 trims, no border; DST longest loose thread ≤ 2.06 mm in all; render vs prediction 0.4-0.8 Delta-E. Tests: masks for alpha / surround / scenery control / light hole inside, every stitch of a piece over the subject, the engine trims every piece (control: default 0 trims).
+- Lessons / gotchas for future agents: lessons 48-49. Main CI after #75: green.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: optional (Ruky's sew-out notes on pull compensation are in recipes.md)

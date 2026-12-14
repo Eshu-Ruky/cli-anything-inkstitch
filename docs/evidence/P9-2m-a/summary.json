@@ -1,0 +1,86 @@
+{
+ "horse_bare": {
+  "pieces": 5,
+  "join": "frame",
+  "background": "surround",
+  "subject_share": 0.386,
+  "trims_added": 4,
+  "needle_points": 4941,
+  "warning": null,
+  "fidelity": {
+   "render_vs_prediction": 0.7,
+   "render_vs_source": 0.0,
+   "prediction_vs_source": 0.7,
+   "view_blur_mm": 1.6
+  },
+  "dst": {
+   "stitches": 4981,
+   "jumps": 12,
+   "trims": 4,
+   "longest_thread_mm": 2.02
+  }
+ },
+ "logo_bare": {
+  "pieces": 2,
+  "join": "frame",
+  "background": "surround",
+  "subject_share": 0.747,
+  "trims_added": 1,
+  "needle_points": 11242,
+  "warning": null,
+  "fidelity": {
+   "render_vs_prediction": 0.4,
+   "render_vs_source": 11.2,
+   "prediction_vs_source": 10.8,
+   "view_blur_mm": 1.6
+  },
+  "dst": {
+   "stitches": 11258,
+   "jumps": 8,
+   "trims": 1,
+   "longest_thread_mm": 1.97
+  }
+ },
+ "camera_bare_refused": {
+  "pieces": 1,
+  "join": "frame",
+  "background": "none",
+  "subject_share": 1.0,
+  "trims_added": null,
+  "needle_points": 13001,
+  "warning": "no background found (no transparency, no plain surround): sewn as the whole frame",
+  "fidelity": {
+   "render_vs_prediction": 0.7,
+   "render_vs_source": 2.3,
+   "prediction_vs_source": 1.9,
+   "view_blur_mm": 1.6
+  },
+  "dst": {
+   "stitches": 13009,
+   "jumps": 3,
+   "trims": 0,
+   "longest_thread_mm": 2.02
+  }
+ },
+ "astronaut_join_trim": {
+  "pieces": 59,
+  "join": "trim",
+  "background": "none",
+  "subject_share": 1.0,
+  "trims_added": 58,
+  "needle_points": 14590,
+  "warning": null,
+  "fidelity": {
+   "render_vs_prediction": 0.8,
+   "render_vs_source": 0.7,
+   "prediction_vs_source": 0.4,
+   "view_blur_mm": 1.6
+  },
+  "dst": {
+   "stitches": 15062,
+   "jumps": 241,
+   "trims": 58,
+   "longest_thread_mm": 2.06
+  }
+ }
+}
