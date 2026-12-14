@@ -713,7 +713,7 @@ class TestParseCharFromStem:
 # _extract_bx_connection_offsets unit tests
 # ---------------------------------------------------------------------------
 
-from cli_anything_inkstitch.commands.font import (
+from cli_anything_inkstitch.embroidery.bx import (
     _extract_bx_connection_offsets,
     _locate_bzip2_payload,
 )
@@ -817,7 +817,7 @@ class TestLocateBzip2Payload:
 
 # ---- _extract_bx_connection_offsets tests ---------------------------------
 
-from cli_anything_inkstitch.commands.font import _parse_bx_glyphs
+from cli_anything_inkstitch.embroidery.bx import _parse_bx_glyphs
 
 BX_FIXTURES = Path(__file__).parent / "fixtures" / "bx"
 
