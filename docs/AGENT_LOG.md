@@ -1776,3 +1776,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: don't name a split module after a function the facade re-exports (`font_import` the command vs a `font_import.py` module: the module import would shadow it). `ruff --select RUF100 --fix` on its own treats every `noqa: F401` as unused and deletes it, after which an F401 fix strips the deliberate re-exports; it broke the M-4e branch once.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-4g — B7 split of artifact/design_model.py behind a re-export facade
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #87
+- Status: done (M-4d lists the other large files)
+- What changed: see ROADMAP M-4g.
+- How it was verified: `tests/test_svg_foundation.py::TestDesignModelFacade`, fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: none new; the patched names (`stitch_sequence`, `extract_stitch_blocks`, `engine_snapshot`, `_render_plan`, `_cut_moves`) and everything that calls them stay in design_model.py.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

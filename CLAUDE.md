@@ -157,6 +157,8 @@ src/cli_anything_inkstitch/
         sessions.py         # session store: project-path identity, queued feedback, end semantics
         server.py           # stdlib HTTP server: long-poll, SSE, presence, live reload
         design_model.py     # design→editor JSON; edit ops routed through the project layer
+        design_edit.py      #   split-outs: editor write side (ops, knife, convert, undo),
+        design_route.py     #   entry/exit overlay (design_model.py re-exports them)
         gate.py             # stitchability audit (rung pairing, widths, self-crossing, handles)
         editor/editor.html  # self-contained browser editor (canvas, Tier-1/2 preview, chat)
     embroidery/             # Pure logic: embroidery file I/O + analysis (no Click)
