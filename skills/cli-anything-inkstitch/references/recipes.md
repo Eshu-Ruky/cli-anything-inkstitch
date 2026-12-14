@@ -215,3 +215,16 @@ join shows as a running-stitch border along the picture's edge.
   picture can be is the running stitch's share of white, so shadows sew
   as light grey lines (astronaut on navy: prediction 19 Delta-E from the
   source, all of it the fabric's limit).
+* No border: `--join trim` sews each row on its own (a trim and a
+  tie-in/off per row: 58 on the 70 mm astronaut).
+* Subject only: `--remove-background` leaves a plain backdrop (or the
+  picture's transparency) bare; rows stop at the outline and pieces of the
+  subject are trimmed apart. A photo whose edges are scenery has no
+  surround to take away: it is sewn whole, with a `warning`.
+* Sew-out notes (not yet sewn here, take with a grain of salt): 0.15 mm
+  pull is a start for stable woven cotton/twill with cutaway or tearaway.
+  If mid-tones sew lighter than the prediction, add 0.05 mm pull (or a
+  slight `--gamma` over 1) before changing the row pitch. With pieces,
+  check the export for untrimmed moves over bare fabric (`export file`
+  then the DST's `longest_thread_mm`, about the run length when every
+  jump is trimmed).

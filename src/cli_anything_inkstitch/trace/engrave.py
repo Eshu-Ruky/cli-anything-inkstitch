@@ -38,8 +38,10 @@ The photo's own light..dark range is stretched onto that reachable range
 (in linear light, so the picture's tone *relationships* are kept), then
 each stitch is placed where the photo asks for it.
 
-Engine contract (CLAUDE.md rule 1).  The whole picture is ONE stroke
-element sewn as a manual stitch -- every node a needle point:
+Engine contract (CLAUDE.md rule 1).  Each piece of rows (the whole
+picture, by default; P9-2m-a: a row with --join trim, a piece of subject
+with the background bare) is ONE stroke element sewn as a manual stitch --
+every node a needle point:
 
 * ``inkstitch:stroke_method="manual_stitch"`` ->
   ``lib/elements/stroke.py Stroke.stroke_method``
@@ -55,6 +57,10 @@ element sewn as a manual stitch -- every node a needle point:
 * the thread colour is the path's ``stroke`` style, ``fill:none`` (a
   filled path would be a FillStitch: ``lib/elements/utils.py
   node_to_elements``).
+
+Pieces are trimmed apart by the engine's own Jump to Trim
+(``lib/extensions/jump_to_trim.py``, run by ``photo engrave`` as photo
+stitch runs it).
 
 ``max_stitch_length_mm`` (``Stroke.max_stitch_length``, manual stitch
 only) is left unset: every stitch this module writes is already about
@@ -121,12 +127,19 @@ class EngraveResult:
     thread: tuple
     pitch_mm: float
     angle: float
-    points_mm: list                 # needle points, sewing order, mm
+    pieces_mm: list                 # lines of needle points, sewing order, mm
     rows: int = 0
     coverage: object = None         # numpy (h, w): the target coverage per px
     source: object = None           # PIL RGB working raster
     predicted: object = None        # PIL RGB: thread mixed over fabric at coverage
     lengths_mm: dict = field(default_factory=dict)   # row length per mode
+    mask: object = None             # numpy bool (h, w): the subject, or None
+    join: str = "frame"
+    background: str = "none"        # none | alpha | surround
+
+    @property
+    def points_mm(self) -> list:
+        return [p for piece in self.pieces_mm for p in piece]
 
 
 def row_coverage_bounds(pitch_mm: float, thread_mm: float = THREAD_WIDTH_MM, *,
@@ -212,20 +225,23 @@ def coverage_of(mode: str, swing: float, step: float, pitch_mm: float,
 
 
 def tone_to_coverage(lum_lin, fabric, thread, pitch_mm: float, gamma: float = 1.0,
-                     stretch=STRETCH_PCT, thread_mm: float = THREAD_WIDTH_MM):
+                     stretch=STRETCH_PCT, thread_mm: float = THREAD_WIDTH_MM, mask=None):
     """Per-pixel coverage from the photo's linear luminance.
 
     The photo's light..dark (its STRETCH_PCT percentiles) is mapped,
     linearly in light, onto what the rows can show: from all-lightest
     rows to solid thread.  On a dark fabric with a light thread the
     photo's light is the thread, so the same map runs the other way.
-    gamma > 1 sews mid-tones heavier, < 1 lighter.
+    gamma > 1 sews mid-tones heavier, < 1 lighter.  With a mask the
+    percentiles are the subject's own (a white backdrop would otherwise
+    set the photo's "white").
     """
     import numpy as np
     yf, yt = luminance(fabric), luminance(thread)
     if abs(yf - yt) < 0.02:
         raise ValueError("thread and fabric are the same tone: nothing would show")
-    lo, hi = np.percentile(lum_lin, stretch)
+    vals = lum_lin[mask] if mask is not None and mask.any() else lum_lin
+    lo, hi = np.percentile(vals, stretch)
     if hi - lo < 0.02:
         # a flat picture has no range to stretch: take its tone as it is
         lo, hi = 0.0, 1.0
@@ -327,67 +343,282 @@ def _run_to(out, b, run_mm):
         out.append((a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k))
 
 
-def sew(cov, work_mm: float, W: float, H: float, pitch_mm: float, angle: float, *,
-        min_swing_mm: float = MIN_SWING_MM, satin_step_mm: float = SATIN_STEP_MM,
-        run_mm: float = RUN_MM, pull_comp_mm: float = PULL_COMP_MM):
-    """Coverage map (numpy, work_mm per px) -> (needle points mm, rows,
-    row length mm per mode).  Rows alternate direction and are joined
-    along the frame's edge."""
+GAP_MM = 1.5      # a row runs on over a gap in the subject shorter than this
+BIT_MM = 1.5      # a bit of subject shorter than this on a row is not sewn
+PIECE_MM = 8.0    # a piece with less row than this in all is not sewn
+JOINS = ("frame", "trim")
+
+
+def _row_segments(lines, d, n, mask, work_mm):
+    """Per row, the (u0, u1) runs inside the subject (mask True), gaps
+    under GAP_MM bridged, bits under BIT_MM dropped.  No mask: the row."""
+    if mask is None:
+        return [[(u0, u1)] for _v, u0, u1 in lines]
+    h, w = mask.shape
+    fine = 0.1
+    out = []
+    for v, u0, u1 in lines:
+        runs, cur = [], None
+        steps = max(1, int((u1 - u0) / fine))
+        for i in range(steps + 1):
+            u = u0 + (u1 - u0) * i / steps
+            x, y = v * n[0] + u * d[0], v * n[1] + u * d[1]
+            px = min(max(int(x / work_mm), 0), w - 1)
+            py = min(max(int(y / work_mm), 0), h - 1)
+            if mask[py, px]:
+                cur = [u, u] if cur is None else [cur[0], u]
+            elif cur is not None:
+                runs.append(cur)
+                cur = None
+        if cur is not None:
+            runs.append(cur)
+        merged = []
+        for r in runs:
+            if merged and r[0] - merged[-1][1] < GAP_MM:
+                merged[-1][1] = r[1]
+            else:
+                merged.append(list(r))
+        out.append([(a, b) for a, b in merged if b - a >= BIT_MM])
+    return out
+
+
+def sew_pieces(cov, work_mm: float, W: float, H: float, pitch_mm: float, angle: float, *,
+               mask=None, join: str = "frame",
+               min_swing_mm: float = MIN_SWING_MM, satin_step_mm: float = SATIN_STEP_MM,
+               run_mm: float = RUN_MM, pull_comp_mm: float = PULL_COMP_MM):
+    """Coverage map (numpy, work_mm per px) -> (pieces, rows, row length mm
+    per mode).  A piece is one line of needle points (mm): sewn without a
+    break, its pieces joined by the engine's jump (and trim).
+
+    join "frame" (no mask): every row, alternating, joined along the
+    frame's edge: one piece, no trims; the joins show as a running-stitch
+    border.  join "trim": each row its own piece, all sewn the same way
+    (so each move to the next row is a jump the engine trims), no border,
+    a trim and a tie-in/off per row.  With a mask (True = subject): rows only where the
+    subject is; a row's next piece of subject is the next row's run that
+    overlaps it, reached along a row's own line (back over the stitches
+    just sewn, or ahead under the ones about to be), so no thread crosses
+    bare fabric; a run with no such neighbour starts a new piece.
+    """
+    if join not in JOINS:
+        raise ValueError(f"join must be one of {JOINS}")
     # what the rows can resolve across themselves is one pitch: tone
     # finer than that is averaged over the band the row covers
+    import numpy as np
     from scipy.ndimage import gaussian_filter
-    cov_rows = gaussian_filter(cov, pitch_mm / 4 / work_mm)
+    sig = pitch_mm / 4 / work_mm
+    if mask is None:
+        cov_rows = gaussian_filter(cov, sig)
+    else:
+        # the subject's own tone only: blurring bare background into it
+        # lightened every row end along the outline (normalised convolution)
+        m = mask.astype(float)
+        cov_rows = gaussian_filter(cov * m, sig) / np.maximum(gaussian_filter(m, sig), 1e-6)
     at = _sampler(cov_rows, work_mm)
     lines, d, n = _rows(W, H, pitch_mm, angle)
     if not lines:
         raise ValueError("picture too small for one row at this pitch")
     kw = dict(min_swing_mm=min_swing_mm, satin_step_mm=satin_step_mm, run_mm=run_mm)
+    lengths = {"satin": 0.0, "zigzag": 0.0, "run": 0.0}
 
     def clamp(p):
         return (min(max(p[0], 0.0), W), min(max(p[1], 0.0), H))
 
-    lengths = {"satin": 0.0, "zigzag": 0.0, "run": 0.0}
-    out: list = []
-    for k, (v, u0, u1) in enumerate(lines):
-        base = (v * n[0], v * n[1])
+    def on(k, u, off=0.0):
+        v = lines[k][0]
+        return clamp((v * n[0] + u * d[0] + off * n[0], v * n[1] + u * d[1] + off * n[1]))
 
-        def on(u, off=0.0):
-            return clamp((base[0] + u * d[0] + off * n[0], base[1] + u * d[1] + off * n[1]))
-        sign = 1 if k % 2 == 0 else -1
-        start, end = (u0, u1) if sign > 0 else (u1, u0)
-        row = [on(start)]
+    def sew_run(k, start, end):
+        """Row k from u=start to u=end: [points], first point on the line."""
+        sign = 1 if end >= start else -1
+        row = [on(k, start)]
         u, side = start, 1.0
         while True:
-            mode, swing, step = stitch_for(at(*on(u + sign * satin_step_mm / 2)),
+            mode, swing, step = stitch_for(at(*on(k, u + sign * satin_step_mm / 2)),
                                            pitch_mm, **kw)
             # the step is decided at its middle: re-read there
-            mode, swing, step = stitch_for(at(*on(u + sign * step / 2)), pitch_mm, **kw)
+            mode, swing, step = stitch_for(at(*on(k, u + sign * step / 2)), pitch_mm, **kw)
             if (end - (u + sign * step)) * sign < max(step / 2, MIN_STITCH_MM):
                 break
             u += sign * step
             lengths[mode] += step
             if mode == "satin":
                 swing = min(swing + pull_comp_mm, pitch_mm)
-            row.append(on(u, side * swing / 2))
+            row.append(on(k, u, side * swing / 2))
             if swing > 0:
                 side = -side
-        _run_to(row, on(end), run_mm)
-        if out:
-            # along the frame's edge from the last row's end
-            for c in _edge_walk(out[-1], row[0], W, H):
-                _run_to(out, c, run_mm)
-            _run_to(out, row[0], run_mm)
-            out.extend(row[1:])
-        else:
-            out.extend(row)
-    # nothing shorter than the engine keeps (min_stitch_len): merge
+        _run_to(row, on(k, end), run_mm)
+        return row
+
+    segs = _row_segments(lines, d, n, mask, work_mm)
+    pieces: list = []
+    if mask is None and join == "frame":
+        out: list = []
+        for k, (_v, u0, u1) in enumerate(lines):
+            row = sew_run(k, u0, u1) if k % 2 == 0 else sew_run(k, u1, u0)
+            if out:
+                # along the frame's edge from the last row's end
+                for c in _edge_walk(out[-1], row[0], W, H):
+                    _run_to(out, c, run_mm)
+                _run_to(out, row[0], run_mm)
+                out.extend(row[1:])
+            else:
+                out.extend(row)
+        pieces = [out]
+    elif mask is None:
+        # every row the same way: alternating, the next row would start a
+        # pitch from the last one's end, under the engine's 3 mm collapse_len,
+        # and be stitched to it (the border again, with locks) instead of
+        # jumped and trimmed
+        for k, (_v, u0, u1) in enumerate(lines):
+            pieces.append(sew_run(k, u0, u1))
+    else:
+        h, w = mask.shape
+
+        def inside(p):
+            px = min(max(int(p[0] / work_mm), 0), w - 1)
+            py = min(max(int(p[1] / work_mm), 0), h - 1)
+            return bool(mask[py, px])
+
+        unused = {(k, i) for k, row in enumerate(segs) for i in range(len(row))}
+        while unused:
+            k, i = min(unused, key=lambda ki: (ki[0], segs[ki[0]][ki[1]][0]))
+            unused.discard((k, i))
+            a, b = segs[k][i]
+            fwd = True
+            out = sew_run(k, a, b)
+            row_mm = b - a
+            while True:
+                end_u = b if fwd else a
+                nxt = None
+                if k + 1 < len(segs):
+                    cands = [(j, s) for j, s in enumerate(segs[k + 1])
+                             if (k + 1, j) in unused
+                             and min(b, s[1]) - max(a, s[0]) >= BIT_MM / 2]
+                    if cands:
+                        nxt = min(cands, key=lambda js: abs((js[1][1] if fwd else js[1][0]) - end_u))
+                if nxt is None:
+                    break
+                j, (a2, b2) = nxt
+                start2 = b2 if fwd else a2              # the next row runs back
+                # cross where both rows are sewn: the nearer of the two ends
+                cross = min(end_u, start2) if fwd else max(end_u, start2)
+                mid = on(k, cross)
+                mid2 = on(k + 1, cross)
+                if not inside(((mid[0] + mid2[0]) / 2, (mid[1] + mid2[1]) / 2)):
+                    break
+                unused.discard((k + 1, j))
+                _run_to(out, mid, run_mm)               # back over row k
+                _run_to(out, mid2, run_mm)              # across
+                _run_to(out, on(k + 1, start2), run_mm)  # ahead, under row k+1
+                out.extend(sew_run(k + 1, start2, a2 if fwd else b2)[1:])
+                k, a, b, fwd = k + 1, a2, b2, not fwd
+                row_mm += b2 - a2
+            if row_mm >= PIECE_MM:
+                pieces.append(out)
+        if not pieces:
+            raise ValueError("nothing to sew: the subject is smaller than one piece of rows")
+        pieces = _order_pieces(pieces)
+    return [_merge_short(p) for p in pieces], len(lines), lengths
+
+
+def _order_pieces(pieces):
+    """Nearest-next order, each piece turned to start nearer the last end."""
+    left = list(pieces)
+    out = [left.pop(0)]
+    while left:
+        e = out[-1][-1]
+        best = min(range(len(left)), key=lambda i: min(
+            math.dist(e, left[i][0]), math.dist(e, left[i][-1])))
+        p = left.pop(best)
+        out.append(p if math.dist(e, p[0]) <= math.dist(e, p[-1]) else p[::-1])
+    return out
+
+
+def _merge_short(out):
+    """Nothing shorter than the engine keeps (min_stitch_len): merge."""
     pts = [out[0]]
     for p in out[1:]:
         if math.hypot(p[0] - pts[-1][0], p[1] - pts[-1][1]) >= MIN_STITCH_MM:
             pts.append(p)
-    if pts[-1] != out[-1]:
+    if pts[-1] != out[-1] and len(pts) > 1:
         pts[-1] = out[-1]
-    return pts, len(lines), lengths
+    return pts
+
+
+def sew(cov, work_mm: float, W: float, H: float, pitch_mm: float, angle: float, **kw):
+    """The whole frame as one line: (needle points mm, rows, row length mm
+    per mode).  sew_pieces with join "frame" and no mask."""
+    pieces, rows, lengths = sew_pieces(cov, work_mm, W, H, pitch_mm, angle, **kw)
+    assert len(pieces) == 1
+    return pieces[0], rows, lengths
+
+
+BACKGROUND_DE = 12.0    # CIE76: how far from the surround a pixel can be and
+                        # still be background (a flat studio backdrop)
+SUBJECT_MIN_MM2 = 8.0   # subject specks smaller than this are background
+# A plain surround: at least this share of the border pixels within the
+# tolerance of their median.  The horse silhouette and the logo read 1.0;
+# the cameraman (sky and grass) and the coffee cup (table) read under it
+# and took half the picture away as "background" before the check.
+PLAIN_BORDER_SHARE = 0.7
+
+
+def subject_mask(image_path, size_px, work_mm: float = WORK_MM,
+                 tolerance_de: float = BACKGROUND_DE):
+    """(mask, how): True where the photo's subject is, at the working size.
+
+    A picture with transparency: its opaque pixels ("alpha").  Otherwise
+    the plain surround its edges are in ("surround"): pixels within
+    tolerance_de of the border's median colour (CIE76, after a light blur)
+    AND connected to the border; anything inside the subject that happens
+    to match stays subject.  Specks under SUBJECT_MIN_MM2 are dropped and
+    pinholes under it filled.  -> (None, "none") when nothing is found:
+    no transparency and no plain surround (a border under
+    PLAIN_BORDER_SHARE alike, or under 2 % of the picture background).
+    """
+    import numpy as np
+    from PIL import Image, ImageFilter
+    from scipy import ndimage
+
+    from cli_anything_inkstitch.trace.image_import import srgb_to_lab
+    im = Image.open(image_path)
+    W, H = size_px
+    how = "surround"
+    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+        alpha = np.asarray(im.convert("RGBA").resize((W, H), Image.BILINEAR))[..., 3]
+        if alpha.min() < 128:
+            mask, how = alpha >= 128, "alpha"
+    if how == "surround":
+        rgb = im.convert("RGB").resize((W, H), Image.LANCZOS)
+        rgb = rgb.filter(ImageFilter.GaussianBlur(0.5 / work_mm))
+        lab = srgb_to_lab(np.asarray(rgb))
+        border = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+        ref = np.median(border, axis=0)
+        if np.mean(np.linalg.norm(border - ref, axis=-1) < tolerance_de) < PLAIN_BORDER_SHARE:
+            # a photo whose edges are scenery (camera: sky above, grass
+            # below) has no surround to take away: its median is neither
+            return None, "none"
+        near = np.linalg.norm(lab - ref, axis=-1) < tolerance_de
+        lbl, _n = ndimage.label(near)
+        edge = set(np.unique(np.concatenate([lbl[0], lbl[-1], lbl[:, 0], lbl[:, -1]]))) - {0}
+        mask = ~np.isin(lbl, list(edge))
+    min_px = SUBJECT_MIN_MM2 / work_mm ** 2
+    lbl, n = ndimage.label(mask)
+    if n:
+        sizes = ndimage.sum(mask, lbl, range(1, n + 1))
+        mask = np.isin(lbl, [i + 1 for i, sz in enumerate(sizes) if sz >= min_px])
+    holes, n = ndimage.label(~mask)
+    if n:
+        sizes = ndimage.sum(~mask, holes, range(1, n + 1))
+        mask = mask | np.isin(holes, [i + 1 for i, sz in enumerate(sizes) if sz < min_px])
+    bg = 1 - mask.mean()
+    if bg < 0.02:
+        return None, "none"
+    if not mask.any():
+        raise ValueError("no subject found: the whole picture reads as background "
+                         "(lower the background tolerance)")
+    return mask, how
 
 
 def engrave(image_path, width_mm=None, height_mm=None, *, thread=None,
@@ -395,9 +626,15 @@ def engrave(image_path, width_mm=None, height_mm=None, *, thread=None,
             angle: float = DEFAULT_ANGLE, gamma: float = 1.0,
             blur_mm: float = BLUR_MM, min_swing_mm: float = MIN_SWING_MM,
             satin_step_mm: float = SATIN_STEP_MM, run_mm: float = RUN_MM,
-            pull_comp_mm: float = PULL_COMP_MM,
+            pull_comp_mm: float = PULL_COMP_MM, join: str = "frame",
+            remove_background: bool = False,
+            background_tolerance: float = BACKGROUND_DE,
             work_mm: float = WORK_MM) -> EngraveResult:
-    """Photo -> EngraveResult (needle points in mm, sewing order)."""
+    """Photo -> EngraveResult (lines of needle points in mm, sewing order).
+
+    remove_background: sew the subject only (subject_mask), its background
+    left bare; the rows are then cut where the subject ends (sew_pieces).
+    """
     import numpy as np
     from PIL import Image
 
@@ -423,22 +660,29 @@ def engrave(image_path, width_mm=None, height_mm=None, *, thread=None,
         thr = parse_hex(thread) if isinstance(thread, str) else tuple(thread)
     lin = _to_linear(np.asarray(img.convert("RGB")))
     lum = lin @ np.array([0.2126, 0.7152, 0.0722])
-    cov = tone_to_coverage(lum, fab, thr, pitch_mm, gamma)
-    pts, rows, lengths = sew(cov, work_mm, width_mm, height_mm, pitch_mm, angle,
-                             min_swing_mm=min_swing_mm, satin_step_mm=satin_step_mm,
-                             run_mm=run_mm, pull_comp_mm=pull_comp_mm)
+    mask, how = (subject_mask(image_path, img.size, work_mm, background_tolerance)
+                 if remove_background else (None, "none"))
+    cov = tone_to_coverage(lum, fab, thr, pitch_mm, gamma, mask=mask)
+    pieces, rows, lengths = sew_pieces(
+        cov, work_mm, width_mm, height_mm, pitch_mm, angle, mask=mask, join=join,
+        min_swing_mm=min_swing_mm, satin_step_mm=satin_step_mm, run_mm=run_mm,
+        pull_comp_mm=pull_comp_mm)
+    if mask is not None:
+        cov = np.where(mask, cov, 0.0)          # bare fabric
     yf_lin = _to_linear(np.array(fab, dtype=np.uint8))
     yt_lin = _to_linear(np.array(thr, dtype=np.uint8))
     pred = _to_srgb8(yf_lin * (1 - cov[..., None]) + yt_lin * cov[..., None])
     return EngraveResult(size=img.size, mm_per_px=work_mm, fabric=fab, thread=thr,
-                         pitch_mm=pitch_mm, angle=angle, points_mm=pts, rows=rows,
+                         pitch_mm=pitch_mm, angle=angle, pieces_mm=pieces, rows=rows,
+                         mask=mask, join=join, background=how,
                          coverage=cov, source=img.convert("RGB"),
                          predicted=Image.fromarray(pred, "RGB"),
                          lengths_mm={k: round(v, 1) for k, v in lengths.items()})
 
 
 def build_document(result: EngraveResult):
-    """EngraveResult -> etree tree in px user units: one manual-stitch stroke."""
+    """EngraveResult -> etree tree in px user units: one manual-stitch stroke
+    per piece (one, unless rows are trimmed or the background is bare)."""
     W, H = result.size
     width_mm, height_mm = W * result.mm_per_px, H * result.mm_per_px
     out = etree.Element(f"{{{SVG_NS}}}svg", nsmap={
@@ -452,23 +696,24 @@ def build_document(result: EngraveResult):
     g = etree.SubElement(out, f"{{{SVG_NS}}}g")
     g.set("id", "engraving")
     g.set(f"{{{INKSCAPE_NS}}}label", f"engraving {hexc}")
-    el = etree.SubElement(g, f"{{{SVG_NS}}}path")
-    el.set("id", "engrave_1")
     k = PX_PER_MM
-    pts = result.points_mm
-    el.set("d", "M " + " L ".join(f"{x * k:.3f} {y * k:.3f}" for x, y in pts))
-    el.set("style", f"fill:none;stroke:{hexc};stroke-width:0.5")
-    el.set(f"{{{INKSCAPE_NS}}}label",
-           f"{hexc} engraving, {result.rows} rows @{result.pitch_mm:g}mm")
-    # readers: module docstring (Stroke.stroke_method, force_lock_stitches)
-    el.set(f"{{{INKSTITCH_NS}}}stroke_method", "manual_stitch")
-    el.set(f"{{{INKSTITCH_NS}}}force_lock_stitches", "true")
+    for i, pts in enumerate(result.pieces_mm, 1):
+        el = etree.SubElement(g, f"{{{SVG_NS}}}path")
+        el.set("id", f"engrave_{i}")
+        el.set("d", "M " + " L ".join(f"{x * k:.3f} {y * k:.3f}" for x, y in pts))
+        el.set("style", f"fill:none;stroke:{hexc};stroke-width:0.5")
+        el.set(f"{{{INKSCAPE_NS}}}label",
+               f"{hexc} engraving {i}/{len(result.pieces_mm)} @{result.pitch_mm:g}mm")
+        # readers: module docstring (Stroke.stroke_method, force_lock_stitches)
+        el.set(f"{{{INKSTITCH_NS}}}stroke_method", "manual_stitch")
+        el.set(f"{{{INKSTITCH_NS}}}force_lock_stitches", "true")
     return etree.ElementTree(out)
 
 
 def summary(result: EngraveResult) -> dict:
     pts = result.points_mm
-    seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+    seg = [math.hypot(b[0] - a[0], b[1] - a[1])
+           for piece in result.pieces_mm for a, b in zip(piece, piece[1:])]
     total = sum(result.lengths_mm.values()) or 1.0
     return {
         "size_mm": [round(result.size[0] * result.mm_per_px, 2),
@@ -479,6 +724,11 @@ def summary(result: EngraveResult) -> dict:
         "row_pitch_mm": result.pitch_mm,
         "angle": result.angle,
         "needle_points": len(pts),
+        "pieces": len(result.pieces_mm),
+        "join": result.join,
+        "background": result.background,
+        "subject_share": (round(float(result.mask.mean()), 3)
+                          if result.mask is not None else 1.0),
         "longest_stitch_mm": round(max(seg), 2) if seg else 0.0,
         "row_share": {k: round(v / total, 3) for k, v in result.lengths_mm.items()},
         "coverage_range": [round(v, 3) for v in row_coverage_bounds(result.pitch_mm)],
