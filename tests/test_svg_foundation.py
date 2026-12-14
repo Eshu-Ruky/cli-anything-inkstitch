@@ -219,3 +219,21 @@ class TestGlyphAndImportFacades:
         for name in ("SPLIT_CORNERS", "MERGE_SATIN_HALVES", "TRIM_PIECES", "FIT_PAST_HOOK",
                      "recognize", "recognize_block", "satin_attrs"):
             assert name in vars(mi), name
+
+
+class TestPlannerFacade:
+    """M-4i: planner/columns.py split into caps.py, checks.py and builtin_tables.py."""
+
+    def test_moved_names_resolve_through_columns(self):
+        from cli_anything_inkstitch.planner import builtin_tables, caps, checks, columns
+        for mod, names in ((caps, ["end_name", "open_ends", "plan_letter_extras", "sewing_runs",
+                                   "check_letter_order", "CAP_DEPTH_MM"]),
+                           (checks, ["check_letter", "ring_overlaps", "sewn_closeups"]),
+                           (builtin_tables, ["BUILTIN", "builtin_strokes"])):
+            for name in names:
+                assert getattr(columns, name) is getattr(mod, name), (mod.__name__, name)
+
+    def test_census_patch_target_stays(self):
+        # regress/census._nudged monkeypatches columns.glyph_outline; it and its callers must stay
+        from cli_anything_inkstitch.planner import columns
+        assert "glyph_outline" in vars(columns)
