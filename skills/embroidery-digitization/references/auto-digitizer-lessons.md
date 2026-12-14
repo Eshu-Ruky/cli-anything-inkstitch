@@ -510,3 +510,14 @@ the reference designs (`docs/evidence/P7-9/`):
 41. **A curve's handles are not its extent** (P1-26f): bounding bezier rails by their control points
     read text-to-satin's letters up to 15 % larger than the same rails as polylines, and a scale
     check comparing the two refused correct output. Flatten before measuring.
+42. **The engine's router can cut a satin wrongly, silently** (P1-26g): auto_satin drops a piece
+    whose rail is under the zigzag spacing (a slanted column tip goes unsewn) and adds scaled rungs
+    that the engine then reads as rails (stitches 1 mm outside the letter). Judge a routed design
+    against its source columns: every rail covered, every piece read with its own rails; repair the
+    pieces, keep the route.
+43. **Write rungs the engine can't mistake** (P1-26g): it picks rails by shapely crossings on its own
+    flattening of the curve. A rung that only touches a curved rail can miss it there, and rungs that
+    cross each other count as rails; either way a short wide piece sews a rung as its edge. Give rung
+    ends margin past the rail and keep rungs apart.
+44. **A tolerance check shows the worst cases, not the fault** (P1-26g): the 5 % drift check refused
+    5 letters; sweeping for the fault itself found 21.

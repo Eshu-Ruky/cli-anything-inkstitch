@@ -190,14 +190,25 @@ from cli_anything_inkstitch.svg.attrs import (  # noqa: E402
 
 
 def _polylines_intersect(a, b) -> bool:
+    """Whether two polylines share a point, touching included: the engine's rail rule counts
+    crossings with shapely's `intersects`, which is true for a rung that ends on a rail or passes
+    through a rail's vertex (a C059 Bold "r" 8 mm rung does; counted as no crossing, the rung read
+    as a rail)."""
     def orient(p, q, r):
         v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
         return 0 if abs(v) < 1e-12 else (1 if v > 0 else -1)
+
+    def on(p, q, r):   # r on segment p-q, given collinear
+        return (min(p[0], q[0]) - 1e-12 <= r[0] <= max(p[0], q[0]) + 1e-12
+                and min(p[1], q[1]) - 1e-12 <= r[1] <= max(p[1], q[1]) + 1e-12)
     for p1, p2 in zip(a, a[1:]):
         for q1, q2 in zip(b, b[1:]):
             o1, o2 = orient(p1, p2, q1), orient(p1, p2, q2)
             o3, o4 = orient(q1, q2, p1), orient(q1, q2, p2)
-            if o1 != o2 and o3 != o4:
+            if o1 != o2 and o3 != o4 and 0 not in (o1, o2, o3, o4):
+                return True
+            if (o1 == 0 and on(p1, p2, q1)) or (o2 == 0 and on(p1, p2, q2)) \
+                    or (o3 == 0 and on(q1, q2, p1)) or (o4 == 0 and on(q1, q2, p2)):
                 return True
     return False
 
@@ -215,7 +226,6 @@ def satin_rails_d(d: str) -> str | None:
     `SatinColumn.rail_indices`: rails are the subpaths that cross more than
     two others (exactly one with three subpaths), else the two longest.
     """
-    import math
     import re
     from cli_anything_inkstitch.artifact.gate import flatten_path
 
@@ -225,7 +235,19 @@ def satin_rails_d(d: str) -> str | None:
     lines = [flatten_path(c) for c in chunks]
     if any(len(pl) < 2 for pl in lines):
         return None
+    return " ".join(chunks[i] for i in sorted(satin_rail_indices(lines)))
+
+
+def satin_rail_indices(lines) -> list[int]:
+    """Which of a satin's flattened subpaths the engine reads as its rails, mirroring
+    lib/elements/satin_column.py `SatinColumn.rail_indices`: with two subpaths, both; with three,
+    the ones crossing exactly one other; else the ones crossing more than two others; and if that
+    doesn't give exactly two, the two longest."""
+    import math
+    lines = [list(pl) for pl in lines]
     n = len(lines)
+    if n <= 2:
+        return list(range(n))
     counts = [sum(_polylines_intersect(lines[i], lines[j]) for j in range(n) if j != i)
               for i in range(n)]
     length = [sum(math.dist(p, q) for p, q in zip(pl, pl[1:])) for pl in lines]
@@ -235,7 +257,7 @@ def satin_rails_d(d: str) -> str | None:
         rails = [i for i in range(n) if counts[i] > 2 and length[i] > 0.1]
     if len(rails) != 2:
         rails = sorted(range(n), key=lambda i: -length[i])[:2]
-    return " ".join(chunks[i] for i in sorted(rails))
+    return rails
 
 
 def art_bbox(tree):

@@ -259,7 +259,9 @@ bottom-up centre-out, `--branch` hidden travel instead of trims),
 fabric), `puff`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
 `break-apart`, `review` (problem list with a numbered picture),
 `density-map`, `digitize-lineart` (line-art raster to verified running
-stitch).
+stitch). Every `auto-satin` run (text-to-satin's routing too) repairs the
+pieces the engine's satin cut gets wrong, a dropped column tip or a rung sewn
+as a rail, and lists them under `route_repair` in the payload.
 
 **validate**: `lint` (physical limits; cap checks when a cap is set),
 `run` (engine troubleshoot, `--strict`), `static` (no binary), `fix`
