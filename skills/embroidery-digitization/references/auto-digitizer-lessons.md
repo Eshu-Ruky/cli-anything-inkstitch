@@ -544,3 +544,9 @@ the reference designs (`docs/evidence/P7-9/`):
     scene (sky above, grass below) is neither, and "remove background" took half the cameraman away.
     Require most of the border (70 %) to be alike before treating it as a surround; silhouettes read
     1.0, scenery 0.57 or less.
+50. **A ball terminal is a satin dot, not a fan** (P1-26h): cut as a stroke, a ball becomes one
+    column whose inner rail is a point in its throat, and every stitch radiates from there (16 drops
+    in 0.5 mm). Sew it the way a digitizer does: rails are the ball's own two halves, stitches
+    parallel across its narrowest direction. Build the dot over the area it must cover (out to the
+    outline, and any gap the stroke left), and check it is round first: a mostly-fanned spine is a
+    stroke, not a ball.

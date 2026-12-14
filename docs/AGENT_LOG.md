@@ -1667,6 +1667,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Follow-up tasks added to ROADMAP: P1-26h (C059 "J" ball planned as a fan onto a one-node rail)
 - Needs Ruky to test on a machine?: no
 
+### P1-26h — C059 "J" ball terminal sewn as a satin dot, not a fan
+- Date / agent: 2026-12-14 / Claude Code (thread "Fix C059 J ball end")
+- Branch / PR: `claude/project-thread-9oara1` / PR #76
+- Status: done
+- What changed: `trace/glyph_columns.py dot_ball_columns` (+ `ball_dot`, `_ball_area`), run last in `plan_text` (`ball_dots=True`) and in `plan_shapes` after the end ease: a column whose fans cover ≥ 0.5 of its long rail is rebuilt as a satin dot over its area grown by the bare glyph pieces touching it; rails are the area's two halves split along the axis square to its narrowest direction. Refused unless round (hull ≥ 0.85, narrowest/widest ≥ 0.5), fan-free, no more satin_sim crossings, no more bare (`joins.BARE_TOL_MM2`). Census ratchet updated (the two "J"s). Lesson 50.
+- How it was verified: whole-letter engine plans before/after (`docs/evidence/P1-26h/images/engine_whole.png`); densest 0.5 mm needle-drop disc checked against the known pivot first (16 drops at the 15 mm throat, 12 at 8 mm), gone after. Plans by eye at both sizes. Census, all 1,612 letters: only C059 "J" 8/15 move, both better, 0 worse; ball survey: no other passing letter qualifies, the DejaVu "s" 15 mm spine (76 % fan) is refused by roundness. tests/test_ball_dots.py incl. an engine differential. Fast suite and full suite (see PR).
+- Lessons / gotchas for future agents: a fan detector's "how much" matters more than "whether": the 19 fanned letters were 18 short pivots and one ball. Rebuild a bad column from the area it must cover (grown to the outline), not from its rails, and the bare gap next to it goes too.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
 ### M-1 — test suite speed: parallel runs, `--fast`, parallel census, font cache
 - Date / agent: 2026-12-13 / Claude Code (thread "Speed up the test suite")
 - Branch / PR: `claude/project-thread-kuexpf` / PR #72
