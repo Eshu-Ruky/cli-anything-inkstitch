@@ -1689,7 +1689,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### P9-2m-a — engraving: bare background, rows without the edge border
 - Date / agent: 2026-12-14 / Claude Code (thread "Finish low-priority item P9-2m")
-- Branch / PR: `claude/project-thread-wj9ktg` / PR #76
+- Branch / PR: `claude/project-thread-wj9ktg` / PR #77
 - Status: done
 - What changed: `trace/engrave.py sew_pieces` (pieces of rows; `sew` kept as the one-line case), `subject_mask` (alpha, else plain surround with a 70 % border-agreement check), `photo engrave --remove-background/--background-tolerance/--join frame|trim`; pieces are separate manual-stitch paths, trimmed apart by the engine's Jump to Trim. Row tone near the outline blurred from the subject alone.
 - How it was verified: whole designs (docs/evidence/P9-2m-a): horse 5 pieces / 4 trims, logo 2 / 1, cameraman refused with a warning (control: scenery is not a surround), astronaut `--join trim` 59 rows / 58 trims, no border; DST longest loose thread ≤ 2.06 mm in all; render vs prediction 0.4-0.8 Delta-E. Tests: masks for alpha / surround / scenery control / light hole inside, every stitch of a piece over the subject, the engine trims every piece (control: default 0 trims).
