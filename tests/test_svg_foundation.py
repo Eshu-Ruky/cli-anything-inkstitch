@@ -156,3 +156,30 @@ class TestFontFacade:
             mod = importlib.import_module(f"cli_anything_inkstitch.commands.{mod_name}")
             for name in names:
                 assert getattr(font, name) is getattr(mod, name), (mod_name, name)
+
+
+class TestDesignModelFacade:
+    """M-4g: artifact/design_model.py was split into design_edit.py and design_route.py."""
+
+    MOVED = {
+        "design_edit": ["apply_edits", "apply_history_step", "_apply_one", "_knife", "_add_element",
+                        "_convert_element", "_convert_via_engine"],
+        "design_route": ["route_plan"],
+    }
+
+    def test_moved_names_resolve_through_design_model(self):
+        import importlib
+
+        from cli_anything_inkstitch.artifact import design_model
+        for mod_name, names in self.MOVED.items():
+            mod = importlib.import_module(f"cli_anything_inkstitch.artifact.{mod_name}")
+            for name in names:
+                assert getattr(design_model, name) is getattr(mod, name), (mod_name, name)
+
+    def test_patched_names_stay_in_design_model(self):
+        # tests monkeypatch these on design_model; moving one would silently stop the patch reaching
+        # the code that calls it
+        from cli_anything_inkstitch.artifact import design_model
+        for name in ("stitch_sequence", "extract_stitch_blocks", "engine_snapshot", "_render_plan",
+                     "_cut_moves"):
+            assert name in vars(design_model), name
