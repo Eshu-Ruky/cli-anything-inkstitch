@@ -86,7 +86,10 @@ jobs:
     # split test was judged on, and the test failed in every container for
     # 7 merges while CI stayed green. This job installs the release CI pins.
     name: pytest (engine, py3.12)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04, which no longer ships libraries the
+    # 3.3.0 bundle links (libxml2.so.2 among them). The suite is known to pass
+    # with this bundle on 24.04 (the dev containers).
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
