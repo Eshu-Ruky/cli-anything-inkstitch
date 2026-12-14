@@ -230,7 +230,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
               search_junctions: bool = True,
               join_seams: bool = True,
               clamp_pinches: bool = True,
-              drop_micro: bool = True) -> list[PlannedLetter]:
+              drop_micro: bool = True,
+              ball_dots: bool = True) -> list[PlannedLetter]:
     """Plan `text` (one line) as satin columns, centred on (0, 0), mm, y up.
 
     height_mm is the font's capital height (the sCapHeight in its OS/2
@@ -254,6 +255,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     drop_micro: an open column shorter than MICRO_MM along its centre (a foot-serif
     fragment at small sizes) is left out where that leaves next to no more bare
     fabric (drop_micro_columns, P1-26e).
+    ball_dots: a column that is mostly fan (a ball terminal: C059 Bold "J") is sewn as a satin dot
+    across the ball instead (dot_ball_columns, P1-26h).
     """
     ac, col = require_planner()
     font_path = with_cap_height(font_path)
@@ -269,7 +272,7 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
                             "a single letter's width comes from its height")
         base = plan_text(font_path, text, height_mm, letter_spacing_pct=0.0,
                          search_junctions=search_junctions, join_seams=join_seams,
-                         clamp_pinches=clamp_pinches, drop_micro=drop_micro)
+                         clamp_pinches=clamp_pinches, drop_micro=drop_micro, ball_dots=ball_dots)
         xs = [p[0] for lt in base for c in lt.contours for p in c]
         letter_spacing_pct = (width_mm - (max(xs) - min(xs))) / gaps / height_mm * 100
     # Layout as the planner's columns.word_columns (advance widths plus spacing, the
@@ -339,6 +342,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = drop_micro_columns(planned)
         if clamp_pinches and planned.ok:
             planned = clamp_letter_pinches(planned)
+        if ball_dots and planned.ok:
+            planned = dot_ball_columns(planned)
         out.append(_shifted(planned, shift))
     return out
 
@@ -648,6 +653,148 @@ def drop_micro_columns(planned: PlannedLetter) -> PlannedLetter:
     check = dict(planned.check)
     check["micro_dropped"] = dropped
     return PlannedLetter(planned.char, cols, planned.contours, planned.ok, check, planned.error)
+
+
+# Ball terminals (P1-26h). The planner cuts a ball terminal (C059 Bold "J": the round end of its hook)
+# as a stroke whose inner rail is a short arc in the ball's throat and whose outer rail runs all the
+# way round the ball: one column that is almost all fan (column_checks.fans: 6.3 mm of outer rail over
+# 0.2 mm of inner at 15 mm). Sewn as written, every stitch radiates from the throat, so thread piles
+# there and the outer edge gets long, sparse spokes. A digitizer sews a ball as a satin dot: rails are
+# the ball's own two halves, split at its ends along the axis, and the stitches run parallel across it.
+# So a column whose fans cover at least BALL_FAN_SHARE of its long rail is rebuilt that way over its
+# area (its rung-to-rung quads) grown by the bare glyph pieces touching it (_ball_area: the slivers
+# out to the round outline, and the gap the planner left under the ball), the stitches square to the
+# ball's narrowest direction (shortest stitches). Kept only if the area stays convex enough for both halves to run one way along the axis,
+# the dot has no fan, sews no more top-layer crossings (satin_sim) and leaves no more than
+# joins.BARE_TOL_MM2 more of the glyph bare. A fan inside an ordinary stroke (a pivot over a short
+# stretch of an "S") is below the share and is left alone.
+BALL_FAN_SHARE = 0.5      # fans cover at least this share of the column's long rail
+BALL_STEP_MM = 0.3        # pair spacing along the dot's axis (keeps the round rails round when fitted)
+BALL_TIP_INSET_MM = 0.05  # the first and last pairs stop this short of the dot's ends (no 0-width rung)
+BALL_HULL_MIN = 0.85      # the area / its convex hull: a ball, not a hook
+BALL_ROUND_MIN = 0.5      # narrowest / widest extent: a ball, not a stroke (C059 "J" ball 0.69-0.70;
+                          # DejaVu Sans Bold "s" 15 mm spine, also mostly fan, 0.26)
+
+
+def ball_dot(c: PlannedColumn, step_mm: float = BALL_STEP_MM, area=None) -> PlannedColumn | None:
+    """The satin dot covering column c's area (or `area`, a shapely polygon): rails are its outline split at its two ends
+    along the axis square to its narrowest direction, pairs every ~step_mm along that axis, both rails
+    running from the same end. None if the area isn't one polygon or an outline half doubles back
+    along the axis, or the area is a stroke rather than a ball (BALL_HULL_MIN, BALL_ROUND_MIN)."""
+    import numpy as np
+
+    shape = column_shape(c) if area is None else area
+    if shape.geom_type != "Polygon" or shape.is_empty or shape.convex_hull.area <= 0:
+        return None
+    if shape.area / shape.convex_hull.area < BALL_HULL_MIN:
+        return None
+    ring = np.array(shape.simplify(0.01).exterior.coords)[:-1]
+    if len(ring) < 4:
+        return None
+    # the narrowest direction, by whole degrees (the rungs run along it); a tie keeps the first angle
+    best, widest = None, 0.0
+    for deg in range(180):
+        a = math.radians(deg)
+        p = ring @ np.array([math.cos(a), math.sin(a)])
+        w = float(p.max() - p.min())
+        widest = max(widest, w)
+        if best is None or w < best[0] - 1e-9:
+            best = (w, a)
+    if best[0] < BALL_ROUND_MIN * widest:
+        return None
+    v = np.array([math.cos(best[1]), math.sin(best[1])])
+    u = np.array([-v[1], v[0]])
+    t = ring @ u
+    i0, i1, n = int(t.argmin()), int(t.argmax()), len(ring)
+    halves = ([ring[(i0 + k) % n] for k in range((i1 - i0) % n + 1)],
+              [ring[(i0 - k) % n] for k in range((i0 - i1) % n + 1)])
+    t0, t1 = float(t[i0]) + BALL_TIP_INSET_MM, float(t[i1]) - BALL_TIP_INSET_MM
+    if t1 <= t0:
+        return None
+    m = max(2, int(round((t1 - t0) / step_mm)))
+    ts = [t0 + (t1 - t0) * k / m for k in range(m + 1)]
+    rails = []
+    for half in halves:
+        P = np.array(half)
+        q = P @ u
+        if np.any(np.diff(q) < -1e-6):          # doubles back along the axis
+            return None
+        pts = []
+        for tt in ts:
+            j = int(np.searchsorted(q, tt))
+            j = min(max(j, 1), len(q) - 1)
+            f = (tt - q[j - 1]) / max(q[j] - q[j - 1], 1e-12)
+            p = P[j - 1] + f * (P[j] - P[j - 1])
+            pts.append((float(p[0]), float(p[1])))
+        rails.append(pts)
+    return PlannedColumn(left=rails[0], right=rails[1], closed=False)
+
+
+def _fan_share(c: PlannedColumn) -> float:
+    from cli_anything_inkstitch.trace import column_checks as cc
+
+    pairs = list(zip(c.left, c.right))
+    longest = max(sum(math.dist(a, b) for a, b in zip(r, r[1:])) for r in (c.left, c.right))
+    return sum(f["long_mm"] for f in cc.fans(pairs)) / longest if longest > 0 else 0.0
+
+
+def _ball_area(outline, cols, k, _poly, unary_union):
+    """Column k's area grown by the bare pieces of the glyph that touch it: the slivers between its
+    rung-to-rung chords and the round outline, and the gap the planner left between the ball and the
+    stroke it ends (C059 Bold "J" 15 mm: 1.67 mm2 under the ball, there before the dot too). The dot
+    then runs its rails on the outline itself and butts the next column's end."""
+    ball = column_shape(cols[k])
+    others = unary_union([_poly(c) for j, c in enumerate(cols) if j != k])
+    rest = outline.difference(others).difference(ball)
+    add = [p for p in getattr(rest, "geoms", [rest]) if p.area > 1e-4 and p.distance(ball) < 0.02]
+    grown = unary_union([ball] + add).buffer(0.01).buffer(-0.01)
+    return grown if grown.geom_type == "Polygon" else None
+
+
+def dot_ball_columns(planned: PlannedLetter) -> PlannedLetter:
+    """Rebuild each open column that is mostly fan (a ball terminal, BALL_FAN_SHARE) as a satin dot
+    (ball_dot) over its grown area (_ball_area), or its own area if the grown one won't do, kept only if it has no fan, sews no more top-layer crossings (satin_sim) and leaves at
+    most joins.BARE_TOL_MM2 more bare. Lists them in check["ball_dots"] as [column, fan share]."""
+    from cli_anything_inkstitch.trace import column_checks as cc
+    from cli_anything_inkstitch.trace import satin_sim
+    from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, _bare, _outline
+
+    cand = [k for k, c in enumerate(planned.columns)
+            if not c.closed and len(c.left) >= 3 and _fan_share(c) >= BALL_FAN_SHARE]
+    if not cand:
+        return planned
+    outline = _outline(planned.contours)
+    if outline is None:
+        return planned
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.trace.joins import _poly
+
+    done = []
+    for k in cand:
+        c = planned.columns[k]
+        base = _bare(outline, planned.columns)
+        best = None
+        for area in (_ball_area(outline, planned.columns, k, _poly, unary_union), None):
+            d = ball_dot(c, area=area)
+            if d is None or cc.fans(list(zip(d.left, d.right))):
+                continue
+            if satin_sim.column_crossings(d) > satin_sim.column_crossings(c):
+                continue
+            trial = list(planned.columns)
+            trial[k] = d
+            bare = _bare(outline, trial)
+            if bare > base + BARE_TOL_MM2:
+                continue
+            best = d
+            break
+        if best is None:
+            continue
+        done.append([k, round(_fan_share(c), 2)])
+        planned.columns[k] = best
+    if done:
+        planned.check["ball_dots"] = done
+    return planned
 
 
 def clamp_letter_pinches(planned: PlannedLetter) -> PlannedLetter:
@@ -1026,6 +1173,9 @@ def plan_shapes(shapes: list[tuple[str, list]], one_column: bool = True,
             planned = ease_letter_ends(planned, keep_mm=None if not tidy_joins_on else
                                        (KEEP_MM if keep is None else float(keep)),
                                        end_style=end_style)
+        if do_ease and planned.ok:
+            # a ball terminal planned as a fan sews as a satin dot (P1-26h); hand-placed rungs are left
+            planned = dot_ball_columns(planned)
         thin = thin_column_warnings(planned)
         if thin:
             planned.check["thin_columns"] = thin

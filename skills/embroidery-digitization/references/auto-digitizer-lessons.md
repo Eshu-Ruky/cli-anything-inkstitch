@@ -536,3 +536,9 @@ the reference designs (`docs/evidence/P7-9/`):
     `stroke_method="manual_stitch"` sews every node of the path; locks are off unless
     `force_lock_stitches`. Prove the attribute is read by a stitch the default would change: a running
     stitch keeps a zigzag's corners, so the difference shows only on a run longer than its 2.5 mm.
+48. **A ball terminal is a satin dot, not a fan** (P1-26h): cut as a stroke, a ball becomes one
+    column whose inner rail is a point in its throat, and every stitch radiates from there (16 drops
+    in 0.5 mm). Sew it the way a digitizer does: rails are the ball's own two halves, stitches
+    parallel across its narrowest direction. Build the dot over the area it must cover (out to the
+    outline, and any gap the stroke left), and check it is round first: a mostly-fanned spine is a
+    stroke, not a ball.
