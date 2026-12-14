@@ -168,6 +168,8 @@ src/cli_anything_inkstitch/
         needle_path.py      # thread path per colour block from a machine file; DST split
                             # stitches (jump + stitch) labelled "split", not travel
         coverage.py         # thread coverage of the art (preview density)
+        machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds
+                            # the replan check + engine pipeline (re-exported)
     font_format/            # Pure logic: Ink/Stitch font directory format (no Click)
         svg_build.py        # →.svg building/loading/saving, guides, path x-range helpers
         metadata.py         # font.json load/save/defaults
@@ -177,7 +179,8 @@ src/cli_anything_inkstitch/
         units.py            # document scale (engine get_viewbox_transform mirror), bake_transforms,
                             # satin_rail_indices
         attrs.py            # engine_bool: booleans as get_boolean_param reads them
-    trace/                  # image/glyph → stitchable geometry (glyph_columns, satinize, rungs,
+    trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
+                            # glyph_svg/glyph_route, satinize, rungs,
                             # image_import, photo_stitch, engrave, lineart)
     planner/                # satin column planning for lettering (columns, autostrokes, art_columns)
     regress/                # letter census + regression harness (developer tool)

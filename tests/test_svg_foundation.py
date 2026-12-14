@@ -183,3 +183,39 @@ class TestDesignModelFacade:
         for name in ("stitch_sequence", "extract_stitch_blocks", "engine_snapshot", "_render_plan",
                      "_cut_moves"):
             assert name in vars(design_model), name
+
+
+class TestGlyphAndImportFacades:
+    """M-4h: glyph_columns.py and machine_import.py split behind re-export facades."""
+
+    MOVED = {
+        ("trace", "glyph_columns"): {
+            "glyph_svg": ["make_transform", "satin_d", "satin_d_curves", "fill_ds"],
+            "glyph_route": ["route_walk", "plan_one_pass", "route_order", "exposed_hops",
+                            "exposed_travel_mm", "column_ends", "centre_line"],
+        },
+        ("embroidery", "machine_import"): {
+            "machine_replan": ["compare_blocks", "set_file_origin", "thread_colors",
+                               "run_engine_import", "import_machine_file", "replan_check"],
+        },
+    }
+
+    def test_moved_names_resolve_through_the_source(self):
+        import importlib
+
+        for (pkg, src_name), groups in self.MOVED.items():
+            src = importlib.import_module(f"cli_anything_inkstitch.{pkg}.{src_name}")
+            for mod_name, names in groups.items():
+                mod = importlib.import_module(f"cli_anything_inkstitch.{pkg}.{mod_name}")
+                for name in names:
+                    assert getattr(src, name) is getattr(mod, name), (mod_name, name)
+
+    def test_patched_names_stay_in_the_source(self):
+        # tests monkeypatch these on the source module; moving one (or a function reading it)
+        # would silently stop the patch reaching the code
+        from cli_anything_inkstitch.embroidery import machine_import as mi
+        from cli_anything_inkstitch.trace import glyph_columns as gc
+        assert "dot_ball_columns" in vars(gc)
+        for name in ("SPLIT_CORNERS", "MERGE_SATIN_HALVES", "TRIM_PIECES", "FIT_PAST_HOOK",
+                     "recognize", "recognize_block", "satin_attrs"):
+            assert name in vars(mi), name
