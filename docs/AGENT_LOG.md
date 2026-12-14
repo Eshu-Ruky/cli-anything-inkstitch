@@ -1756,3 +1756,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a "fallback" of hand-written engine facts is still a hand-written list (rule 2); building it from the shipped mined table made it identical and two-thirds shorter.
 - Follow-up tasks added to ROADMAP: M-4d
 - Needs Ruky to test on a machine?: no
+
+### M-4e — B7 split of commands/tools.py behind a re-export facade
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #85
+- Status: done (M-4d lists the other large files)
+- What changed: see ROADMAP M-4e.
+- How it was verified: `tests/test_svg_foundation.py::TestToolsFacade` (every command still registered, moved names still importable from `commands.tools`), fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: a name a test monkeypatches on a module (`tools_mod.require`) must stay in that module, and so must every function that calls it, or the patch silently stops reaching the code. The split modules import staying names from `tools` at module level, so `tools` must import them at its very end.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
