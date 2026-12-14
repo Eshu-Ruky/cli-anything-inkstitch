@@ -17,6 +17,10 @@ import pytest
 from cli_anything_inkstitch import binary
 from cli_anything_inkstitch.errors import BinaryError
 
+# the warm worker listens on a unix socket (binary.py _warm_call); Windows has none
+pytestmark = pytest.mark.skipif(not hasattr(socket, "AF_UNIX"),
+                                reason="warm worker is unix-socket only")
+
 
 def _serve_once(path, frame):
     s = socket.socket(socket.AF_UNIX)

@@ -199,7 +199,7 @@ def test_machine_files_are_read_in_one_place():
     engine_output.read_machine_file."""
     import re
     src = Path(__file__).parent.parent / "src" / "cli_anything_inkstitch"
-    hits = [str(p.relative_to(src)) for p in src.rglob("*.py")
+    hits = [p.relative_to(src).as_posix() for p in src.rglob("*.py")
             if re.search(r"\b(pe|pyembroidery)\.read\(", p.read_text(encoding="utf-8"))]
     # planner/ is self-contained by contract and keeps a pinned copy
     assert sorted(hits) == ["engine_output.py", "planner/columns.py"], hits
