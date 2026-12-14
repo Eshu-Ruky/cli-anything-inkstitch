@@ -135,7 +135,8 @@ def _first_float(v) -> float:
 
 
 def _true(v) -> bool:
-    return str(v or "").lower() in ("true", "1", "yes")
+    from cli_anything_inkstitch.svg.attrs import engine_bool
+    return engine_bool(v)
 
 
 def text_findings(root, design: dict, scale: float, uu_per_mm: float, ctx: dict,

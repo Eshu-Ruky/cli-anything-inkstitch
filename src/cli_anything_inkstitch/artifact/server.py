@@ -761,19 +761,29 @@ class ArtifactHandler(BaseHTTPRequestHandler):
             return
         import json as _json
         from pathlib import Path as _Path
+        from types import SimpleNamespace
         from cli_anything_inkstitch.artifact.design_model import engine_snapshot
-        from cli_anything_inkstitch.binary import run_extension
+        from cli_anything_inkstitch.binary import run_extension_full
+        from cli_anything_inkstitch.engine_output import EngineOutputError, check_machine_file
+        from cli_anything_inkstitch.export_knockout import engine_svg
         data = _json.loads(_Path(session["file"]).read_text())
         fmt = (query.get("format") or [None])[0] \
             or (data.get("session") or {}).get("machine_target") or "dst"
         # a consistent copy taken under the project lock — reading the live
-        # file could catch an edit's save half-written
+        # file could catch an edit's save half-written; then the same file
+        # `export file` hands the engine (the automatic fill knockout, on by
+        # default there) and the same output check: the engine exits 0 on
+        # errors (engine_output.py), so an empty or stitchless file was served
         with engine_snapshot(session["file"]) as (binary, path):
-            payload = run_extension(binary, "output", path,
-                                    args={"format": fmt}, ids=[],
-                                    capture_stdout=True)
-        if not payload:
-            self._json({"error": "engine produced no output"}, 500)
+            snap = SimpleNamespace(svg_path=path, session=data.get("session") or {})
+            with engine_svg(snap, True) as (svg, _ko):
+                payload, stderr = run_extension_full(binary, "output", svg,
+                                                     args={"format": fmt}, ids=[],
+                                                     capture_stdout=True)
+        try:
+            check_machine_file(payload, fmt, stderr)
+        except EngineOutputError as e:
+            self._json({"error": str(e)}, 500)
             return
         name = _Path(data["svg_path"]).stem + "." + fmt
         self.send_response(200)

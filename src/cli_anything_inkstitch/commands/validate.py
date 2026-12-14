@@ -14,7 +14,6 @@ from cli_anything_inkstitch.schema.validate import range_warnings, validate_para
 from cli_anything_inkstitch.svg.attrs import INKSTITCH_PREFIX
 from cli_anything_inkstitch.svg.document import all_addressable_elements
 from cli_anything_inkstitch.svg.elements import classify, warnings_for_element
-from cli_anything_inkstitch.svg.geometry import PIXELS_PER_MM
 from cli_anything_inkstitch.svg.validation import parse_validation_layer
 
 
@@ -263,7 +262,6 @@ def fix(ctx, project_path, auto, strict):
     `cleanup` extension. Everything else is reported as manual with a
     one-line suggestion drawn from inkstitch's own `steps_to_solve`.
     """
-    from cli_anything_inkstitch.svg.attrs import ensure_inkstitch_namespace
     from cli_anything_inkstitch.svg.document import save_svg
 
     with open_project(ctx, project_path, mutate=False) as (proj, _tree):
@@ -297,12 +295,24 @@ def fix(ctx, project_path, auto, strict):
             cleanup_stdout = run_extension(binary, "cleanup", proj.svg_path,
                                            capture_stdout=True)
             if cleanup_stdout:
-                new_tree = etree.ElementTree(etree.fromstring(cleanup_stdout))
-                ensure_inkstitch_namespace(new_tree)
-                proj.svg_sha256 = save_svg(new_tree, proj.svg_path)
-                proj.save()
+                # take only the elements Cleanup removed (embroidery/simplify.py
+                # apply_engine_removals), never its whole document: swapping
+                # that in skipped the transform bake and drift check every
+                # other engine tool gets, rewrote <metadata>, and left no undo
+                from cli_anything_inkstitch.embroidery.simplify import apply_engine_removals
+                from cli_anything_inkstitch.history import document_replace, make_entry, push
+                before_xml = etree.tostring(_tree.getroot()).decode("utf-8")
+                removed = apply_engine_removals(_tree, cleanup_stdout)
+                after_xml = etree.tostring(_tree.getroot()).decode("utf-8")
+                if after_xml != before_xml:
+                    push(proj.history, make_entry(
+                        command="validate fix --auto (cleanup)",
+                        patch=document_replace(before_xml, after_xml)))
+                    proj.svg_sha256 = save_svg(_tree, proj.svg_path)
+                    proj.save()
                 applied.append({"tool": "cleanup",
-                                "addresses": sorted({i["name"] for i in auto_issues})})
+                                "addresses": sorted({i["name"] for i in auto_issues}),
+                                **({"removed": removed} if removed else {})})
                 after = parse_validation_layer(
                     run_extension(binary, "troubleshoot", proj.svg_path,
                                   capture_stdout=True) or b""

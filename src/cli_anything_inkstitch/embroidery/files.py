@@ -169,11 +169,12 @@ def _find_embroidery_files(source_dir: Path, pick_ext: str | None = None) -> lis
 def _read_embroidery(path: Path):
     """Read any supported embroidery file via pyembroidery."""
     try:
-        import pyembroidery
+        import pyembroidery  # noqa: F401 - availability check
     except ImportError:
         raise UserError("pyembroidery is required — install it with: pip install pyembroidery")
 
-    pattern = pyembroidery.read(str(path))
+    from cli_anything_inkstitch.embroidery.needle_path import read_pattern
+    pattern = read_pattern(str(path))  # JEF needs read settings (engine_output.JEF_READ_SETTINGS)
     if pattern is None:
         raise UserError(f"could not read embroidery file: {path}")
     return pattern

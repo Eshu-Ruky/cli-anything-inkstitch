@@ -23,7 +23,6 @@ point — do not wire this straight into fill_to_satin.
 from __future__ import annotations
 
 import math
-import re
 
 from cli_anything_inkstitch.trace.satinize import (
     distance_transform,
@@ -56,7 +55,6 @@ def unrunged_fills(tree, ids: list[str]) -> list[str]:
     desktop (invisible to a headless caller) and skips them — so callers
     must refuse the selection BEFORE invoking the engine.
     """
-    from lxml import etree as _etree
     by_id = {e.get("id"): e for e in tree.getroot().iter() if e.get("id")}
     fills, strokes = [], []
     for i in ids:
@@ -83,10 +81,10 @@ def unrunged_fills(tree, ids: list[str]) -> list[str]:
 
 
 def _flatten_subpaths(d: str, per_curve: int = 16):
-    import re
     from cli_anything_inkstitch.artifact.gate import flatten_path
     rings = []
-    for chunk in [c for c in re.split(r"(?=[Mm])", (d or "").strip()) if c.strip()]:
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    for chunk in split_subpaths(d):
         pts = flatten_path(chunk, per_curve=per_curve)
         clean = [pts[0]] if pts else []
         for p in pts[1:]:
@@ -510,7 +508,8 @@ def pair_unpaired_rails(d: str, units_per_mm: float, **kw) -> tuple[str, int]:
     Returns (d, rungs added)."""
     from cli_anything_inkstitch.artifact.gate import flatten_path, rail_node_count
 
-    subs = [x.strip() for x in re.split(r"(?=[Mm])", d or "") if x.strip()]
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    subs = split_subpaths(d)
     if len(subs) != 2 or rail_node_count(subs[0]) == rail_node_count(subs[1]):
         return d, 0
     a, b = flatten_path(subs[0]), flatten_path(subs[1])

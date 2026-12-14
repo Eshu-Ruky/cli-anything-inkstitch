@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import click
-from lxml import etree
 
 from cli_anything_inkstitch.commands._helpers import open_project
 from cli_anything_inkstitch.errors import UserError
@@ -213,15 +212,8 @@ def _set_session_keys(proj, desired: dict, tree=None) -> None:
             proj.session.pop(k, None)
         else:
             proj.session[k] = v
-        if k == "thread_palette" and tree is not None:
-            # set-palette writes both session AND <metadata>/<inkstitch:thread-palette>;
-            # keep them in sync through undo/redo (None removes the metadata key).
-            from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
-            set_inkstitch_metadata(tree, "thread-palette", v)
-        if k in ("collapse_len_mm", "min_stitch_len_mm") and tree is not None:
-            # the engine reads these from <metadata> (lib/extensions/output.py
-            # self.metadata[...]); undo must take them out of the SVG too,
-            # not only the session (set-collapse-len, set-min-stitch-len,
-            # set-machine record them as session diffs)
-            from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
-            set_inkstitch_metadata(tree, k, v)
+    # keys the engine reads from <metadata> move with the session (history.py
+    # ENGINE_METADATA_KEYS: set-palette, set-collapse-len, set-min-stitch-len,
+    # set-machine record them as session diffs)
+    from cli_anything_inkstitch.history import apply_metadata_to_tree
+    apply_metadata_to_tree(tree, desired)

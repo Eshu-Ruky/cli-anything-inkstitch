@@ -39,6 +39,21 @@ def wanted(knockout: str, overlay: bool) -> bool:
     return knockout == "true" and not overlay
 
 
+def apply_knockouts(tree, session: dict) -> dict:
+    """The automatic fill knockout, applied to `tree` in place (the copy that
+    goes to the engine; never the design). Every path that hands the engine a
+    design for a machine file uses it: `export file/zip/worksheet` through
+    engine_svg, and `colorway export` and `multihoop` on their own copies,
+    which used to skip it and sewed fills under fills."""
+    from cli_anything_inkstitch.commands.tools import FABRICS
+    from cli_anything_inkstitch.embroidery.overlap import export_knockouts
+    name = (((session or {}).get("context") or {}).get("fabric")) or "standard"
+    fabric = FABRICS.get(name, FABRICS["standard"])
+    report = export_knockouts(tree.getroot(), fabric)
+    report["fabric"] = name if name in FABRICS else "standard"
+    return report
+
+
 @contextmanager
 def engine_svg(proj, enabled: bool):
     """Yield (path to hand the engine, report). The report is None when off,
@@ -47,13 +62,8 @@ def engine_svg(proj, enabled: bool):
     if not enabled or not proj.svg_path:
         yield proj.svg_path, None
         return
-    from cli_anything_inkstitch.commands.tools import FABRICS
-    from cli_anything_inkstitch.embroidery.overlap import export_knockouts
-    name = ((proj.session.get("context") or {}).get("fabric")) or "standard"
-    fabric = FABRICS.get(name, FABRICS["standard"])
     tree = etree.parse(proj.svg_path)
-    report = export_knockouts(tree.getroot(), fabric)
-    report["fabric"] = name if name in FABRICS else "standard"
+    report = apply_knockouts(tree, proj.session)
     if not report["changes"]:
         yield proj.svg_path, report
         return

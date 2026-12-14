@@ -28,6 +28,7 @@ scale factor, and the tool wrappers refuse the output instead of saving it.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import re
 
@@ -86,7 +87,13 @@ def document_scale(root) -> tuple[float, float] | None:
     h_px = parse_doc_length_px(root.get("height"))
     if w_px is None or h_px is None:
         return None
-    return w_px / vb_w, h_px / vb_h
+    sx, sy = w_px / vb_w, h_px / vb_h
+    # get_viewbox_transform's aspect rule: uniform unless preserveAspectRatio
+    # is "none" (min for meet, the default; max for slice)
+    par = root.get("preserveAspectRatio", "xMidYMid meet")
+    if par != "none":
+        sx = sy = max(sx, sy) if "slice" in par else min(sx, sy)
+    return sx, sy
 
 
 def unit_scale_warning(root, tolerance: float = 0.01) -> str | None:
@@ -182,7 +189,6 @@ _ART_TAGS = {"path", "rect", "circle", "ellipse", "line", "polygon", "polyline"}
 # shared with svg/document.py enumeration — see svg/attrs.py for the
 # engine citations behind both exclusions
 from cli_anything_inkstitch.svg.attrs import (  # noqa: E402
-    NONRENDERED_CONTAINERS as _NONRENDERED,
     in_nonrendered_container,
     is_command_connector,
 )
@@ -226,12 +232,12 @@ def satin_rails_d(d: str) -> str | None:
     `SatinColumn.rail_indices`: rails are the subpaths that cross more than
     two others (exactly one with three subpaths), else the two longest.
     """
-    import re
     from cli_anything_inkstitch.artifact.gate import flatten_path
 
-    chunks = [c for c in re.split(r"(?=[Mm])", (d or "").strip()) if c.strip()]
-    if len(chunks) <= 2 or any(c.lstrip()[0] == "m" for c in chunks):
-        return None   # no rungs (or relative subpaths we don't re-anchor)
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    chunks = split_subpaths(d)
+    if len(chunks) <= 2:
+        return None   # no rungs
     lines = [flatten_path(c) for c in chunks]
     if any(len(pl) < 2 for pl in lines):
         return None
@@ -242,7 +248,14 @@ def satin_rail_indices(lines) -> list[int]:
     """Which of a satin's flattened subpaths the engine reads as its rails, mirroring
     lib/elements/satin_column.py `SatinColumn.rail_indices`: with two subpaths, both; with three,
     the ones crossing exactly one other; else the ones crossing more than two others; and if that
-    doesn't give exactly two, the two longest."""
+    doesn't give exactly two, the two longest.
+
+    Returned in INDEX order, because that is the order the engine sews them
+    in: ``SatinColumn.rails`` takes ``[subpath for i, subpath in
+    enumerate(filtered_subpaths) if i in rail_indices]``, so rail 0 (which
+    sets the sewing direction) is the lower index whatever order
+    rail_indices listed them in. The two-longest fallback used to come back
+    longest first, which swapped the rails of a '#'-shaped satin."""
     import math
     lines = [list(pl) for pl in lines]
     n = len(lines)
@@ -257,7 +270,7 @@ def satin_rail_indices(lines) -> list[int]:
         rails = [i for i in range(n) if counts[i] > 2 and length[i] > 0.1]
     if len(rails) != 2:
         rails = sorted(range(n), key=lambda i: -length[i])[:2]
-    return rails
+    return sorted(rails)
 
 
 def art_bbox(tree):
@@ -290,7 +303,7 @@ def art_bbox(tree):
         if in_nonrendered_container(elem):
             continue
         rails = None
-        if (elem.get("{http://inkstitch.org/namespace}satin_column") or "").lower() == "true":
+        if engine_bool(elem.get("{http://inkstitch.org/namespace}satin_column")):
             rails = satin_rails_d(elem.get("d") or "")
         d = rails if rails is not None else (
             elem.get("d") if _etree.QName(elem.tag).localname == "path" else None)

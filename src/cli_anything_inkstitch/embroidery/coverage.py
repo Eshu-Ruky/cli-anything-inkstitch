@@ -48,7 +48,7 @@ def _fill_area(d: str):
 
 
 def _satin_area(d: str):
-    from shapely.geometry import LineString, Polygon
+    from shapely.geometry import Polygon
 
     from cli_anything_inkstitch.artifact.design_model import split_subpaths
     from cli_anything_inkstitch.artifact.gate import flatten_path
@@ -56,7 +56,12 @@ def _satin_area(d: str):
     subs = [s for s in subs if len(s) >= 2]
     if len(subs) < 2:
         return None
-    a, b = sorted(subs, key=lambda p: LineString(p).length, reverse=True)[:2]
+    # the rails the engine reads (svg/units.py satin_rail_indices mirrors
+    # lib/elements/satin_column.py rail_indices): the "two longest" took a
+    # long rung (a short column's crossbar) for a rail
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
+    i, j = sorted(satin_rail_indices(subs))[:2]
+    a, b = subs[i], subs[j]
     if math.dist(a[0], a[-1]) < 1e-3 and math.dist(b[0], b[-1]) < 1e-3:
         return Polygon(a).buffer(0).symmetric_difference(Polygon(b).buffer(0))
     if math.dist(a[0], b[0]) + math.dist(a[-1], b[-1]) > math.dist(a[0], b[-1]) + math.dist(a[-1], b[0]):

@@ -20,7 +20,7 @@ import re
 
 LONG_STITCH_MM = 8.0
 
-_NUM = re.compile(r"-?\d+(?:\.\d+)?(?:e-?\d+)?")
+_NUM = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 
 
 def satin_pairs(d: str, step: float | None = None):
@@ -34,7 +34,8 @@ def satin_pairs(d: str, step: float | None = None):
       fills between rungs (lib/elements/satin_column.py: each rail section between two rungs is
       walked in proportion), at most ``step`` user units apart (default: 1/40 of the rail).
     None for any other layout."""
-    subs = [s for s in re.split(r"(?=[Mm])", d) if s.strip()]
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    subs = split_subpaths(d)
     if len(subs) == 2 and not re.search(r"[CcQqSsTtAaHhVvZz]", d):
         rails = []
         for s in subs:

@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import click
-from lxml import etree
 
 from cli_anything_inkstitch.errors import ProjectError, UserError
 from cli_anything_inkstitch.history import push as push_history

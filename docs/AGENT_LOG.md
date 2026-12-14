@@ -1716,3 +1716,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: lessons 48-49. Main CI after #75: green.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: optional (Ruky's sew-out notes on pull compensation are in recipes.md)
+
+### M-3 — refinement review bug fixes
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #81
+- Status: done (architecture follow-ups are M-4)
+- What changed: see ROADMAP M-3. New shared pieces: `svg/path.py` (subpath splitter), `svg/attrs.engine_bool`, `svg/document.collapse_len_mm`, `history.ENGINE_METADATA_KEYS`, `engine_output.read_machine_file`, `export_knockout.apply_knockouts`, `schema/engine_commands.json` (written by `schema extract --write-clamp-table`). Warm-worker frame now carries stderr + exit code (old clients still read it).
+- How it was verified: `tests/test_review_fixes.py`, `tests/test_svg_path.py`, `tests/test_warm_protocol.py` plus additions in test_tools_guard, test_validate_fix, test_artifact_server, test_export_knockout; each new test was run against main's code and failed there. Full suite with the engine in the container.
+- Lessons / gotchas for future agents: one engine fact copied into N readers drifts silently; when fixing one copy, grep for the idiom (`(?=[Mm])`, `.lower() == "true"`, `pe.read(`, `width="…mm"`) and fix them all, then pin with a test that greps. Check a review's claim about the engine against the engine source before "fixing" it (A3).
+- Follow-up tasks added to ROADMAP: M-4
+- Needs Ruky to test on a machine?: no

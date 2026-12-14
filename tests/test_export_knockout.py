@@ -130,3 +130,36 @@ class TestEngine:
             return max(xs) - min(xs)
         assert first_block_x(tmp_path / "off.dst") == pytest.approx(30, abs=0.6)
         assert first_block_x(tmp_path / "on.dst") == pytest.approx(20.5, abs=0.6)
+
+
+class TestEveryExportPathKnocksOut:
+    """`colorway export` and `multihoop split --format` handed the engine the
+    design without the knockout `export file` applies (fills sewn under
+    fills). They now go through export_knockout.apply_knockouts."""
+
+    def test_multihoop_export_sews_the_knocked_out_copy(self, tmp_path, monkeypatch):
+        import io
+
+        import pyembroidery
+
+        from cli_anything_inkstitch import binary as B
+        from cli_anything_inkstitch.commands import multihoop as mh_cmd
+        svg = tmp_path / "hoop_0.svg"
+        svg.write_bytes(etree.tostring(_svg(EDGE)))
+        original = svg.read_bytes()
+        seen = {}
+
+        def full(_b, ext, path, **k):
+            seen["doc"] = etree.parse(path).getroot()
+            pat = pyembroidery.EmbPattern()
+            for x in (0, 10):
+                pat.add_stitch_absolute(pyembroidery.STITCH, x, 0)
+            buf = io.BytesIO()
+            pyembroidery.write_dst(pat, buf)
+            return buf.getvalue(), ""
+        monkeypatch.setattr(B, "run_extension_full", full)
+        mh_cmd._export("/fake", str(svg), "dst", 100, 100, session={})
+        assert _area_mm2(seen["doc"], "under") == pytest.approx(20.5 * 20, abs=0.5)
+        assert svg.read_bytes() == original          # the hooping file stays as cut
+        mh_cmd._export("/fake", str(svg), "dst", 100, 100, session=None)   # --overlay
+        assert _area_mm2(seen["doc"], "under") == pytest.approx(30 * 20, abs=0.5)

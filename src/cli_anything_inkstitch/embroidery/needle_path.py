@@ -51,23 +51,27 @@ def split_limit_mm(fmt: str) -> float:
 
 
 def read_pattern(path: str):
-    import pyembroidery as pe
-
-    from cli_anything_inkstitch.engine_output import JEF_READ_SETTINGS
-    ext = str(path).rsplit(".", 1)[-1].lower()
-    return pe.read(str(path), JEF_READ_SETTINGS if ext == "jef" else None)
+    """engine_output.read_machine_file (format read settings included)."""
+    from cli_anything_inkstitch.engine_output import read_machine_file
+    return read_machine_file(path)
 
 
 def thread_blocks(pattern, fmt: str) -> list[dict]:
     """[{color, segments: [((x0, y0), (x1, y1), kind)]}] in mm, one per colour block.
 
     kind is "stitch", "split", "travel" or "jump" (see module doc).
+
+    Blocks are cut exactly as worksheet.machine_summary cuts them (a block is
+    kept when it holds a STITCH record; COLOR_CHANGE / NEEDLE_SET start a new
+    one only after stitching), because the worksheet zips the two lists by
+    index: a one-stitch block (no segment) used to be dropped here and kept
+    there, shifting every later colour.
     """
     import pyembroidery as pe
 
     limit = split_limit_mm(fmt)
     colors = [t.hex_color() for t in pattern.threadlist]
-    blocks = [{"segments": []}]
+    blocks = [{"segments": [], "_n": 0}]
     last = None          # last needle drop while the thread is uncut
     frame = None         # frame position
     jumped = False
@@ -87,6 +91,7 @@ def thread_blocks(pattern, fmt: str) -> list[dict]:
             elif frame is not None and frame != p:
                 blocks[-1]["segments"].append((frame, p, "jump"))
             last, frame, jumped, pending = p, p, False, []
+            blocks[-1]["_n"] += 1
         elif cmd == pe.JUMP:
             if frame is not None and frame != p:
                 if last is None:
@@ -100,12 +105,12 @@ def thread_blocks(pattern, fmt: str) -> list[dict]:
         elif cmd in (pe.COLOR_CHANGE, pe.NEEDLE_SET):
             blocks[-1]["segments"].extend(pending)
             pending = []
-            if any(k != "jump" for _, _, k in blocks[-1]["segments"]):
-                blocks.append({"segments": []})
+            if blocks[-1]["_n"]:
+                blocks.append({"segments": [], "_n": 0})
             last, jumped = None, False
         elif cmd == pe.END:
             break
-    out = [b for b in blocks if any(k != "jump" for _, _, k in b["segments"])]
+    out = [b for b in blocks if b.pop("_n")]
     for i, b in enumerate(out):
         b["color"] = colors[i] if i < len(colors) else PALETTE[i % len(PALETTE)]
     return out

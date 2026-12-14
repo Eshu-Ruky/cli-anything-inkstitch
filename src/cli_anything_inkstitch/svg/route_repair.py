@@ -27,20 +27,21 @@ so nothing is added to the route. Each rewritten piece is checked with the engin
 (svg/units.py `satin_rail_indices`, mirroring `rail_indices`) before it is kept.
 """
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import math
-import re
 
 _SAT = "{http://inkstitch.org/namespace}satin_column"
 _PATH = "{http://www.w3.org/2000/svg}path"
 
 
 def _chunks(d: str) -> list[str]:
-    return [c for c in re.split(r"(?=[Mm])", (d or "").strip()) if c.strip()]
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    return split_subpaths(d)
 
 
 def _is_satin(e) -> bool:
-    return e.tag == _PATH and (e.get(_SAT) or "").lower() == "true" and bool(e.get("d"))
+    return e.tag == _PATH and engine_bool(e.get(_SAT)) and bool(e.get("d"))
 
 
 def _line_d(coords) -> str:
@@ -58,8 +59,8 @@ class _Source:
         from cli_anything_inkstitch.svg.units import satin_rail_indices
         chunks = _chunks(elem.get("d"))
         lines = [flatten_path(c) for c in chunks]
-        self.ok = len(lines) >= 2 and all(len(pl) >= 2 for pl in lines) and \
-            not any(c.lstrip()[0] == "m" for c in chunks)
+        # _chunks re-anchors relative subpaths (svg/path.py split_subpaths)
+        self.ok = len(lines) >= 2 and all(len(pl) >= 2 for pl in lines)
         if not self.ok:
             return
         ri = satin_rail_indices(lines)

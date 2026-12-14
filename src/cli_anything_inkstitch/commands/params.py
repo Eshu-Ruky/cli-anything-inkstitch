@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from cli_anything_inkstitch.svg.attrs import engine_bool
 from cli_anything_inkstitch.commands._helpers import (
     open_project,
     record,
@@ -26,7 +27,6 @@ from cli_anything_inkstitch.svg.attrs import (
     del_inkstitch,
     get_inkstitch,
     qname,
-    set_inkstitch,
 )
 from cli_anything_inkstitch.svg.elements import _beaned, classify, set_params_on
 
@@ -660,7 +660,7 @@ def auto_spacing(ctx, project_path, ids_csv, thread_weight, percent, overwrite, 
         # (spacing.sewn_length_mm). Split length: gate.split_length_mm.
         split = split_length_mm(obj)
         p = obj.get("params") or {}
-        rphase = str(p.get("random_split_phase", "")).lower() in ("true", "1", "yes")
+        rphase = engine_bool(p.get("random_split_phase"))
         try:
             jit = float(p.get("random_split_jitter_percent") or 0)
         except ValueError:
@@ -789,7 +789,7 @@ def auto_split(ctx, project_path, ids_csv, max_mm, method, staggers, jitter, ove
         else:
             entry["split"] = True
             entry["set"] = dict(values)
-            if str((obj.get("params") or {}).get("zigzag_underlay", "")).lower() == "true":
+            if engine_bool((obj.get("params") or {}).get("zigzag_underlay")):
                 # the zigzag underlay spans the column too (less its insets):
                 # SatinColumn.zigzag_underlay_max_stitch_length splits it
                 entry["set"]["zigzag_underlay_max_stitch_length_mm"] = values["max_stitch_length_mm"]
@@ -901,10 +901,10 @@ def auto_short_stitch(ctx, project_path, ids_csv, overwrite, dry_run):
 def _satins(ctx, project_path, ids_csv):
     """(satin objects by id, mm per user unit, ids asked for) from the design."""
     from cli_anything_inkstitch.artifact.design_model import read_design
-    from cli_anything_inkstitch.artifact.gate import mm_per_unit
+    from cli_anything_inkstitch.artifact.gate import design_mm_per_unit
     from cli_anything_inkstitch.commands._helpers import get_project_path
     design = read_design(get_project_path(ctx, project_path))
-    scale = mm_per_unit(design.get("width"), design.get("viewBox"))
+    scale = design_mm_per_unit(design)
     satins = {o["id"]: o for o in design["objects"] if o["kind"] == "satin"}
     wanted = ([s.strip() for s in ids_csv.split(",") if s.strip()] if ids_csv
               else list(satins))

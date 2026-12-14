@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
 
 from lxml import etree
 
 from cli_anything_inkstitch.errors import ProjectError
-from cli_anything_inkstitch.svg.attrs import qname
 
 import uuid
 
@@ -79,6 +77,29 @@ def node_delete(parent_xpath: str, index: int, before_xml: str) -> dict:
         "index": index,
         "before_xml": before_xml,
     }
+
+
+# Session keys whose value is ALSO written into the SVG's <metadata>, where
+# the engine reads it (lib/extensions/output.py, density_map.py:41
+# ``self.metadata[...]``; lib/metadata.py InkStitchMetadata): session key ->
+# metadata item name. Undo, redo and checkpoint materialization must move the
+# SVG's copy with the session's, or the engine keeps sewing today's value.
+ENGINE_METADATA_KEYS = {
+    "collapse_len_mm": "collapse_len_mm",
+    "min_stitch_len_mm": "min_stitch_len_mm",
+    "thread_palette": "thread-palette",
+}
+
+
+def apply_metadata_to_tree(tree, desired: dict) -> None:
+    """Write the engine-read keys of a metadata_diff side into `tree`'s
+    <metadata> (None removes the item)."""
+    if tree is None:
+        return
+    from cli_anything_inkstitch.svg.document import set_inkstitch_metadata
+    for k, v in desired.items():
+        if k in ENGINE_METADATA_KEYS:
+            set_inkstitch_metadata(tree, ENGINE_METADATA_KEYS[k], v)
 
 
 def metadata_diff(before: dict, after: dict) -> dict:

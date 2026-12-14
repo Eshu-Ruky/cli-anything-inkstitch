@@ -340,10 +340,6 @@ def poly_self_intersects(pts: list[tuple[float, float]]) -> bool:
     return False
 
 
-def segment_crosses_poly(a, b, pts) -> bool:
-    return any(segments_intersect(a, b, pts[i - 1], pts[i]) for i in range(1, len(pts)))
-
-
 def _point_to_segment_dist(p, a, b) -> float:
     vx, vy = b[0] - a[0], b[1] - a[1]
     l2 = vx * vx + vy * vy
@@ -371,14 +367,31 @@ def seg_to_poly_distance(a, b, pts: list[tuple[float, float]]) -> float:
 
 # -- document scale ---------------------------------------------------------------
 
-def mm_per_unit(width: str | None, view_box: str | None) -> float:
-    """mm per user unit from width="Xmm" + viewBox; SVG px default otherwise."""
-    if width and view_box:
-        m = re.match(r"^\s*([\d.]+)\s*mm\s*$", width)
-        parts = view_box.replace(",", " ").split()
-        if m and len(parts) == 4 and float(parts[2]) > 0:
-            return float(m.group(1)) / float(parts[2])
-    return _PX_TO_MM
+def mm_per_unit(width: str | None, view_box: str | None, height: str | None = None,
+                preserve_aspect: str | None = None) -> float:
+    """mm per user unit of a document with these root attributes, as the
+    engine resolves it: svg/units.py mm_per_user_unit (the mirror of
+    lib/svg/units.py get_viewbox_transform, aspect rule included).
+
+    Only ``width="Xmm"`` used to be understood, so an ``in`` or ``cm``
+    document was measured as px: every width 3.78x off. With no height the
+    engine falls back to the viewBox size (get_doc_size), i.e. px units,
+    so pass the height too."""
+    from lxml import etree as _et
+
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    root = _et.Element("svg")
+    for k, v in (("width", width), ("height", height), ("viewBox", view_box),
+                 ("preserveAspectRatio", preserve_aspect)):
+        if v:
+            root.set(k, v)
+    return mm_per_user_unit(root)
+
+
+def design_mm_per_unit(design: dict) -> float:
+    """mm_per_unit for a read_design() payload (all four root attributes)."""
+    return mm_per_unit(design.get("width"), design.get("viewBox"), design.get("height"),
+                       design.get("preserveAspectRatio"))
 
 
 # -- the gate --------------------------------------------------------------------
@@ -590,7 +603,8 @@ def check_fill(obj: dict[str, Any], scale: float) -> list[dict]:
     return out
 
 
-def check_ignored_fill_methods(project_file: str, design: dict) -> list[dict]:
+def check_ignored_fill_methods(project_file: str, design: dict, *,
+                               binary_override: str | None = None) -> list[dict]:
     """Fill methods the INSTALLED binary silently ignores.
 
     The schema (and the editor's method dropdown) is mined from engine
@@ -623,7 +637,12 @@ def check_ignored_fill_methods(project_file: str, design: dict) -> list[dict]:
                and o["params"]["fill_method"] not in aliases]
     if not targets:
         return []
-    binary = discover()
+    from cli_anything_inkstitch.project import ProjectFile
+    proj = ProjectFile.load(project_file)
+    # the engine the rest of the gate uses (--inkstitch-binary, the project's
+    # session.inkstitch_binary): a bare discover() measured a different
+    # binary than the one the finding names
+    binary = discover(binary_override, proj.session)
     if not binary:
         # The measurement needs the engine. Not checked is not a pass (P1-18),
         # so say it once for the design: per element it would be noise in the
@@ -643,8 +662,6 @@ def check_ignored_fill_methods(project_file: str, design: dict) -> list[dict]:
     )
     from cli_anything_inkstitch.binary import run_extension_full
     from cli_anything_inkstitch.engine_output import engine_message
-    from cli_anything_inkstitch.project import ProjectFile
-    proj = ProjectFile.load(project_file)
     tree = etree.parse(proj.svg_path)
     version = detect_binary_version(binary) or "unknown version"
     fm_attr = "{http://inkstitch.org/namespace}fill_method"
@@ -723,9 +740,9 @@ def run_gate(project_file: str, *, engine: bool = False,
     from cli_anything_inkstitch.artifact.design_model import read_design
 
     design = read_design(project_file)
-    scale = mm_per_unit(design.get("width"), design.get("viewBox"))
+    scale = design_mm_per_unit(design)
     findings: list[dict] = []
-    findings.extend(check_ignored_fill_methods(project_file, design))
+    findings.extend(check_ignored_fill_methods(project_file, design, binary_override=engine_binary))
     for obj in design["objects"]:
         if obj["kind"] == "satin":
             findings.extend(check_satin(obj, scale))

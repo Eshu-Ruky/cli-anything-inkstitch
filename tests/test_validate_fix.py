@@ -69,7 +69,7 @@ def test_fix_auto_dispatches_cleanup(fixture_svg, project_path):
     before_svg = _make_layer_svg([
         ("type_warning", "EmptyD", "empty_path_1", 10, 20),
     ])
-    cleanup_svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'  # cleaned-up document
+    cleanup_svg = open(fixture_svg, "rb").read()  # cleaned-up document (nothing to drop)
     after_svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'    # no remaining issues
     call_log = []
 
@@ -186,7 +186,7 @@ def test_fix_recognizes_empty_path_label_from_inkstitch_3_2(fixture_svg, project
         ("type_warning", "Empty Path", "p2", 2, 2),
     ])
     after_svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
-    cleanup_svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+    cleanup_svg = open(fixture_svg, "rb").read()
     call_log = []
 
     def fake_run(_binary, ext, *_args, **_kwargs):
@@ -222,7 +222,7 @@ def test_fix_mixed_auto_and_manual(fixture_svg, project_path):
     after_svg = _make_layer_svg([
         ("type_warning", "Text", "label_text", 3, 3),  # only manual remains
     ])
-    cleanup_svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+    cleanup_svg = open(fixture_svg, "rb").read()
     call_log = []
 
     def fake_run(_binary, ext, *_args, **_kwargs):
@@ -247,3 +247,48 @@ def test_fix_mixed_auto_and_manual(fixture_svg, project_path):
     assert data["manual"][0]["name"] == "Text"
     assert data["after"]["type_warnings"] == 1
     assert data["after"]["warnings"] == 0
+
+
+def test_fix_takes_only_the_removals_and_is_undoable(fixture_svg, project_path):
+    """Cleanup's whole document is never swapped in: only the elements it
+    dropped leave ours (its <metadata> rewrite stays out), the project hash
+    stays in step, and `session undo` brings them back."""
+    from lxml import etree
+
+    from cli_anything_inkstitch.project import ProjectFile
+    from cli_anything_inkstitch.svg.document import sha256_of
+    runner = CliRunner()
+    _open(runner, fixture_svg, project_path)
+    before_svg = _make_layer_svg([("type_warning", "EmptyD", "logo_dot", 1, 1)])
+    clean = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+    out = etree.parse(fixture_svg).getroot()
+    dot = out.find(".//*[@id='logo_dot']")
+    dot.getparent().remove(dot)
+    meta = etree.SubElement(out, "{http://www.w3.org/2000/svg}metadata")
+    etree.SubElement(meta, "{http://inkstitch.org/namespace}engine_stamp").text = "x"
+    cleanup_svg = etree.tostring(out)
+    calls = []
+
+    def fake_run(_binary, ext, *_args, **_kwargs):
+        calls.append(ext)
+        if ext == "cleanup":
+            return cleanup_svg
+        return before_svg if calls.count("troubleshoot") == 1 else clean
+
+    with patch("cli_anything_inkstitch.commands.validate.discover",
+               return_value="/fake/inkstitch"), \
+         patch("cli_anything_inkstitch.commands.validate.run_extension",
+               side_effect=fake_run):
+        r = runner.invoke(root, ["--json", "validate", "fix", "--project", project_path],
+                          catch_exceptions=False)
+    assert r.exit_code == 0, r.output
+    assert json.loads(r.output)["applied"][0]["removed"] == ["logo_dot"]
+    proj = ProjectFile.load(project_path)
+    assert sha256_of(proj.svg_path) == proj.svg_sha256
+    text = open(proj.svg_path).read()
+    assert 'id="logo_dot"' not in text and "engine_stamp" not in text
+    assert 'id="logo_outline"' in text
+    r = runner.invoke(root, ["--json", "session", "undo", "--project", project_path],
+                      catch_exceptions=False)
+    assert r.exit_code == 0, r.output
+    assert 'id="logo_dot"' in open(proj.svg_path).read()

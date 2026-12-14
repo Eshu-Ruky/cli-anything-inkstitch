@@ -12,6 +12,7 @@ No Click in this module (repo convention: pure logic outside commands/).
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import os
 import re
@@ -87,12 +88,11 @@ def _open_locked(project_file: str, *, mutate: bool = False):
 
 # -- read side ----------------------------------------------------------------
 
-_SUBPATH_SPLIT = re.compile(r"(?=[Mm])")
-
-
 def split_subpaths(d: str) -> list[str]:
-    """Split a path's `d` into subpath strings (each starting with M/m)."""
-    return [s.strip() for s in _SUBPATH_SPLIT.split(d or "") if s.strip()]
+    """Split a path's `d` into subpath strings, each correct on its own
+    (svg/path.py: a later relative ``m`` is re-anchored)."""
+    from cli_anything_inkstitch.svg.path import split_subpaths as _split
+    return _split(d)
 
 
 def _kind_of(elem, stitch_type: str) -> str:
@@ -319,13 +319,13 @@ def read_design(project_file: str) -> dict[str, Any]:
             "width": root.get("width"),
             "height": root.get("height"),
             "viewBox": root.get("viewBox"),
+            "preserveAspectRatio": root.get("preserveAspectRatio"),
             "objects": objects,
             # design-intent context (document set-context) + machine settings —
             # the constraints that drove digitizing decisions belong in front
             # of whoever is correcting the design
             "context": proj.session.get("context") or {},
             "reference": proj.session.get("reference") or None,
-            "svg_path": proj.svg_path,
             "session": {k: proj.session.get(k)
                         for k in ("hoop", "thread_palette", "machine_target")
                         if proj.session.get(k)},
@@ -422,30 +422,32 @@ def _validated_param_value(elem, param: str, value: str) -> str:
     """Normalize a param write through the same validator `params set` uses.
 
     Known params get full validation against the engine's read contract
-    (ranges, dropdown indexes, multi-value lists). Params the schema doesn't
-    know pass through unchanged — set_attr must stay usable for attrs beyond
-    the param surface.
+    (ranges, dropdown indexes, multi-value lists). set_attr writes into the
+    Ink/Stitch namespace only, so a name no stitch type knows is one the
+    engine never reads (it would sew as if unset, silently): refused, as
+    `params set` refuses it. A schema that cannot load is an error, not a
+    pass: the old code wrote anything when validation itself failed.
     """
+    from cli_anything_inkstitch.schema.cache import load_schema
+    from cli_anything_inkstitch.schema.validate import validate_param
     try:
-        from cli_anything_inkstitch.schema.cache import load_schema
-        from cli_anything_inkstitch.schema.validate import validate_param
         stitch_types = load_schema()["stitch_types"]
-        summary = element_summary(elem)
-        spec = stitch_types.get(summary["stitch_type"], {})
-        if param not in spec.get("params", {}):
-            # cross-type lookup: shared definitions (e.g. leftovers from a
-            # previous fill method) still deserve validation
-            for other in stitch_types.values():
-                if param in (other.get("params") or {}):
-                    spec = other
-                    break
-            else:
-                return value
-        return validate_param(spec, param, value)
-    except UserError:
-        raise
-    except Exception:  # noqa: BLE001 — schema problems must never block edits
-        return value
+    except Exception as e:  # noqa: BLE001 - reported, never written blind
+        raise UserError(f"cannot validate {param!r}: the param schema did not load ({e})") from e
+    summary = element_summary(elem)
+    spec = stitch_types.get(summary["stitch_type"], {})
+    if param not in spec.get("params", {}):
+        # cross-type lookup: shared definitions (e.g. leftovers from a
+        # previous fill method) still deserve validation
+        for other in stitch_types.values():
+            if param in (other.get("params") or {}):
+                spec = other
+                break
+        else:
+            raise UserError(
+                f"unknown Ink/Stitch param {param!r}: no stitch type reads it, so the "
+                "engine would ignore it (see `schema params`)")
+    return validate_param(spec, param, value)
 
 
 def _apply_one(proj: ProjectFile, tree, op: dict[str, Any]) -> dict[str, Any]:
@@ -520,7 +522,7 @@ def _apply_one(proj: ProjectFile, tree, op: dict[str, Any]) -> dict[str, Any]:
             raise UserError(f"no element with id={op['id']!r}")
         before = {"d": elem.get("d")}
         new_d, rungs_added = str(op["d"]), 0
-        if (elem.get(qname("satin_column")) or "").lower() == "true":
+        if engine_bool(elem.get(qname("satin_column"))):
             # A hand edit that leaves a rung-less satin's rails at different node counts pairs
             # unrelated nodes (the gate's twist_risk): pair them with square rungs, leaving the
             # rails exactly as drawn (resampling them would move the outline).
@@ -1332,19 +1334,12 @@ _SHAPE_TAGS = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline
 
 
 def _uu_per_mm(root) -> float:
-    """User units per millimetre for the document: viewBox width over the mm
-    width attr. Falls back to CSS px (96/25.4) when the width is unitless or
-    absent, so travel thresholds stay in real millimetres."""
-    vb = (root.get("viewBox") or "").replace(",", " ").split()
-    m = re.match(r"^\s*([\d.]+)\s*mm\s*$", root.get("width") or "")
-    if len(vb) == 4 and m:
-        try:
-            width_mm = float(m.group(1))
-            if width_mm > 0:
-                return float(vb[2]) / width_mm
-        except ValueError:
-            pass
-    return 96.0 / 25.4
+    """User units per millimetre for the document, in any CSS width unit
+    (svg/units.py mm_per_user_unit, the engine's get_viewbox_transform
+    scale). Falls back to CSS px (96/25.4) when the width or viewBox is
+    unusable, so travel thresholds stay in real millimetres."""
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    return 1.0 / mm_per_user_unit(root)
 
 
 def _shape_id_for(elem) -> str:
@@ -1589,12 +1584,19 @@ def _cut_moves(binary: str, svg_path: str,
 def _cut_from_commands(out: bytes) -> list[bool]:
     seq = [m.group(1) for m in re.finditer(
         r'"\*","\d+","(\w+)"', out.decode("utf-8", "replace"))]
+    # one flag per JUMP record: was the thread cut since the last STITCH? The
+    # cut rule of engine_gate.stream_stats / plan_audit.stream_moves (P9-3c:
+    # TRIM, COLOR_CHANGE or STOP). A 3-record look-back window lost the trim
+    # on the 4th jump of a long travel run, and ignored STOP.
     cut: list[bool] = []
-    for i, cmd in enumerate(seq):
-        if cmd != "JUMP":
-            continue
-        window = seq[max(0, i - 3):i]
-        cut.append("TRIM" in window or "COLOR_CHANGE" in window)
+    since_stitch = False
+    for cmd in seq:
+        if cmd == "STITCH":
+            since_stitch = False
+        elif cmd in ("TRIM", "COLOR_CHANGE", "STOP"):
+            since_stitch = True
+        elif cmd == "JUMP":
+            cut.append(since_stitch)
     return cut
 
 

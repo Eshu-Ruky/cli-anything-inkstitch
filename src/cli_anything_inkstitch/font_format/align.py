@@ -47,7 +47,6 @@ import statistics
 import unicodedata
 from dataclasses import dataclass, field
 
-from lxml import etree
 
 SVG_NS = "http://www.w3.org/2000/svg"
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"

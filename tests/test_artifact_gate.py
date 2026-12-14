@@ -77,8 +77,11 @@ class TestGeometryPrimitives:
         assert [p[0] for p in pts] == pytest.approx([0, 2.5, 5, 7.5, 10])
 
     def test_mm_per_unit(self):
-        assert mm_per_unit("60mm", "0 0 60 40") == pytest.approx(1.0)
-        assert mm_per_unit("76.2mm", "0 0 116.8 100.2") == pytest.approx(0.6524, abs=1e-3)
+        # height too: the engine falls back to px when either is missing
+        # (lib/svg/units.py get_doc_size), and scales uniformly (min) by default
+        assert mm_per_unit("60mm", "0 0 60 40", "40mm") == pytest.approx(1.0)
+        assert mm_per_unit("76.2mm", "0 0 116.8 100.2", "65.37mm") == pytest.approx(0.6524, abs=1e-3)
+        assert mm_per_unit("4in", "0 0 101.6 101.6", "4in") == pytest.approx(1.0)
         assert mm_per_unit(None, "0 0 100 100") == pytest.approx(25.4 / 96)
 
 

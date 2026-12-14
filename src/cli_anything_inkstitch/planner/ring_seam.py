@@ -153,7 +153,7 @@ def ring_pairs(ring: dict, seam_deg: float, overlap_mm: float, step_mm: float = 
         return ((cx + ro * u[0], cy + ro * u[1]), (cx + ri * u[0], cy + ri * u[1])), (ro + ri) / 2
 
     # the angles: every step_mm along the middle, the last landing on the start
-    angles, deg, travelled = [0.0], 0.0, 0.0
+    angles, deg = [0.0], 0.0
     while True:
         _, rm = pair(seam_deg + sgn * deg)
         deg += math.degrees(step_mm / max(rm, 1e-6))

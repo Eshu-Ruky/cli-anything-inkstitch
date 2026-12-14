@@ -671,18 +671,50 @@ class TestReferenceEndpoints:
         assert got["opacity"] == 1.0 and got["visible"] is False
 
 
+def _tiny_dst() -> bytes:
+    import io
+
+    import pyembroidery
+    pat = pyembroidery.EmbPattern()
+    for x in range(0, 50, 10):
+        pat.add_stitch_absolute(pyembroidery.STITCH, x, 0)
+    pat.add_command(pyembroidery.END)
+    buf = io.BytesIO()
+    pyembroidery.write_dst(pat, buf)
+    return buf.getvalue()
+
+
 class TestExportEndpoint:
-    def test_streams_machine_file_as_download(self, server, tmp_path, monkeypatch):
+    def _serve(self, server, tmp_path, monkeypatch, out):
         from cli_anything_inkstitch import binary as B
+        seen = {}
+
+        def full(_b, ext, path, **k):
+            seen["path"] = path
+            return out, "engine says hi"
         monkeypatch.setattr(B, "require", lambda *a, **k: "/fake")
-        monkeypatch.setattr(B, "run_extension",
-                            lambda *a, **k: b"FAKE-DST-BYTES")
+        monkeypatch.setattr(B, "run_extension_full", full)
         helper = TestCheckpointEndpoints()
         proj_path, _svg = helper._svg_project(tmp_path)
         key = _open_session(server, proj_path)["key"]
+        return key, seen
+
+    def test_streams_machine_file_as_download(self, server, tmp_path, monkeypatch):
+        dst = _tiny_dst()
+        key, _seen = self._serve(server, tmp_path, monkeypatch, dst)
         import urllib.request
         with urllib.request.urlopen(_url(server, f"/api/{key}/export"),
                                     timeout=10) as r:
             assert r.headers["Content-Type"] == "application/octet-stream"
             assert 'filename="cpd.dst"' in r.headers["Content-Disposition"]
-            assert r.read() == b"FAKE-DST-BYTES"
+            assert r.read() == dst
+
+    def test_a_file_that_does_not_decode_is_not_served(self, server, tmp_path, monkeypatch):
+        """The engine exits 0 on errors; `export file` refuses an empty or
+        stitchless file (check_machine_file) and so must the download."""
+        import urllib.error
+        import urllib.request
+        key, _seen = self._serve(server, tmp_path, monkeypatch, b"FAKE-DST-BYTES")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(_url(server, f"/api/{key}/export"), timeout=10)
+        assert e.value.code == 500

@@ -53,6 +53,7 @@ would leave two units joined by an untrimmed jump.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import heapq
 import math
@@ -96,7 +97,7 @@ def _subpaths_root(el, step_uu: float):
 
 
 def _is_satin(el) -> bool:
-    return (el.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+    return engine_bool(el.get(f"{{{INK_NS}}}satin_column"))
 
 
 def coverage(el, uu_per_mm: float):

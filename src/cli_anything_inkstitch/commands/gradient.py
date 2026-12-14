@@ -12,6 +12,7 @@ Two ways to sew a blend, both the engine's own:
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import click
 from lxml import etree
@@ -55,7 +56,7 @@ def _xy(spec: str, name: str) -> tuple[float, float]:
 
 
 def _check_fill(elem):
-    if (get_inkstitch(elem, "satin_column") or "").lower() == "true":
+    if engine_bool(get_inkstitch(elem, "satin_column")):
         raise UserError(f"{elem.get('id')!r} is a satin column; a gradient fill needs a fill shape")
     tag = etree.QName(elem).localname
     if tag not in ("path", "rect", "circle", "ellipse", "polygon"):

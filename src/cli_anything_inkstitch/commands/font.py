@@ -10,7 +10,9 @@ Writes are still atomic (tmp + rename) via svg.document.write_svg_atomic.
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import re
 import secrets
@@ -59,7 +61,6 @@ from cli_anything_inkstitch.font_format.metadata import (
 )
 from cli_anything_inkstitch.font_format.svg_build import (
     FONT_NSMAP,  # noqa: F401  (re-exported for back-compat)
-    FONT_SVG_FILENAME,
     FONT_SVG_VERSION,  # noqa: F401
     font_svg_path,
     SODIPODI_NS,  # noqa: F401  (re-exported for back-compat)
@@ -575,7 +576,7 @@ def add_glyph(ctx, font_dir, source_svg, chars_csv, source_id, baseline_y, advan
 
         # Remove existing glyph layer for this char if present
         existing = font_root.xpath(
-            f".//svg:g[@inkscape:label=$label]",
+            ".//svg:g[@inkscape:label=$label]",
             namespaces={"svg": SVG_NS, "inkscape": INKSCAPE_NS},
             label=layer_label,
         )
@@ -727,26 +728,10 @@ def _path_polylines(d: str) -> list[list[tuple[float, float]]]:
     `d`, which only fit our own absolute `M x,y L ...` glyphs; the shipped
     fonts' relative curves came out as scribbles (P9-3d, small_font)."""
     from cli_anything_inkstitch.artifact.gate import flatten_path
+    from cli_anything_inkstitch.svg.path import split_subpaths
     out = []
-    cur = (0.0, 0.0)
-    num = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
-    for chunk in re.split(r"(?=[Mm])", (d or "").strip()):
-        chunk = chunk.strip()
-        if not chunk:
-            continue
-        m = re.match(rf"m\s*({num})\s*,?\s*({num})\s*,?\s*(.*)$", chunk, re.S)
-        if m:
-            # a relative moveto starts from the current point (the previous
-            # subpath's end, or its start after a closepath); its implicit
-            # pairs are relative linetos
-            x, y = cur[0] + float(m.group(1)), cur[1] + float(m.group(2))
-            rest = m.group(3)
-            if rest and not rest[0].isalpha():
-                rest = "l " + rest
-            chunk = f"M {x},{y} {rest}"
+    for chunk in split_subpaths(d):   # re-anchors relative ``m`` subpaths
         pts = flatten_path(chunk)
-        if pts:
-            cur = pts[0] if chunk.rstrip()[-1:] in ("z", "Z") else pts[-1]
         if len(pts) > 1:
             out.append(pts)
     return out
@@ -1013,8 +998,8 @@ def font_import(ctx, name, source_dirs, output_dir, pick_ext, size_mm, stitch_le
 
     if not parsed_all:
         raise UserError(
-            f"could not parse any characters from filenames. "
-            f"Try --dry-run to see what's being detected."
+            "could not parse any characters from filenames. "
+            "Try --dry-run to see what's being detected."
         )
 
     # --per-char: when multiple files map to the same character, pick first/last/all
@@ -1974,27 +1959,28 @@ def font_import_bx_pack(ctx, bx_dir, exp_dir, output_dir, name_prefix, advance_p
         font_out = out_path / size_slug
 
         try:
-            # Use ctx.invoke to call font_import with appropriate arguments
-            import_result = ctx.invoke(
-                font_import,
-                name=font_name,
-                source_dirs=(str(ed),),
-                output_dir=str(font_out),
-                pick_ext="exp",
-                size_mm=None,
-                stitch_length_mm=1.5,
-                baseline_from_bottom_mm=0.0,
-                skip_alts=True,
-                is_script=True,
-                bx_file=str(bf),
-                advance_padding=advance_padding,
-                description="",
-                keywords="script,handwriting,connected,running_stitch,latin",
-                dry_run=False,
-                stitch_mode="running",   # unchanged behaviour for BX packs (manual became import's default 11/17)
-            )
-            # font_import calls emit(ctx, result) — we can't easily capture its output
-            # So we read font.json for the glyph count
+            # font_import emits its own payload; keep it off stdout so --json
+            # and MCP callers get ONE document (the batch's), as import_sheet does
+            with contextlib.redirect_stdout(io.StringIO()):
+                ctx.invoke(
+                    font_import,
+                    name=font_name,
+                    source_dirs=(str(ed),),
+                    output_dir=str(font_out),
+                    pick_ext="exp",
+                    size_mm=None,
+                    stitch_length_mm=1.5,
+                    baseline_from_bottom_mm=0.0,
+                    skip_alts=True,
+                    is_script=True,
+                    bx_file=str(bf),
+                    advance_padding=advance_padding,
+                    description="",
+                    keywords="script,handwriting,connected,running_stitch,latin",
+                    dry_run=False,
+                    stitch_mode="running",   # unchanged behaviour for BX packs (manual became import's default 11/17)
+                )
+            # the glyph count comes from the font.json it wrote
             fj = font_out / "font.json"
             glyphs_added = 0
             if fj.exists():
@@ -2007,12 +1993,12 @@ def font_import_bx_pack(ctx, bx_dir, exp_dir, output_dir, name_prefix, advance_p
                 "glyphs_added": glyphs_added,
                 "errors": [],
             })
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one size failing must not lose the others' results
             results.append({
                 "size": label,
                 "font_dir": str(font_out),
                 "glyphs_added": 0,
-                "errors": [str(e)],
+                "errors": [f"{type(e).__name__}: {e}"],
             })
 
     emit(ctx, {"results": results, "dry_run": False})
@@ -2167,9 +2153,15 @@ def font_import_sheet(ctx, sheet, chars, name, output_dir, size_mm, ttf, descrip
             stem = ("Cap" if ch.isupper() else "Low") + ch
         pyembroidery.write_dst(out, str(work / f"{stem}.dst"))
         below[ch] = round((letters[i]["box"][3] - base[i]) / 10, 2)
-    with contextlib.redirect_stdout(io.StringIO()):
-        ctx.invoke(font_import, name=name, source_dirs=(str(work),), output_dir=output_dir, size_mm=size_mm,
-                   description=description, keywords=keywords, baseline_method="origin", stitch_mode="manual")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            ctx.invoke(font_import, name=name, source_dirs=(str(work),), output_dir=output_dir,
+                       size_mm=size_mm, description=description, keywords=keywords,
+                       baseline_method="origin", stitch_mode="manual")
+    finally:
+        if not keep_split:          # the split letters were scratch: they leaked into /tmp
+            import shutil
+            shutil.rmtree(work, ignore_errors=True)
     odir = Path(output_dir)
     fj = json.loads((odir / "font.json").read_text(encoding="utf-8"))
     spaced = False

@@ -71,7 +71,8 @@ def _smoke(binary: str) -> dict:
                                  "--project", proj, "--format", "dst", "--out", str(out)])
         if r.exit_code != 0 or not out.is_file():
             return {"ok": False, "error": r.output.strip()[-500:]}
-        pat = pe.read(str(out))
+        from cli_anything_inkstitch.engine_output import read_machine_file
+        pat = read_machine_file(out)
         stitches = sum(1 for *_xy, c in pat.stitches if c & pe.COMMAND_MASK == pe.STITCH)
         xs = [x for x, _y, c in pat.stitches if c & pe.COMMAND_MASK == pe.STITCH]
         width = (max(xs) - min(xs)) / 10.0 if xs else 0.0

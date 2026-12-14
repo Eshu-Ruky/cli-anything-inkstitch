@@ -20,6 +20,7 @@ end_point). That approximation is fine for a keep/strip decision.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import math
 import re
@@ -31,12 +32,37 @@ PX_PER_MM = 96.0 / 25.4
 
 
 def _subpaths(d: str) -> list[str]:
-    return [c for c in re.split(r"(?=[Mm])", (d or "").strip()) if c.strip()]
+    from cli_anything_inkstitch.svg.path import split_subpaths
+    return split_subpaths(d)
 
 
 def _flatten(sub: str):
     from cli_anything_inkstitch.artifact.gate import flatten_path
     return flatten_path(sub)
+
+
+def _root_d(elem) -> str | None:
+    """`elem`'s path data in root coordinates (its ancestors' and own transforms
+    applied): the needle positions and command points this module compares
+    are all root-space. Raw `d` inside a translated group measured every jump
+    from the wrong place, so a needed trim could be stripped."""
+    from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
+    d = elem.get("d")
+    if not d:
+        return None
+    return transform_d(d, ctm_for(elem))
+
+
+def _satin_rails(subs):
+    """The two subpaths the engine reads as rails (svg/units.py
+    satin_rail_indices), flattened; not simply the first two."""
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
+    flat = [_flatten(x) for x in subs]
+    usable = [i for i, f in enumerate(flat) if len(f) > 1]
+    if len(usable) < 2:
+        return None, None
+    i, j = satin_rail_indices([flat[k] for k in usable])
+    return flat[usable[i]], flat[usable[j]]
 
 
 def _thread_color(elem) -> str:
@@ -60,8 +86,8 @@ def _command_point(tree, elem, name: str):
 
 
 def _entry_exit(tree, elem):
-    """Approximate first/last needle positions of an element."""
-    d = elem.get("d")
+    """Approximate first/last needle positions of an element (root space)."""
+    d = _root_d(elem)
     if not d:
         return None, None
     subs = _subpaths(d)
@@ -74,16 +100,15 @@ def _entry_exit(tree, elem):
 
 
 def _coverage_rings(elem):
-    """Polygon rings later stitching covers the fabric with (px space)."""
-    d = elem.get("d")
+    """Polygon rings later stitching covers the fabric with (root px space)."""
+    d = _root_d(elem)
     if not d:
         return []
-    is_satin = (elem.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+    is_satin = engine_bool(elem.get(f"{{{INK_NS}}}satin_column"))
     subs = _subpaths(d)
     if is_satin and len(subs) >= 2:
-        a = _flatten(subs[0])
-        b = _flatten(subs[1])
-        if len(a) > 1 and len(b) > 1:
+        a, b = _satin_rails(subs)
+        if a and b:
             ring = a + list(reversed(b))
             return [ring + [ring[0]]]
         return []
@@ -140,7 +165,7 @@ def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
     mm_per_uu = mm_per_user_unit(root)
     out = []
     for i, elem in enumerate(seq):
-        if (elem.get(f"{{{INK_NS}}}trim_after") or "").lower() not in ("true",):
+        if not engine_bool(elem.get(f"{{{INK_NS}}}trim_after")):
             continue
         rec = {"id": elem.get("id")}
         if i + 1 >= len(seq):
@@ -227,18 +252,17 @@ LETTER_CONNECTOR_MM = 3.0
 def _shape_of(elem):
     """The sewn area of a satin (rails ring) or fill, in root px (shapely)."""
     from shapely.geometry import Polygon
-    from shapely.ops import unary_union
 
     from cli_anything_inkstitch.svg.geometry import ctm_for, transform_d
     d = elem.get("d")
     if not d:
         return None
     d = transform_d(d, ctm_for(elem))
-    is_satin = (elem.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+    is_satin = engine_bool(elem.get(f"{{{INK_NS}}}satin_column"))
     subs = _subpaths(d)
     if is_satin and len(subs) >= 2:
-        a, b = _flatten(subs[0]), _flatten(subs[1])
-        if len(a) < 2 or len(b) < 2:
+        a, b = _satin_rails(subs)
+        if not a or not b:
             return None
         if math.dist(a[0], b[0]) > math.dist(a[0], b[-1]):
             b = list(reversed(b))          # engine reverse_rails "automatic"
@@ -310,7 +334,7 @@ def plan_letter_connectors(tree, *, max_connector_mm: float = LETTER_CONNECTOR_M
         if i is not None:
             for cand in order[i + 1:]:
                 if cand.get("id") in plan_ids or _shape_of(cand) is not None \
-                        or (cand.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true":
+                        or engine_bool(cand.get(f"{{{INK_NS}}}satin_column")):
                     nxt = cand
                     break
                 if (cand.get("style") or "").find("stroke") >= 0:
@@ -324,7 +348,7 @@ def plan_letter_connectors(tree, *, max_connector_mm: float = LETTER_CONNECTOR_M
         elif _thread_color(nxt) != _thread_color(elem):
             row.update(action="keep", connector_mm=None, reason="color change")
         else:
-            is_satin = (elem.get(f"{{{INK_NS}}}satin_column") or "").lower() == "true"
+            is_satin = engine_bool(elem.get(f"{{{INK_NS}}}satin_column"))
             exit_ = _command_point(tree, elem, "ending_point")
             if exit_ is None and is_satin and _end_is_fixed(elem):
                 exit_ = _satin_exit(elem)
