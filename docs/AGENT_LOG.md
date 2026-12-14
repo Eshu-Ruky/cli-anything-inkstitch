@@ -1786,3 +1786,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: none new; the patched names (`stitch_sequence`, `extract_stitch_blocks`, `engine_snapshot`, `_render_plan`, `_cut_moves`) and everything that calls them stay in design_model.py.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-4h — B7 split of trace/glyph_columns.py and embroidery/machine_import.py
+- Date / agent: 2026-12-14 / Claude Code (thread "Review code quality and architecture")
+- Branch / PR: `claude/project-thread-tp7odm` / PR #88
+- Status: done; planner/columns.py left until Ruky decides on its stitchpilot-only code (M-4d)
+- What changed: see ROADMAP M-4h.
+- How it was verified: `tests/test_svg_foundation.py::TestGlyphAndImportFacades`, fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: a split module is only safe to load at the end of its source when nothing left in the source calls it; the planning steps in glyph_columns.py are all called by `plan_text`/`plan_shapes`, so they stay. When two split modules are loaded, load the one the other imports from first.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
