@@ -163,3 +163,22 @@ class TestReadersIgnoreSubpathOrder:
             stitches.append([ln for ln in out.read_text().splitlines() if ln.startswith('"*"')])
         assert stitches[0] == stitches[1]
         assert len(stitches[0]) > 50
+
+
+def test_the_writer_names_its_own_rails():
+    """A hook's fan while it is being written: rail 0 is short and a rung is longer, so read back
+    now the engine's rule takes the rung for a rail. The writer knows better (C059 Bold "J" 15 mm
+    lost its hook's shape to this)."""
+    from cli_anything_inkstitch.svg.path import flatten_path, split_subpaths
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
+    from cli_anything_inkstitch.trace.satinize import simplify_satin_d
+    short = "M 10,10 L 10,10.5 L 10,11 L 10,11.5 L 10,12"
+    outer = "M 0,0 L 0,5 L 0,10 L 0,15 L 0,20"
+    fan = ["M -1,5 L 11,10.4", "M -1,16 L 11,10.2", "M -1,18 L 11,10.6"]
+    d = " ".join([short, outer, *fan])
+    assert satin_rail_indices([flatten_path(s) for s in split_subpaths(d)]) != [0, 1]      # control
+    new, before, after = simplify_satin_d(d, 0.1, rails_first=True)
+    assert after < before
+    subs = split_subpaths(new)
+    assert flatten_path(subs[0])[0] == (10, 10) and flatten_path(subs[1])[-1] == (0, 20)
+    assert [s.strip() for s in subs[2:]] == fan
