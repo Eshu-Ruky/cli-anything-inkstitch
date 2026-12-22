@@ -66,6 +66,17 @@ def parse_doc_length_px(value: str | None) -> float | None:
         return None
 
 
+def document_height_uu(root, default: float) -> float:
+    """The page height in user units, which Inkscape measures guide positions from (engine reader:
+    lib/svg/guides.py InkscapeGuide._parse, `svg.get_page_bbox()`): the viewBox's, else the height
+    attribute in px, since without a viewBox a user unit is a px."""
+    viewbox = (root.get("viewBox") or "").replace(",", " ").split()
+    if len(viewbox) == 4:
+        return float(viewbox[3])
+    px = parse_doc_length_px(root.get("height"))
+    return default if px is None else px
+
+
 def document_scale(root) -> tuple[float, float] | None:
     """(sx, sy) the engine will compute for this document, or None if unknown.
 

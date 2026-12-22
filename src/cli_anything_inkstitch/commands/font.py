@@ -304,9 +304,12 @@ def font_suggest(ctx, text, max_width_mm, max_height_mm, like_ref, count):
                    "per-glyph advance table.")
 @click.option("--trim", "trim", type=click.Choice(["none", "glyph", "word", "line"]), default=None,
               help="Trim after every letter, word or line (default: the font's own 'trim' key, else none).")
+@click.option("--color", default=None,
+              help="Thread colour for all of the text, #rrggbb (default: the font's own; a font "
+                   "that stores none sews black).")
 @click.pass_context
 def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
-                 tracking_em, trim):
+                 tracking_em, trim, color):
     """Compose text from a pre-digitized Ink/Stitch font into the design.
 
     Glyphs are finished satin/stroke elements — this is layout, not
@@ -321,6 +324,7 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         PX_PER_MM,
         compose,
         load_font,
+        paint_glyphs,
         resolve_font,
     )
     from cli_anything_inkstitch.svg.units import document_scale
@@ -329,6 +333,11 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         make_entry,
         push,
     )
+    if color is not None:
+        from cli_anything_inkstitch.embroidery.simplify import norm_hex
+        given, color = color, norm_hex(color)
+        if color is None:
+            raise UserError(f"--color must be #rrggbb, not {given!r}")
     binary = discover(ctx.obj.get("binary_override"))
     fdir = resolve_font(font_ref, binary)
     fobj = load_font(fdir)
@@ -347,6 +356,8 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
                         tracking_em=tracking_em, trim=trim)
     if not placement.elements:
         raise UserError("nothing to place — no glyph in this font matched")
+    if color:
+        paint_glyphs(placement.elements, color)
     with open_project(ctx, project_path, mutate=True) as (proj, tree):
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")

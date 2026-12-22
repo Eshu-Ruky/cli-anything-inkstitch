@@ -173,6 +173,22 @@ def _compose_ctm(elem, stop):
     return m
 
 
+def paint_glyphs(elements, color: str) -> None:
+    """Give composed glyph paths one thread colour. The engine sews a fill in its fill colour and
+    everything else in its stroke colour (lib/elements/satin_column.py and stroke.py `color`,
+    fill_stitch.py `color`), so a glyph keeps the kind of paint it has; one with neither (many
+    shipped satins) gets a stroke."""
+    from cli_anything_inkstitch.svg.attrs import engine_bool, get_inkstitch
+    from cli_anything_inkstitch.svg.elements import _style_dict, has_fill, has_stroke
+    for el in elements:
+        fill = has_fill(el) and not engine_bool(get_inkstitch(el, "satin_column"))
+        stroke = has_stroke(el) or not fill
+        style = _style_dict(el)
+        style["fill"] = color if fill else "none"
+        style["stroke"] = color if stroke else "none"
+        el.set("style", ";".join(f"{k}:{v}" for k, v in style.items()))
+
+
 def load_font(font_dir: str | Path) -> Font:
     font_dir = Path(font_dir)
     raw = _read_maybe_xz(font_dir / "font.json")
@@ -185,7 +201,7 @@ def load_font(font_dir: str | Path) -> Font:
             break
     if not svg_raw:
         raise FileNotFoundError(f"no variant SVG in {font_dir}")
-    tree = etree.ElementTree(etree.fromstring(svg_raw))
+    tree = etree.ElementTree(etree.fromstring(svg_raw, etree.XMLParser(huge_tree=True)))
     from cli_anything_inkstitch.font_format.svg_build import _get_font_baseline_y
     baseline = _get_font_baseline_y(tree)
     from cli_anything_inkstitch.svg.geometry import path_bbox, transform_d

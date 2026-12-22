@@ -832,16 +832,6 @@ def preview_png(result: PhotoResult, out_path, scale: int = 2) -> None:
 
 # ---- checks against the engine's plan ------------------------------------------------
 
-def visible_on_white(rgb) -> tuple:
-    """The colour the engine draws a thread in its stitch-plan render:
-    lightness capped at 0.85 so white thread shows on a white page
-    (lib/threads/color.py ThreadColor.visible_on_white, used by
-    lib/svg/rendering.py for the plan layer).  White comes back #D8D8D8."""
-    import colorsys
-    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
-    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, min(l, 0.85), s))
-
-
 def plan_blocks(svg_path: str, binary: str, threads=None):
     """The engine's stitch plan for svg_path: [{"color", "paths"}] in user units.
 
@@ -854,6 +844,7 @@ def plan_blocks(svg_path: str, binary: str, threads=None):
         _render_plan,
         extract_stitch_blocks,
     )
+    from cli_anything_inkstitch.engine_plan import drawn_color
     blocks = extract_stitch_blocks(_render_plan(binary, svg_path, None))["blocks"]
     out = []
     for b in blocks:
@@ -862,7 +853,7 @@ def plan_blocks(svg_path: str, binary: str, threads=None):
         if threads:
             seen = parse_hex(color)
             color = hex_of(min(threads, key=lambda t: sum(
-                (a - b) ** 2 for a, b in zip(visible_on_white(t), seen))))
+                (a - b) ** 2 for a, b in zip(drawn_color(t), seen))))
         out.append({"color": color, "paths": paths})
     return out
 

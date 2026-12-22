@@ -312,6 +312,7 @@ def density_cmd(ctx, project_path, cell_mm, warn, error_, out_path):
 @click.pass_context
 def stats(ctx, project_path, ids, spm, knockout, overlay):
     """Run stitch_plan_preview and parse counts out of the generated SVG."""
+    from cli_anything_inkstitch.embroidery.simplify import element_color_of, element_colors
     with open_project(ctx, project_path) as (proj, _tree):
         require_ids(_tree, ids)
         binary = require(ctx.obj.get("binary_override"), proj.session)
@@ -322,7 +323,12 @@ def stats(ctx, project_path, ids, spm, knockout, overlay):
         # no plan layer = the engine stitched nothing (it exits 0); don't
         # report that as a 0-stitch design
         root = check_plan_svg(stdout, stderr)
-        emit(ctx, {**_parse_stitch_stats(root, spm),
+        counts = _parse_stitch_stats(root, spm)
+        # the threads as they sew: the plan draws white and other light thread darker
+        colors = element_colors(_tree.getroot())
+        for stop in counts["color_stops"]:
+            stop["rgb"] = element_color_of(stop["rgb"].lower(), colors).upper()
+        emit(ctx, {**counts,
                    "knockout": ko if ko is not None else "off"})
 
 

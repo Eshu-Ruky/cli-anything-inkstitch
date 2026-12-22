@@ -12,6 +12,7 @@ from cli_anything_inkstitch.svg.attrs import (
 from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM
 from cli_anything_inkstitch.embroidery.machine_import import (  # noqa: E402  staying names (loaded before this module)
     Block,
+    Run,
     _fmt,
     build_svg,
     read_engine_import,
@@ -177,8 +178,6 @@ def thread_colors(path: str, n_blocks: int) -> list[str] | None:
     any count mismatch -- then the caller keeps a fixed palette or the
     engine's colours rather than guess.
     """
-    import pyembroidery as pe
-
     from cli_anything_inkstitch.embroidery.needle_path import read_pattern
     try:
         pattern = read_pattern(path)
@@ -186,19 +185,93 @@ def thread_colors(path: str, n_blocks: int) -> list[str] | None:
         return None
     if pattern is None or not pattern.threadlist:
         return None
-    colors: list[str] = []
-    for stitches, thread in pattern.get_as_colorblocks():
-        cur = 0
-        for _x, _y, cmd in stitches:
-            c = cmd & pe.COMMAND_MASK
-            if c == pe.STITCH:
-                cur += 1
-            elif c == pe.STOP and cur:
-                colors.append(thread.hex_color())
-                cur = 0
-        if cur:
-            colors.append(thread.hex_color())
+    colors = [thread.hex_color() for _steps, thread in _engine_blocks(pattern)]
     return colors if len(colors) == n_blocks else None
+
+
+def _engine_blocks(pattern) -> list[tuple[list, object]]:
+    """A pyembroidery pattern's records cut into the engine's colour blocks (see thread_colors):
+    (records, thread) for every block that holds a stitch."""
+    import pyembroidery as pe
+    out = []
+    for records, thread in pattern.get_as_colorblocks():
+        cur: list = []
+        for rec in records:
+            cur.append(rec)
+            if rec[2] & pe.COMMAND_MASK == pe.STOP and any(r[2] & pe.COMMAND_MASK == pe.STITCH for r in cur):
+                out.append((cur, thread))
+                cur = []
+        if any(r[2] & pe.COMMAND_MASK == pe.STITCH for r in cur):
+            out.append((cur, thread))
+    return out
+
+
+# a jump shorter than this is within what a digitizer lets the needle walk
+CARRIED_JUMP_MM = 2.0
+
+
+def _carried_jumps(records) -> tuple[list[int], set[int]]:
+    """(stitches per uncut run, indexes of stitches the frame jumped to with the thread uncut),
+    over one colour block; stitches are counted from 0 over the runs the engine keeps (it drops a
+    run of one, lib/svg/rendering.py color_block_to_point_lists).
+
+    Such a jump ends where the needle then goes down. A stitch longer than the format's longest
+    move is also stored as jumps, but its last part is the stitch itself, so it ends short of the
+    needle drop: that is thread and stays. Two in a row are rows of a file that writes its long
+    stitches the other way, and stay too."""
+    import pyembroidery as pe
+    runs, cur, last, jump_to = [], [], None, None
+    for x, y, cmd in records:
+        cmd &= pe.COMMAND_MASK
+        if cmd == pe.STITCH:
+            carried = (last is not None and jump_to is not None and math.dist(jump_to, (x, y)) <= 0.5
+                       and math.dist(last, (x, y)) >= CARRIED_JUMP_MM * 10)
+            cur.append(carried)
+            last, jump_to = (x, y), None
+        elif cmd == pe.JUMP:
+            jump_to = (x, y)
+        elif cmd in (pe.TRIM, pe.STOP):
+            runs.append(cur)
+            cur, last, jump_to = [], None, None
+    runs = [r for r in [*runs, cur] if len(r) > 1]
+    flat = [c for r in runs for c in r]
+    at = {i for i, c in enumerate(flat)
+          if c and not (i and flat[i - 1]) and not (i + 1 < len(flat) and flat[i + 1])}
+    return [len(r) for r in runs], at
+
+
+def cut_carried_jumps(path: str, blocks: list[Block]) -> int:
+    """Split the engine's runs where the file jumps CARRIED_JUMP_MM or more with the thread uncut,
+    with a trim there; returns the number of cuts.
+
+    The engine's importer keeps only the needle drops (lib/stitch_plan/generate_stitch_plan.py
+    generate_stitch_plan skips JUMP), so the loose thread dragged by such a jump came back as a
+    line of stitching across the fabric. A block whose stitches don't line up with
+    pyembroidery's reading is left as the engine read it."""
+    from cli_anything_inkstitch.embroidery.needle_path import read_pattern
+    try:
+        file_blocks = _engine_blocks(read_pattern(path))
+    except Exception:  # noqa: BLE001 - a format only the engine reads
+        return 0
+    if len(file_blocks) != len(blocks):
+        return 0
+    cuts = 0
+    for block, (records, _thread) in zip(blocks, file_blocks):
+        lengths, at = _carried_jumps(records)
+        if not at or lengths != [len(r.points) for r in block.runs]:
+            continue
+        runs, first = [], 0
+        for r in block.runs:
+            n = len(r.points)
+            # no piece of a single needle drop: there is nothing to sew in it
+            marks = [0, *sorted(i - first for i in at if first + 2 <= i <= first + n - 2), n]
+            first += n
+            parts = [r.points[a:b] for a, b in zip(marks, marks[1:])]
+            cuts += len(parts) - 1
+            runs += [Run(points=p, trim_after=True) for p in parts[:-1]]
+            runs.append(Run(points=parts[-1], trim_after=r.trim_after, stop_after=r.stop_after))
+        block.runs = runs
+    return cuts
 
 
 def run_engine_import(binary: str, path: str):
@@ -220,6 +293,7 @@ def import_machine_file(binary: str, path: str, *, exact: bool = False):
     blocks, size = read_engine_import(run_engine_import(binary, path))
     if not blocks:
         raise ValueError("the file has no stitches")
+    carried = cut_carried_jumps(path, blocks)
     colors = thread_colors(path, len(blocks))
     color_source = "file"
     if colors is None:
@@ -245,6 +319,7 @@ def import_machine_file(binary: str, path: str, *, exact: bool = False):
         "colors": color_source,
         "mode": "exact" if exact else "recognized",
         "origin_px": origin,
+        "carried_jumps_cut": carried,
     }
     payload["_reference"] = reference_blocks(blocks, origin)
     return tree, payload

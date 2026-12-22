@@ -909,3 +909,95 @@ class TestP810eEngine:
             TestP810cEngine._short_first_rungs(tree_off)
         # measured 635 mm with the rule, 658 without
         assert off > on + 10
+
+
+# ---------------------------------------------------------------------------
+# Underlay passes, jumps with the thread uncut (PR #92)
+# ---------------------------------------------------------------------------
+def _box_layer(x0, x1, angle):
+    from shapely.geometry import box
+    return mi.Obj("fill", [], poly=box(x0, 0, x1, 10), angle=angle, spacing=3.0)
+
+
+class TestUnderlayPasses:
+    def _angles(self, *layers):
+        return [[round(o.angle, 1) for o in p] for p in mi._underlay_passes(list(layers))]
+
+    def test_sections_side_by_side_are_one_pass(self):
+        assert self._angles(_box_layer(0, 10, 90), _box_layer(10, 20, 90), _box_layer(20, 30, 89.4)) \
+            == [[90, 90, 89.4]]
+
+    def test_same_angle_on_top_of_itself_is_two_passes(self):
+        assert len(self._angles(_box_layer(0, 10, 90), _box_layer(1, 10, 90))) == 2
+
+    def test_cross_hatch_stays_two_layers(self):
+        assert self._angles(_box_layer(0, 10, 45), _box_layer(10, 20, 45), _box_layer(0, 20, -45)) \
+            == [[45, 45], [-45]]
+
+
+def _records(*items):
+    import pyembroidery as pe
+    code = {"S": pe.STITCH, "J": pe.JUMP, "T": pe.TRIM}
+    return [[x, y, code[c]] for c, x, y in items]
+
+
+class TestCarriedJumps:
+    def test_a_jump_that_ends_at_the_needle_drop_is_carried(self):
+        lengths, at = mi._carried_jumps(_records(
+            ("S", 0, 0), ("S", 5, 0), ("J", 60, 0), ("S", 60, 0), ("S", 65, 0)))
+        assert (lengths, at) == ([4], {2})
+
+    def test_a_long_stitch_stored_as_a_jump_is_thread(self):
+        """The format's split of one long stitch: the last part is the stitch, not a jump."""
+        assert mi._carried_jumps(_records(
+            ("S", 0, 0), ("S", 5, 0), ("J", 100, 0), ("S", 145, 0), ("S", 5, 4)))[1] == set()
+
+    def test_short_or_cut_jumps_are_left(self):
+        assert mi._carried_jumps(_records(
+            ("S", 0, 0), ("S", 5, 0), ("J", 20, 0), ("S", 20, 0), ("S", 25, 0), ("T", 25, 0),
+            ("J", 90, 0), ("S", 90, 0), ("S", 95, 0))) == ([4, 2], set())
+
+    def test_rows_stored_as_jumps_are_not_cut_up(self):
+        rows = [("S", 0, 0), ("S", 5, 0)]
+        for i in range(4):
+            x = 140 if i % 2 == 0 else 0
+            rows += [("J", x, 4 * i), ("S", x, 4 * i)]
+        assert mi._carried_jumps(_records(*rows, ("S", 5, 20)))[1] == set()
+
+
+def test_the_cut_of_a_merged_section_is_kept():
+    a, b, c = (mi.Obj(k, []) for k in ("fill", "merged", "fill"))
+    b.trim_after = True
+    mi._hand_back_cuts([a, b, c], "merged")
+    assert (a.trim_after, c.trim_after) == (True, False)
+
+
+@needs_binary
+def test_a_carried_jump_is_not_sewn_as_a_line(tmp_path, monkeypatch):
+    """Two bars with an uncut 20 mm jump between them, in one colour. Control: without the rule
+    the importer sews across the gap."""
+    import pyembroidery as pe
+    pat = pe.EmbPattern()
+    pat.add_thread({"hex": "#204080"})
+    for x0 in (0, 250):
+        if x0:
+            pat.add_stitch_absolute(pe.JUMP, x0, 0)
+        for i in range(60):
+            pat.add_stitch_absolute(pe.STITCH, x0 + (50 if i % 2 else 0), i * 2)
+    pat.add_stitch_absolute(pe.END, 0, 0)
+    path = tmp_path / "bars.dst"
+    pe.write(pat, str(path))
+
+    def in_the_gap(tree):
+        """Elements that span the gap (a bar is 5 mm wide)."""
+        from cli_anything_inkstitch.svg.geometry import path_bbox
+        boxes = [path_bbox(p.get("d")) for p in tree.getroot().iter("{http://www.w3.org/2000/svg}path")
+                 if p.get(INK + "satin_column") or p.get(INK + "running_stitch_length_mm")]
+        return sum(b[2] - b[0] > 10 * mi.PX_PER_MM for b in boxes)
+
+    tree, payload, _ = _import(path)
+    assert payload["carried_jumps_cut"] == 1 and in_the_gap(tree) == 0
+    from cli_anything_inkstitch.embroidery import machine_replan
+    monkeypatch.setattr(machine_replan, "cut_carried_jumps", lambda path, blocks: 0)
+    tree, _, _ = _import(path)
+    assert in_the_gap(tree) >= 1

@@ -775,8 +775,7 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
         old = from_fabric or ctx_obj.get("fabric")
         old_source = "option" if from_fabric else ("project" if old else "detected")
         if old not in FABRICS:
-            old = rz.detect_fabric([(p, {"median": a["width_mm"]["median"],
-                                         "widest": a["width_mm"]["widest"]})
+            old = rz.detect_fabric([(p, rz.satin_size(a))
                                     for e, k, p in targets if k == "satin"
                                     for a in [_satin_advice(e, mm)] if a])
         res = fb.apply(targets, fabric, old, mm, overwrite=overwrite,
@@ -1072,8 +1071,7 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
                 a = satin_advice(elem, mm1)
                 if a is None:
                     continue
-                w1 = a["width_mm"]
-                new = {"median": w1["median"], "widest": w1["widest"]}
+                new = rz.satin_size(a)
                 old = {k: v / s for k, v in new.items()}
                 satins.append((elem, p, old, new))
                 advice.append((elem, rz_advise_old(a["width_mm"], s, p)))

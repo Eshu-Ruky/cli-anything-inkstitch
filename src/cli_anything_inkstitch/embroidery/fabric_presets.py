@@ -153,10 +153,19 @@ def underlay_regions(planned, threads, skip) -> tuple[list[int | None], dict[int
     return region, width
 
 
+# A contour underlay on a satin with a rail this short makes the engine fail the WHOLE design:
+# do_contour_underlay (lib/elements/satin_column.py) re-steps each rail as a running stitch, a rail
+# of a few hundredths of a millimetre comes back as one point, and _apply_push_comp_on_point_list
+# builds a LineString from it ("point array must contain 0 or >1 elements"). Measured: 0.05 mm
+# fails, 0.1 mm sews. Such a column gets the centre walk, which sews at any length.
+CONTOUR_MIN_RAIL_MM = 0.3
+
+
 def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None = None,
                             fabric: str = "standard", band_width_mm: float | None = None,
                             suppress_short_stitch: bool = False,
-                            zigzag_width_mm: float | None = None) -> dict:
+                            zigzag_width_mm: float | None = None,
+                            shortest_rail_mm: float | None = None) -> dict:
     """Satin params for one planned column, from its median width and the fabric preset.
 
     Underlay by width (FABRICS): a centre walk below center_below_mm, an edge
@@ -173,7 +182,8 @@ def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None =
     instead of the column's own width: shapes-to-satin passes its design
     region's width for a column of comparable width (underlay_regions), so
     look-alike strands of one knot all get zigzag or none do. pull_comp_mm
-    overrides the preset's. Every name
+    overrides the preset's. shortest_rail_mm: the length of the column's
+    shorter rail; under CONTOUR_MIN_RAIL_MM it never gets a contour. Every name
     here is checked against the mined schema by _apply_params_to_element
     (readers: lib/elements/satin_column.py zigzag_spacing_mm,
     pull_compensation_mm, center_walk_underlay, contour_underlay,
@@ -202,7 +212,8 @@ def _lettering_satin_params(widths_mm: list[float], pull_comp_mm: float | None =
         # wedges; the column reads better with it off, at the same density (see short_stitch_kink).
         p["short_stitch_inset"] = "0" if suppress_short_stitch else f["short_inset"]
         p["short_stitch_distance_mm"] = f"{f['short_dist_mm']:g}"
-    if bw < f["center_below_mm"]:
+    no_contour = shortest_rail_mm is not None and shortest_rail_mm < CONTOUR_MIN_RAIL_MM
+    if bw < f["center_below_mm"] or no_contour:
         p["center_walk_underlay"] = "true"
     else:
         p["contour_underlay"] = "true"

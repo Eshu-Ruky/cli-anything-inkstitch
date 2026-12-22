@@ -158,12 +158,12 @@ def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool =
 def recalc_satin(params: dict, width: dict, fabric: str, old_fabric: str, *,
                  overwrite: bool = False, thread_weight: int = 40,
                  percent: float = 100.0) -> dict:
-    """Satin settings for ``fabric`` at the column's own width ({"median", "widest"} mm)."""
+    """Satin settings for ``fabric`` at the column's own size (rz.satin_size)."""
     out = rz.recalc_satin(params, width, width, fabric=fabric, old_fabric=old_fabric,
                           overwrite=overwrite, thread_weight=thread_weight, percent=percent,
                           adopt_unset=True)
-    lo = rz.ladder(width["median"], width["widest"], old_fabric)
-    ln = rz.ladder(width["median"], width["widest"], fabric)
+    lo, ln = (rz.ladder(width["median"], width["widest"], f, width.get("shortest_rail"))
+              for f in (old_fabric, fabric))
     short = recalc_keyed(params, lo, ln, SHORT_KEYS, overwrite=overwrite)
     out["set"].update(short["set"])
     out["kept"] += short["kept"]
@@ -203,7 +203,7 @@ def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
             if a is None:
                 counts["skipped"] += 1
                 continue
-            w = {"median": a["width_mm"]["median"], "widest": a["width_mm"]["widest"]}
+            w = rz.satin_size(a)
             r = recalc_satin(params, w, fabric, old_fabric, overwrite=overwrite,
                              thread_weight=thread_weight, percent=percent)
         elif kind == "fill":

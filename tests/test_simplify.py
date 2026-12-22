@@ -180,3 +180,28 @@ def test_merge_reports_the_travel_it_creates(tmp_path, gap_mm, through):
     # check the report against the engine's plan of the result: a sewn-through
     # join is one needle-down stitch from the reported start to the reported end
     assert _plan_sews_between(proj, join["from_mm"], join["to_mm"]) is through
+
+
+class TestLightThread:
+    """The plan draws light thread darker (lib/threads/color.py visible_on_white)."""
+
+    def test_white_is_found_again(self):
+        colors = {"#ffffff", "#c8102e", "#1f3a5f"}
+        assert S.element_color_of("#d8d8d8", colors) == "#ffffff"
+        assert S.element_color_of("#c8102d", colors) == "#c8102e"
+        assert S.element_color_of("#00aa00", colors) == "#00aa00"      # nothing near it
+
+    def test_a_grey_of_its_own_wins_over_white(self):
+        assert S.element_color_of("#d8d8d8", {"#ffffff", "#d8d8d8"}) == "#d8d8d8"
+
+    @needs_binary
+    def test_stats_name_the_thread_that_sews(self, tmp_path):
+        svg = tmp_path / "d.svg"
+        svg.write_text(f'<svg {NS} width="200" height="100" viewBox="0 0 200 100">{V4}'
+                       '<rect id="a" x="10" y="10" width="60" height="60" fill="#F8FAFC"/>'
+                       '<rect id="b" x="90" y="10" width="60" height="60" fill="#c8102e"/></svg>')
+        p = str(tmp_path / "p.json")
+        assert _cli("document", "open", "--project", p, "--svg", str(svg)).exit_code == 0
+        r = _cli("preview", "stats", "--project", p)
+        assert r.exit_code == 0, r.output
+        assert [s["rgb"] for s in json.loads(r.stdout)["color_stops"]] == ["#F8FAFC", "#C8102E"]

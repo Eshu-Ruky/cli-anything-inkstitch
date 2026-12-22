@@ -53,6 +53,7 @@ from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS  # noqa: E402,F401  one
 LABEL = f"{{{INKSCAPE_NS}}}label"
 CONNECTION_END = f"{{{INKSCAPE_NS}}}connection-end"
 from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: E402  one scale authority
+from cli_anything_inkstitch.svg.units import document_height_uu  # noqa: E402
 
 # Medians over the 92 non-script shipped fonts with capitals to measure
 # (docs/evidence/P6-7/mine_shipped_spacing.py -> summary.json, Ink/Stitch 3.3.0).
@@ -430,8 +431,7 @@ def update_guides(root, plan: AlignPlan, placed: dict[str, GlyphGeom]) -> dict[s
     nv = root.find(f"{{{SODI}}}namedview")
     if nv is None:
         return {}
-    vb = (root.get("viewBox") or "").replace(",", " ").split()
-    doc_h = float(vb[3]) if len(vb) == 4 else float(re.sub(r"[a-z]+$", "", root.get("height", "0")) or 0)
+    doc_h = document_height_uu(root, 0.0)
     B = plan.baseline_y
     lines = {}
     if "cap" in plan.bands:
