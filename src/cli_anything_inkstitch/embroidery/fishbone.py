@@ -245,23 +245,16 @@ def fishbone(column: Column, *, spacing: float, angle_deg: float | None = None,
     return pts, stats
 
 
-def _intersects(a: list[Pt], b: list[Pt]) -> bool:
-    from shapely.geometry import LineString
-    return LineString(a).intersects(LineString(b))
-
-
 def rails_and_rungs(subs: list[dict]) -> tuple[list[Pt], list[Pt], list[list[Pt]]]:
     """Split a satin path's subpaths ({"nodes", "pts"}) into rails and rungs
-    the engine's way (lib/elements/satin_column.py SatinColumn.rail_indices:
-    with three subpaths the rails cross exactly one other, otherwise more
-    than two; ambiguous -> the two longest). With only two subpaths the
+    the engine's way (svg/units.py satin_rail_indices). With only two subpaths the
     engine makes rungs from the rails' nodes (_synthesize_rungs: inner node
     pairs, or one at 20 % when both rails are single segments), so a node
     pairing drawn on purpose is honoured here too."""
+    from cli_anything_inkstitch.svg.units import satin_rail_indices
     paths = [s for s in subs if len(s["pts"]) > 1]
     if len(paths) < 2:
         raise ValueError("a satin needs two rails")
-    lengths = [sum(math.dist(a, b) for a, b in zip(p["pts"], p["pts"][1:])) for p in paths]
     n = len(paths)
     if n == 2:
         a, b = paths[0], paths[1]
@@ -274,15 +267,7 @@ def rails_and_rungs(subs: list[dict]) -> tuple[list[Pt], list[Pt], list[list[Pt]
         else:
             rungs = []
         return a["pts"], (b["pts"][::-1] if rev else b["pts"]), rungs
-    counts = [sum(_intersects(paths[i]["pts"], paths[j]["pts"]) for j in range(n) if j != i)
-              for i in range(n)]
-    if n == 3:
-        rails = [i for i in range(n) if counts[i] == 1 and lengths[i] > 0.1]
-    else:
-        rails = [i for i in range(n) if counts[i] > 2 and lengths[i] > 0.1]
-    if len(rails) != 2:
-        rails = sorted(range(n), key=lambda i: lengths[i], reverse=True)[:2]
-    rails = sorted(rails)
+    rails = satin_rail_indices([p["pts"] for p in paths])
     ra, rb = paths[rails[0]]["pts"], paths[rails[1]]["pts"]
     rungs = [paths[i]["pts"] for i in range(n) if i not in rails]
     return ra, rb, rungs

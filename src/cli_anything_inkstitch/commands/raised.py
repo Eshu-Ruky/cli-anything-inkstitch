@@ -132,13 +132,13 @@ def raise_lettering(ctx, project_path, line_ids, ids_csv, style, layers, foam_mm
                 continue
             # padding stops where this column meets an earlier one of the
             # same letter (same parent and transform: the same local frame)
-            from cli_anything_inkstitch.svg.path import split_subpaths
             from cli_anything_inkstitch.svg.path import flatten_path
+            from cli_anything_inkstitch.svg.units import satin_parts
             from cli_anything_inkstitch.embroidery.puff import outline_polygon
             earlier = [outline_polygon(*r["rails"]) for r in raised
                        if r["elem"].getparent() is c.getparent()
                        and r["elem"].get("transform") == c.get("transform")]
-            rungs = [flatten_path(x) for x in split_subpaths(c.get("d") or "")[2:]]
+            rungs = [flatten_path(x) for x in satin_parts(c.get("d") or "")[1]]
             clipped = rs.clip_pad(rails, rungs, earlier, 1.0 / (mm_uu * _local_scale(c)))
             if clipped is None:
                 # it lies on an earlier column of its letter, whose padding

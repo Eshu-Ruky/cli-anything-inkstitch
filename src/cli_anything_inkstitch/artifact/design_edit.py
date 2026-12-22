@@ -35,7 +35,6 @@ from cli_anything_inkstitch.svg.elements import (
 from cli_anything_inkstitch.artifact.design_model import (  # noqa: E402  staying names (loaded before this module)
     _open_locked,
     _uu_per_mm,
-    split_subpaths,
 )
 
 
@@ -491,7 +490,8 @@ def _rails_bbox(d: str):
     bezier control polygon — control points overstate a curved rail's span
     and made the drift guard below fire on an exact cut."""
     from cli_anything_inkstitch.svg.path import flatten_path
-    pts = [q for sub in split_subpaths(d)[:2] for q in flatten_path(sub, 32)]
+    from cli_anything_inkstitch.svg.units import satin_parts
+    pts = [q for sub in satin_parts(d)[0] for q in flatten_path(sub, 32)]
     if not pts:
         return None
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]
@@ -534,7 +534,7 @@ def _knife_satins(proj: ProjectFile, tree, satins, line) -> list[tuple[Any, list
         transformed_bbox,
     )
     from cli_anything_inkstitch.svg.knife import knife_run
-    from cli_anything_inkstitch.svg.units import check_scale_drift
+    from cli_anything_inkstitch.svg.units import check_scale_drift, satin_parts
     from cli_anything_inkstitch.trace.satinize import simplify_satin_d
     from cli_anything_inkstitch.engine_tools import _fit_tolerance
 
@@ -543,8 +543,7 @@ def _knife_satins(proj: ProjectFile, tree, satins, line) -> list[tuple[Any, list
     for s in satins:
         m = _invert(ctm_for(s))
         local = [apply_matrix(m, x, y) for x, y in line]
-        subs = split_subpaths(s.get("d") or "")
-        if any(knife_run(sub, local) for sub in subs[:2]):
+        if any(knife_run(rail, local) for rail in satin_parts(s.get("d") or "")[0]):
             crossed.append(s)
     if not crossed:
         return []
@@ -784,12 +783,13 @@ def _satin_to_fill(proj: ProjectFile, tree, elem, svg_id: str) -> dict[str, Any]
         reverse_segments,
         segments_to_d,
     )
-    subpaths = split_subpaths(elem.get("d") or "")
-    if len(subpaths) < 2:
+    from cli_anything_inkstitch.svg.units import satin_parts
+    rails, _rungs = satin_parts(elem.get("d") or "")
+    if len(rails) < 2:
         raise UserError("satin → fill needs two rails on the element")
     try:
-        a0, a_segs, a_closed = parse_segments(subpaths[0])
-        b0, b_segs, b_closed = parse_segments(subpaths[1])
+        a0, a_segs, a_closed = parse_segments(rails[0])
+        b0, b_segs, b_closed = parse_segments(rails[1])
     except (ValueError, IndexError):
         raise UserError("satin → fill: could not read rail geometry")
     if not a_segs or not b_segs:

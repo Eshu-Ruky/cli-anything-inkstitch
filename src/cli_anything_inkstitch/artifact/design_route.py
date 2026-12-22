@@ -53,6 +53,7 @@ def route_plan(project_file: str) -> dict[str, Any]:
     back; no travel is classified as a jump.
     """
     from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.units import satin_parts
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
     from cli_anything_inkstitch.trace.glyph_columns import (
         EXPOSED_TRAVEL_MM,
@@ -86,11 +87,10 @@ def route_plan(project_file: str) -> dict[str, Any]:
             ctm = ctm_for(elem)
             root_pts = lambda pts: [apply_matrix(ctm, x, y) for x, y in pts]
             if kind == "satin":
-                subs = split_subpaths(d)
-                if len(subs) < 2:
+                rails, _rungs = satin_parts(d)
+                if len(rails) < 2:
                     continue
-                left = root_pts(flatten_path(subs[0]))
-                right = root_pts(flatten_path(subs[1]))
+                left, right = (root_pts(flatten_path(r)) for r in rails)
                 if len(left) < 2 or len(right) < 2:
                     continue
                 columns.append({

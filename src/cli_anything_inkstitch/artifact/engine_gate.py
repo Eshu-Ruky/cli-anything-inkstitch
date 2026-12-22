@@ -465,6 +465,7 @@ def _satin_columns(project_file: str):
     from cli_anything_inkstitch.svg.path import flatten_path
     from cli_anything_inkstitch.svg.elements import classify
     from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
+    from cli_anything_inkstitch.svg.units import satin_parts
 
     cols = []
     with dm._open_locked(project_file) as (_proj, tree):
@@ -477,12 +478,12 @@ def _satin_columns(project_file: str):
                 continue
             if dm._kind_of(e, classify(e)) != "satin":
                 continue
-            subs = dm.split_subpaths(e.get("d"))
-            if len(subs) < 2:
+            rail_ds, _rungs = satin_parts(e.get("d"))
+            if len(rail_ds) < 2:
                 continue
             m = ctm_for(e)
             rails = [[apply_matrix(m, x, y) for x, y in flatten_path(s, per_curve=24)]
-                     for s in subs[:2]]
+                     for s in rail_ds]
             if min(len(r) for r in rails) < 2:
                 continue
             cols.append((e.get("id"), dm._shape_id_for(e), rails[0], rails[1]))

@@ -69,10 +69,9 @@ def _local_scale(elem) -> float:
 
 
 def _rails(elem):
-    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
-    subs = split_subpaths(elem.get("d") or "")
-    rails = [flatten_path(s, per_curve=48) for s in subs[:2]]
+    from cli_anything_inkstitch.svg.units import satin_parts
+    rails = [flatten_path(s, per_curve=48) for s in satin_parts(elem.get("d") or "")[0]]
     if len(rails) != 2 or any(len(r) < 2 for r in rails):
         return None
     return rails
@@ -183,7 +182,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
     from cli_anything_inkstitch.schema.validate import validate_param
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.svg.elements import classify, set_params_on
-    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit, satin_parts
 
     spacing = spacing_mm or pf.SPACING_MM
     depth = cap_depth_mm or pf.CAP_DEPTH_MM
@@ -234,8 +233,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             if any(x["severity"] == "error" for x in f):
                 skipped.append({"id": sid, "reason": f[0]["message"]})
                 continue
-            from cli_anything_inkstitch.svg.path import split_subpaths
-            subs = split_subpaths(elem.get("d") or "")
+            own, own_rungs = satin_parts(elem.get("d") or "")
             # Keep the rails' own curves: flattening them to a polygon (12
             # points a curve) put corners in the rails, and the stitches
             # kinked into wedges at every corner (seen on the arch). Only the
@@ -245,9 +243,9 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                 f = lambda p: f"{p[0]:.4f},{p[1]:.4f}"  # noqa: E731
                 rung_d = ["M " + " L ".join(f(p) for p in ln) for ln in rungs]
             else:
-                rung_d = [x.strip() for x in subs[2:]]
+                rung_d = [x.strip() for x in own_rungs]
             columns.append({"id": sid, "elem": elem, "rails": rails, "mm_local": mm_local,
-                            "own": [x.strip() for x in subs[:2]], "rung_d": rung_d,
+                            "own": [x.strip() for x in own], "rung_d": rung_d,
                             "rebuild": bool(rungs), "rungs": len(rungs),
                             "narrowest_mm": round(narrow, 2), "widest_mm": round(wide, 2)})
         if not columns and not strict:

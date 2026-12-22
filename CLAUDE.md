@@ -177,7 +177,7 @@ src/cli_anything_inkstitch/
                             # geometry incl. SVG transform support)
         path.py             # split_subpaths: THE subpath splitter (re-anchors relative `m`)
         units.py            # document scale (engine get_viewbox_transform mirror), bake_transforms,
-                            # satin_rail_indices
+                            # satin_parts: THE rails/rungs reader (never "the first two subpaths")
         attrs.py            # engine_bool: booleans as get_boolean_param reads them
     trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
                             # glyph_svg/glyph_route, satinize, rungs,

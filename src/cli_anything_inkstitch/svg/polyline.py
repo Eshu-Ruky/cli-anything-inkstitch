@@ -144,3 +144,15 @@ def seg_to_poly_distance(a, b, pts: list[tuple[float, float]]) -> float:
                    _point_to_segment_dist(a, c, d), _point_to_segment_dist(b, c, d),
                    _point_to_segment_dist(c, a, b), _point_to_segment_dist(d, a, b))
     return best
+
+
+def point_in_rings(pt, rings) -> bool:
+    """Even-odd: whether pt is inside the closed rings, holes counted out."""
+    x, y = pt
+    inside = False
+    for ring in rings:
+        for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+            if (y1 > y) != (y2 > y):
+                if x1 + (y - y1) / (y2 - y1) * (x2 - x1) > x:
+                    inside = not inside
+    return inside

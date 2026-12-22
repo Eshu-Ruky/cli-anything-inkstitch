@@ -1816,3 +1816,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: inside planner/ the facade and split modules must import relatively; the smoke test rejects any `cli_anything_inkstitch` import there. Never name a split module after a name its source exports: `from . import x` rebinds `x` in the source.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-5 — review of main after PR #91: one reader for satin rails
+- Date / agent: 2026-12-22 / Claude Code (thread "/thermo-nuclear-code-quality-review")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #92
+- Status: done; M-5a (undo on big designs) and M-5b left open
+- What changed: see ROADMAP M-5.
+- How it was verified: `tests/test_satin_rails.py` (the reader tests fail on main; the engine sews both subpath orders identically), fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: never index a satin's subpaths by position; use `svg/units.py satin_parts`. A speed-up that keeps the old code as a fallback leaves the slow path live for whoever lacks the dependency.
+- Follow-up tasks added to ROADMAP: M-5a, M-5b
+- Needs Ruky to test on a machine?: no

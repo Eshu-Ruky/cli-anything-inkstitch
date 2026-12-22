@@ -451,8 +451,9 @@ def simplify_satin_d(d: str, tolerance: float = 0.5):
     if _POLYLINE_RE_TOKEN is None:
         _POLYLINE_RE_TOKEN = re.compile(
             r"[A-DF-Za-df-z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
-    from cli_anything_inkstitch.svg.path import split_subpaths
-    subs = split_subpaths(d)
+    from cli_anything_inkstitch.svg.units import satin_parts
+    rails, rungs = satin_parts(d)
+    subs = rails + rungs               # rails first, whatever order the path listed them in
     if len(subs) <= 2:
         return d, 0, 0
 

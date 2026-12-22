@@ -3664,7 +3664,8 @@ function selectionBBox(objs) {
 function snapshotObjs(objs) {
   return objs.map(o => ({
     o,
-    segs0: tokenizePath(o.d),                 // fresh parse = private copy
+    // fresh parse = private copy; a satin rails first, as the group transform reads them back
+    segs0: tokenizePath(o.kind === "satin" && o.rails ? satinD(o) : o.d),
     start0: o.start ? { x: o.start.x, y: o.start.y } : null,
     end0: o.end ? { x: o.end.x, y: o.end.y } : null,
   }));

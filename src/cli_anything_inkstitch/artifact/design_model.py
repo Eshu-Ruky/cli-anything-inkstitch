@@ -224,9 +224,8 @@ def read_design(project_file: str) -> dict[str, Any]:
             obj["param_meta"] = _param_meta_for(stitch_type, obj["params"])
             obj["available_params"] = _available_params(stitch_type, obj["params"])
             if kind == "satin" and elem.get("d"):
-                subpaths = split_subpaths(elem.get("d"))
-                obj["rails"] = subpaths[:2]
-                obj["rungs"] = subpaths[2:]
+                from cli_anything_inkstitch.svg.units import satin_parts
+                obj["rails"], obj["rungs"] = satin_parts(elem.get("d"))
             if kind in ("fill", "satin"):
                 # SatinColumn reads the same commands as fills — engine
                 # satin_column.py start_point()/end_point() call
