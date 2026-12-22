@@ -195,7 +195,7 @@ from cli_anything_inkstitch.svg.attrs import (  # noqa: E402
 
 
 
-def _polylines_intersect(a, b) -> bool:
+def _polylines_intersect_py(a, b) -> bool:
     """Whether two polylines share a point, touching included: the engine's rail rule counts
     crossings with shapely's `intersects`, which is true for a rung that ends on a rail or passes
     through a rail's vertex (a C059 Bold "r" 8 mm rung does; counted as no crossing, the rung read
@@ -217,6 +217,53 @@ def _polylines_intersect(a, b) -> bool:
                     or (o3 == 0 and on(q1, q2, p1)) or (o4 == 0 and on(q1, q2, p2)):
                 return True
     return False
+
+
+# Segment pairs whose bounding boxes are further apart than this (px) are skipped before the
+# exact test. Far larger than any float error of the orientation products (coordinates of a few
+# thousand px, segments longer than 1e-6 px), and far smaller than any real gap, so skipping them
+# never changes an answer; tests/test_rail_indices_speed.py checks the two tests agree.
+_SEGMENT_BOX_MARGIN = 1e-3
+
+
+def _polylines_intersect(a, b) -> bool:
+    """`_polylines_intersect_py`, the same answer for every input, computed with numpy on only the
+    segment pairs whose boxes meet. The pure-Python double loop called `orient` 29.5 million
+    times for one 100 mm wolf badge (45 satins) and made `tools sequence --branch` take 10 s;
+    this version runs the identical float expressions, in the same order, on the few pairs that
+    can touch. Without numpy (it ships with the trace and satin extras) the loop is used."""
+    try:
+        import numpy as np
+    except ImportError:   # pragma: no cover - numpy comes with the satin extra
+        return _polylines_intersect_py(a, b)
+    if len(a) < 2 or len(b) < 2:
+        return False
+    A = np.asarray(a, dtype=float)[:, :2]
+    B = np.asarray(b, dtype=float)[:, :2]
+    p1, p2, q1, q2 = A[:-1], A[1:], B[:-1], B[1:]
+    m = _SEGMENT_BOX_MARGIN
+    lo_a, hi_a = np.minimum(p1, p2), np.maximum(p1, p2)
+    lo_b, hi_b = np.minimum(q1, q2), np.maximum(q1, q2)
+    meet = ((lo_a[:, None, 0] <= hi_b[None, :, 0] + m) & (lo_b[None, :, 0] <= hi_a[:, None, 0] + m)
+            & (lo_a[:, None, 1] <= hi_b[None, :, 1] + m) & (lo_b[None, :, 1] <= hi_a[:, None, 1] + m))
+    i, j = np.nonzero(meet)
+    if not len(i):
+        return False
+    p1, p2, q1, q2 = p1[i], p2[i], q1[j], q2[j]
+
+    def orient(p, q, r):   # same expression as _polylines_intersect_py's orient
+        v = (q[:, 0] - p[:, 0]) * (r[:, 1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (r[:, 0] - p[:, 0])
+        return np.where(np.abs(v) < 1e-12, 0, np.where(v > 0, 1, -1))
+
+    def on(p, q, r):
+        return ((np.minimum(p[:, 0], q[:, 0]) - 1e-12 <= r[:, 0]) & (r[:, 0] <= np.maximum(p[:, 0], q[:, 0]) + 1e-12)
+                & (np.minimum(p[:, 1], q[:, 1]) - 1e-12 <= r[:, 1]) & (r[:, 1] <= np.maximum(p[:, 1], q[:, 1]) + 1e-12))
+    o1, o2 = orient(p1, p2, q1), orient(p1, p2, q2)
+    o3, o4 = orient(q1, q2, p1), orient(q1, q2, p2)
+    cross = (o1 != o2) & (o3 != o4) & (o1 != 0) & (o2 != 0) & (o3 != 0) & (o4 != 0)
+    touch = (((o1 == 0) & on(p1, p2, q1)) | ((o2 == 0) & on(p1, p2, q2))
+             | ((o3 == 0) & on(q1, q2, p1)) | ((o4 == 0) & on(q1, q2, p2)))
+    return bool((cross | touch).any())
 
 
 def satin_rails_d(d: str) -> str | None:
@@ -261,8 +308,13 @@ def satin_rail_indices(lines) -> list[int]:
     n = len(lines)
     if n <= 2:
         return list(range(n))
-    counts = [sum(_polylines_intersect(lines[i], lines[j]) for j in range(n) if j != i)
-              for i in range(n)]
+    # crossing is symmetric (the test swaps the same four orientations), so each pair once
+    counts = [0] * n
+    for i in range(n):
+        for j in range(i + 1, n):
+            if _polylines_intersect(lines[i], lines[j]):
+                counts[i] += 1
+                counts[j] += 1
     length = [sum(math.dist(p, q) for p, q in zip(pl, pl[1:])) for pl in lines]
     if n == 3:
         rails = [i for i in range(n) if counts[i] == 1 and length[i] > 0.1]
