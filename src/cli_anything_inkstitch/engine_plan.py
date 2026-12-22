@@ -69,6 +69,15 @@ def plan_blocks(root) -> list[dict[str, Any]]:
     return out
 
 
+def drawn_color(rgb) -> tuple:
+    """The (r, g, b) the engine draws a thread in, in every stitch-plan render: lightness capped
+    at 0.85 so white thread shows on a white page (lib/threads/color.py
+    ThreadColor.visible_on_white, used by lib/svg/rendering.py). White comes back #D8D8D8."""
+    import colorsys
+    h, li, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+    return tuple(round(v * 255) for v in colorsys.hls_to_rgb(h, min(li, 0.85), s))
+
+
 def parse_plan_stats(root, spm: int) -> dict:
     """Stitch count, colour stops and sewing time from a preview SVG's plan
     layer (`preview generate`)."""

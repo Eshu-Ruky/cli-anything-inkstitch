@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 
+from cli_anything_inkstitch.svg.polyline import point_in_rings
 from cli_anything_inkstitch.trace.satinize import (
     distance_transform,
     extract_branches,
@@ -102,17 +103,6 @@ def _ring_area(ring) -> float:
     return abs(a) / 2.0
 
 
-def _point_in_rings(pt, rings) -> bool:
-    x, y = pt
-    inside = False
-    for ring in rings:
-        for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
-            if (y1 > y) != (y2 > y):
-                if x1 + (y - y1) / (y2 - y1) * (x2 - x1) > x:
-                    inside = not inside
-    return inside
-
-
 def _mask_from_rings(rings, resolution: float):
     """Binary mask of the fill at `resolution` px per doc unit (even-odd)."""
     from PIL import Image, ImageDraw
@@ -132,7 +122,7 @@ def _mask_from_rings(rings, resolution: float):
         probe = (cx / resolution + x0, cy / resolution + y0)
         outer_hits = sum(1 for other in ordered
                          if other is not ring and _ring_area(other) > _ring_area(ring)
-                         and _point_in_rings(probe, [other]))
+                         and point_in_rings(probe, [other]))
         draw.polygon(pts, fill=0 if outer_hits % 2 else 1)
     mask = {(x, y) for y in range(h) for x in range(w) if img.getpixel((x, y))}
     return mask, (x0, y0)
@@ -182,7 +172,7 @@ def render_rungs_preview(items, out_path: str, *, uu_per_mm: float, px_per_mm: f
     for rings, segs in rings_all:
         # even-odd, as the engine fills: a ring inside an odd number of others is a hole
         for r in sorted(rings, key=lambda r: -_ring_area(r)):
-            depth = sum(_point_in_rings(r[0], [o]) for o in rings if o is not r)
+            depth = sum(point_in_rings(r[0], [o]) for o in rings if o is not r)
             draw.polygon([xy(p) for p in r], fill="white" if depth % 2 else (200, 200, 200),
                          outline=(120, 120, 120))
         for a, b in segs:

@@ -16,6 +16,7 @@ from cli_anything_inkstitch.svg.document import (
     parse_svg,
     write_svg_atomic,
 )
+from cli_anything_inkstitch.svg.units import document_height_uu
 
 SODIPODI_NS = "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
 
@@ -294,14 +295,7 @@ def _get_font_baseline_y(tree: etree._ElementTree) -> float:
         if label == "baseline":
             pos = guide.get("position", "0,0")
             ink_y = float(pos.split(",")[1])
-            # Get doc height from root viewBox or height
-            vb = root.get("viewBox", "")
-            if vb:
-                parts = vb.split()
-                doc_h = float(parts[3]) if len(parts) == 4 else _DOC_HEIGHT
-            else:
-                doc_h = float(root.get("height", _DOC_HEIGHT))
-            return doc_h - ink_y  # SVG_Y = doc_height - inkscape_y
+            return document_height_uu(root, _DOC_HEIGHT) - ink_y  # Inkscape's y runs up
     return _DOC_HEIGHT * 0.7
 
 
@@ -339,12 +333,7 @@ def _find_source_baseline_y(tree: etree._ElementTree) -> float | None:
     nv = root.find(f"{{{SODIPODI_NS}}}namedview")
     if nv is None:
         return None
-    vb = root.get("viewBox", "")
-    if vb:
-        parts = vb.split()
-        doc_h = float(parts[3]) if len(parts) == 4 else _DOC_HEIGHT
-    else:
-        doc_h = float(root.get("height", _DOC_HEIGHT))
+    doc_h = document_height_uu(root, _DOC_HEIGHT)
     for guide in nv.findall(f"{{{SODIPODI_NS}}}guide"):
         label = guide.get(f"{{{INKSCAPE_NS}}}label", "")
         if label == "baseline":

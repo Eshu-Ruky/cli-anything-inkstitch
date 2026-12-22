@@ -405,7 +405,7 @@ def simplify_polyline(pts, tolerance: float = 0.8):
 _POLYLINE_RE_TOKEN = None    # lazy-compiled in simplify_satin_d
 
 
-def simplify_satin_d(d: str, tolerance: float = 0.5):
+def simplify_satin_d(d: str, tolerance: float = 0.5, *, rails_first: bool = False):
     """Curve-fit a satin element's RAILS in place; rungs pass untouched.
 
     Rails are refit as cubic beziers within ``tolerance`` (document units;
@@ -422,7 +422,7 @@ def simplify_satin_d(d: str, tolerance: float = 0.5):
     became a node forest).  Contract (reader:
     lib/elements/satin_column.py — subpaths = 2 rails, rest are rungs):
 
-    * only subpaths 0 and 1 are touched, and only when they are PURE
+    * only the two rails are touched, and only when they are PURE
       polylines (M/L) — bezier rails are user-authored geometry and pass
       through byte-identical;
     * rung subpaths are never modified;
@@ -442,6 +442,10 @@ def simplify_satin_d(d: str, tolerance: float = 0.5):
       old-style S through, simplification left its rails at 18 and 17
       nodes, and the S came out twisted.
 
+    The rails are the ones the engine reads (svg/units.py satin_parts), and come out first.
+    ``rails_first`` is for a writer that has just put the rails in subpaths 0 and 1 and has not
+    fitted the rungs yet: read back at that stage a short rail can lose its place to a longer rung.
+
     Returns (new_d, nodes_before, nodes_after); new_d is `d` unchanged when
     nothing was simplifiable.
     """
@@ -451,8 +455,13 @@ def simplify_satin_d(d: str, tolerance: float = 0.5):
     if _POLYLINE_RE_TOKEN is None:
         _POLYLINE_RE_TOKEN = re.compile(
             r"[A-DF-Za-df-z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
-    from cli_anything_inkstitch.svg.path import split_subpaths
-    subs = split_subpaths(d)
+    if rails_first:
+        from cli_anything_inkstitch.svg.path import split_subpaths
+        subs = split_subpaths(d)
+    else:
+        from cli_anything_inkstitch.svg.units import satin_parts
+        rails, rungs = satin_parts(d)
+        subs = rails + rungs
     if len(subs) <= 2:
         return d, 0, 0
 

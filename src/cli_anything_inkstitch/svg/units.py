@@ -66,6 +66,17 @@ def parse_doc_length_px(value: str | None) -> float | None:
         return None
 
 
+def document_height_uu(root, default: float) -> float:
+    """The page height in user units, which Inkscape measures guide positions from (engine reader:
+    lib/svg/guides.py InkscapeGuide._parse, `svg.get_page_bbox()`): the viewBox's, else the height
+    attribute in px, since without a viewBox a user unit is a px."""
+    viewbox = (root.get("viewBox") or "").replace(",", " ").split()
+    if len(viewbox) == 4:
+        return float(viewbox[3])
+    px = parse_doc_length_px(root.get("height"))
+    return default if px is None else px
+
+
 def document_scale(root) -> tuple[float, float] | None:
     """(sx, sy) the engine will compute for this document, or None if unknown.
 
@@ -195,75 +206,57 @@ from cli_anything_inkstitch.svg.attrs import (  # noqa: E402
 
 
 
-def _polylines_intersect_py(a, b) -> bool:
+# Segments whose bounding boxes are further apart than this (user units) are skipped before the
+# exact test: far above any float error of the orientation products, far below any real gap.
+_SEGMENT_BOX_MARGIN = 1e-3
+
+
+def _segments_near(segs, others):
+    """The segments of `segs` whose box meets the box around all of `others`."""
+    if not segs or not others:
+        return []
+    x0, x1 = min(s[2] for s in others), max(s[3] for s in others)
+    y0, y1 = min(s[4] for s in others), max(s[5] for s in others)
+    return [s for s in segs if s[2] <= x1 and x0 <= s[3] and s[4] <= y1 and y0 <= s[5]]
+
+
+def _polylines_intersect(a, b) -> bool:
     """Whether two polylines share a point, touching included: the engine's rail rule counts
     crossings with shapely's `intersects`, which is true for a rung that ends on a rail or passes
     through a rail's vertex (a C059 Bold "r" 8 mm rung does; counted as no crossing, the rung read
-    as a rail)."""
+    as a rail).
+
+    Only segments whose boxes meet are tested. A rung is near a few segments of a long rail, so
+    this is what keeps `tools sequence` fast on a design with many satins."""
+    m = _SEGMENT_BOX_MARGIN
+
+    def segments(pl):
+        return [(p, q, min(p[0], q[0]) - m, max(p[0], q[0]) + m,
+                 min(p[1], q[1]) - m, max(p[1], q[1]) + m) for p, q in zip(pl, pl[1:])]
+
     def orient(p, q, r):
         v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
         return 0 if abs(v) < 1e-12 else (1 if v > 0 else -1)
 
-    def on(p, q, r):   # r on segment p-q, given collinear
+    def on(p, q, r):      # r is on segment p-q, given orient(p, q, r) == 0
         return (min(p[0], q[0]) - 1e-12 <= r[0] <= max(p[0], q[0]) + 1e-12
                 and min(p[1], q[1]) - 1e-12 <= r[1] <= max(p[1], q[1]) + 1e-12)
-    for p1, p2 in zip(a, a[1:]):
-        for q1, q2 in zip(b, b[1:]):
+
+    b_segs = segments(b)
+    a_segs = _segments_near(segments(a), b_segs)
+    b_segs = _segments_near(b_segs, a_segs)
+    for p1, p2, ax0, ax1, ay0, ay1 in a_segs:
+        for q1, q2, bx0, bx1, by0, by1 in b_segs:
+            if ax0 > bx1 or bx0 > ax1 or ay0 > by1 or by0 > ay1:
+                continue
             o1, o2 = orient(p1, p2, q1), orient(p1, p2, q2)
             o3, o4 = orient(q1, q2, p1), orient(q1, q2, p2)
             if o1 != o2 and o3 != o4 and 0 not in (o1, o2, o3, o4):
                 return True
-            if (o1 == 0 and on(p1, p2, q1)) or (o2 == 0 and on(p1, p2, q2)) \
-                    or (o3 == 0 and on(q1, q2, p1)) or (o4 == 0 and on(q1, q2, p2)):
+            if ((o1 == 0 and on(p1, p2, q1)) or (o2 == 0 and on(p1, p2, q2))
+                    or (o3 == 0 and on(q1, q2, p1)) or (o4 == 0 and on(q1, q2, p2))):
                 return True
     return False
-
-
-# Segment pairs whose bounding boxes are further apart than this (px) are skipped before the
-# exact test. Far larger than any float error of the orientation products (coordinates of a few
-# thousand px, segments longer than 1e-6 px), and far smaller than any real gap, so skipping them
-# never changes an answer; tests/test_rail_indices_speed.py checks the two tests agree.
-_SEGMENT_BOX_MARGIN = 1e-3
-
-
-def _polylines_intersect(a, b) -> bool:
-    """`_polylines_intersect_py`, the same answer for every input, computed with numpy on only the
-    segment pairs whose boxes meet. The pure-Python double loop called `orient` 29.5 million
-    times for one 100 mm wolf badge (45 satins) and made `tools sequence --branch` take 10 s;
-    this version runs the identical float expressions, in the same order, on the few pairs that
-    can touch. Without numpy (it ships with the trace and satin extras) the loop is used."""
-    try:
-        import numpy as np
-    except ImportError:   # pragma: no cover - numpy comes with the satin extra
-        return _polylines_intersect_py(a, b)
-    if len(a) < 2 or len(b) < 2:
-        return False
-    A = np.asarray(a, dtype=float)[:, :2]
-    B = np.asarray(b, dtype=float)[:, :2]
-    p1, p2, q1, q2 = A[:-1], A[1:], B[:-1], B[1:]
-    m = _SEGMENT_BOX_MARGIN
-    lo_a, hi_a = np.minimum(p1, p2), np.maximum(p1, p2)
-    lo_b, hi_b = np.minimum(q1, q2), np.maximum(q1, q2)
-    meet = ((lo_a[:, None, 0] <= hi_b[None, :, 0] + m) & (lo_b[None, :, 0] <= hi_a[:, None, 0] + m)
-            & (lo_a[:, None, 1] <= hi_b[None, :, 1] + m) & (lo_b[None, :, 1] <= hi_a[:, None, 1] + m))
-    i, j = np.nonzero(meet)
-    if not len(i):
-        return False
-    p1, p2, q1, q2 = p1[i], p2[i], q1[j], q2[j]
-
-    def orient(p, q, r):   # same expression as _polylines_intersect_py's orient
-        v = (q[:, 0] - p[:, 0]) * (r[:, 1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (r[:, 0] - p[:, 0])
-        return np.where(np.abs(v) < 1e-12, 0, np.where(v > 0, 1, -1))
-
-    def on(p, q, r):
-        return ((np.minimum(p[:, 0], q[:, 0]) - 1e-12 <= r[:, 0]) & (r[:, 0] <= np.maximum(p[:, 0], q[:, 0]) + 1e-12)
-                & (np.minimum(p[:, 1], q[:, 1]) - 1e-12 <= r[:, 1]) & (r[:, 1] <= np.maximum(p[:, 1], q[:, 1]) + 1e-12))
-    o1, o2 = orient(p1, p2, q1), orient(p1, p2, q2)
-    o3, o4 = orient(q1, q2, p1), orient(q1, q2, p2)
-    cross = (o1 != o2) & (o3 != o4) & (o1 != 0) & (o2 != 0) & (o3 != 0) & (o4 != 0)
-    touch = (((o1 == 0) & on(p1, p2, q1)) | ((o2 == 0) & on(p1, p2, q2))
-             | ((o3 == 0) & on(q1, q2, p1)) | ((o4 == 0) & on(q1, q2, p2)))
-    return bool((cross | touch).any())
 
 
 def satin_rails_d(d: str) -> str | None:
@@ -279,16 +272,24 @@ def satin_rails_d(d: str) -> str | None:
     `SatinColumn.rail_indices`: rails are the subpaths that cross more than
     two others (exactly one with three subpaths), else the two longest.
     """
-    from cli_anything_inkstitch.svg.path import flatten_path
-
-    from cli_anything_inkstitch.svg.path import split_subpaths
+    from cli_anything_inkstitch.svg.path import flatten_path, split_subpaths
     chunks = split_subpaths(d)
-    if len(chunks) <= 2:
-        return None   # no rungs
-    lines = [flatten_path(c) for c in chunks]
-    if any(len(pl) < 2 for pl in lines):
-        return None
-    return " ".join(chunks[i] for i in sorted(satin_rail_indices(lines)))
+    if len(chunks) <= 2 or any(len(flatten_path(c)) < 2 for c in chunks):
+        return None   # no rungs, or a stray point
+    return " ".join(satin_parts(d)[0])
+
+
+def satin_parts(d: str) -> tuple[list[str], list[str]]:
+    """A satin column's path data as (rails, rungs): subpath strings, the rails as the engine
+    picks them (satin_rail_indices). THE way to read a satin's rails: "the first two subpaths"
+    is only right for files this tool wrote, and takes a rung for a rail in a file drawn or
+    re-ordered elsewhere. A subpath of a single point is never a rail (the engine drops those
+    first). Fewer than two rails come back when the path has fewer than two usable subpaths."""
+    from cli_anything_inkstitch.svg.path import flatten_path, split_subpaths
+    subs = split_subpaths(d)
+    usable = [(i, pl) for i, pl in enumerate(flatten_path(s) for s in subs) if len(pl) > 1]
+    rails = [usable[k][0] for k in satin_rail_indices([pl for _, pl in usable])]
+    return [subs[i] for i in rails], [s for i, s in enumerate(subs) if i not in rails]
 
 
 def satin_rail_indices(lines) -> list[int]:

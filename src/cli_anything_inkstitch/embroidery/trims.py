@@ -28,6 +28,7 @@ import re
 from lxml import etree
 
 from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
+from cli_anything_inkstitch.svg.polyline import point_in_rings
 
 
 def _subpaths(d: str) -> list[str]:
@@ -90,7 +91,8 @@ def _entry_exit(tree, elem):
     if not d:
         return None, None
     subs = _subpaths(d)
-    pts = _flatten(subs[0])
+    is_satin = engine_bool(elem.get(f"{{{INK_NS}}}satin_column"))
+    pts = (_satin_rails(subs)[0] if is_satin else None) or _flatten(subs[0])
     if not pts:
         return None, None
     entry = _command_point(tree, elem, "starting_point") or pts[0]
@@ -114,17 +116,6 @@ def _coverage_rings(elem):
     if elem.get("fill") not in (None, "none"):
         return [r + [r[0]] for r in (_flatten(s) for s in subs) if len(r) >= 3]
     return []                      # runs are hairlines — no cover credit
-
-
-def _point_in_rings(pt, rings) -> bool:
-    x, y = pt
-    inside = False
-    for ring in rings:
-        for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
-            if (y1 > y) != (y2 > y):
-                if x1 + (y - y1) / (y2 - y1) * (x2 - x1) > x:
-                    inside = not inside
-    return inside
 
 
 def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
@@ -198,7 +189,7 @@ def plan_trim_economy(tree, *, min_jump_mm: float = 2.0,
             t = k / (samples + 1)
             p = (exit_[0] + t * (entry[0] - exit_[0]),
                  exit_[1] + t * (entry[1] - exit_[1]))
-            if _point_in_rings(p, later_rings):
+            if point_in_rings(p, later_rings):
                 covered += 1
         if covered >= samples * cover_fraction:
             rec.update(action="strip",
@@ -289,8 +280,8 @@ def _satin_exit(elem):
     subs = _subpaths(d)
     if len(subs) < 2:
         return None
-    a, b = _flatten(subs[0]), _flatten(subs[1])
-    if len(a) < 2 or len(b) < 2:
+    a, b = _satin_rails(subs)
+    if not a or not b:
         return None
     if math.dist(a[0], b[0]) > math.dist(a[0], b[-1]):
         b = list(reversed(b))

@@ -863,7 +863,20 @@ def _merge_fills(objs: list[Obj]) -> list[Obj]:
                 head.stitch_lengths += out[m].stitch_lengths
                 out[m].kind = "merged"
         start = end + 1
+    _hand_back_cuts(out, "merged")
     return [o for o in out if o.kind != "merged"]
+
+
+def _hand_back_cuts(seq: list[Obj], gone: str) -> None:
+    """A trim or stop after an object that won't be written (kind ``gone``) belongs after the
+    nearest object before it that will be."""
+    for i, o in enumerate(seq):
+        if o.kind == gone and (o.trim_after or o.stop_after):
+            for prev in reversed(seq[:i]):
+                if prev.kind != gone:
+                    prev.trim_after |= o.trim_after
+                    prev.stop_after |= o.stop_after
+                    break
 
 
 # ---- satin halves (P8-10a) --------------------------------------------------
@@ -1407,14 +1420,7 @@ def recognize_block(runs_mm: list[list], flags: list[tuple[bool, bool]]) -> list
             if L < MIN_RUN_MM or max(box) < 1.0 or ext == 0:
                 o.kind = "drop"
                 o.note = "tie / stub"
-    # keep trim/stop on a surviving object
-    for i, o in enumerate(seq):
-        if o.kind == "drop" and (o.trim_after or o.stop_after):
-            for prev in reversed(seq[:i]):
-                if prev.kind != "drop":
-                    prev.trim_after |= o.trim_after
-                    prev.stop_after |= o.stop_after
-                    break
+    _hand_back_cuts(seq, "drop")
     return seq
 
 
@@ -1513,6 +1519,31 @@ def satin_attrs(o: Obj) -> tuple[str, dict]:
     return d, attrs
 
 
+def _underlay_passes(layers: list[Obj]) -> list[list[Obj]]:
+    """A fill's sparse underlay pieces grouped into passes over the whole fill. The engine sews a
+    fill in sections (round a hole, past a neighbour) and its underlay with it, so one pass is
+    several pieces at one angle, side by side. Writing one fill_underlay_angle per piece sewed the
+    whole underlay once for each (a wolf badge: "90 90 90", half as much thread again). Pieces
+    lying on each other are passes of their own, as are pieces at different angles (45 -45)."""
+    passes: list[list[Obj]] = []
+    for u in layers:
+        for p in passes:
+            if _angle_diff(getattr(p[0], "angle", 0.0), getattr(u, "angle", 0.0)) < UNDERLAY_PASS_DEG \
+                    and not any(q.poly.intersection(u.poly).area
+                                > UNDERLAY_PASS_OVERLAP * min(q.poly.area, u.poly.area) for q in p):
+                p.append(u)
+                break
+        else:
+            passes.append([u])
+    return passes
+
+
+# pieces of one underlay pass: the same angle, within the scatter of measuring it on a few rows,
+# and no more than half of either on the other
+UNDERLAY_PASS_DEG = 5.0
+UNDERLAY_PASS_OVERLAP = 0.5
+
+
 def fill_attrs(o: Obj) -> tuple[str, dict]:
     from shapely.geometry import Polygon
     rs = o.spacing
@@ -1541,12 +1572,12 @@ def fill_attrs(o: Obj) -> tuple[str, dict]:
     }
     layers = [u for kind, u in getattr(o, "underlay", []) if kind == "zigzag"]
     if layers:
-        # one layer per sparse pass, in sewing order; fill_stitch.py
+        # one layer per pass, in sewing order; fill_stitch.py
         # fill_underlay_angle reads "a list for multiple layers separated by
         # a space"; fill_underlay_row_spacing_mm is one value for all layers
         attrs["fill_underlay"] = "True"
-        attrs["fill_underlay_angle"] = " ".join(_fmt(round(getattr(u, "angle", 0.0), 1))
-                                                for u in layers)
+        attrs["fill_underlay_angle"] = " ".join(_fmt(round(getattr(p[0], "angle", 0.0), 1))
+                                                for p in _underlay_passes(layers))
         attrs["fill_underlay_row_spacing_mm"] = _fmt(_round(_median([u.spacing for u in layers]), 0.05))
     return d, attrs
 

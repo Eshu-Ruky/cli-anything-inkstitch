@@ -190,6 +190,43 @@ class TestCli:
         group = self._compose_into(tmp_path, font_dir, SVG)   # viewBox == width/height in px: scale 1
         assert not (group.get("transform") or "")
 
+    @pytest.mark.parametrize("given,stroke", [("#C8102E", "#c8102e"), (None, "#112233")])
+    def test_color_paints_the_group(self, tmp_path, font_dir, given, stroke):
+        from cli_anything_inkstitch.svg.elements import _style_dict
+        svg = tmp_path / "d.svg"
+        svg.write_text(SVG)
+        pp = tmp_path / "d.inkstitch-cli.json"
+        args = ["--project", str(pp)]
+        assert CliRunner().invoke(root, ["document", "open", *args, "--svg", str(svg)]).exit_code == 0
+        r = CliRunner().invoke(root, ["--json", "font", "compose", *args, "--font", str(font_dir),
+                                      "--text", "AB", *(["--color", given] if given else [])])
+        assert r.exit_code == 0, r.output
+        glyphs = [e for e in etree.parse(str(svg)).iter() if str(e.get("id")).startswith("let_")]
+        assert len(glyphs) == 2
+        assert {_style_dict(e).get("stroke") or e.get("stroke") for e in glyphs} == {stroke}
+
+    def test_color_must_be_a_hex(self, tmp_path, font_dir):
+        r = CliRunner().invoke(root, ["font", "compose", "--project", str(tmp_path / "x.json"),
+                                      "--font", str(font_dir), "--text", "A", "--color", "reddish"])
+        assert r.exit_code == 1 and "#rrggbb" in r.output
+
+
+def test_paint_keeps_a_fill_a_fill():
+    from cli_anything_inkstitch.embroidery.lettering import paint_glyphs
+    ink = "http://inkstitch.org/namespace"
+    fill, bare = etree.Element("path", style="fill:#123456;stroke:none"), etree.Element("path")
+    bare.set(f"{{{ink}}}satin_column", "True")
+    paint_glyphs([fill, bare], "#ff0000")
+    assert (fill.get("style"), bare.get("style")) == ("fill:#ff0000;stroke:none", "fill:none;stroke:#ff0000")
+
+
+@pytest.mark.parametrize("height,baseline", [("100", 70.0), ("100px", 70.0), ("100mm", 100 * 96 / 25.4 - 30)])
+def test_a_font_page_without_viewbox_may_state_a_unit(font_dir, height, baseline):
+    """20 of the 140 shipped fonts have height="100mm" and no viewBox; none of them loaded."""
+    for f in font_dir.glob("*.svg"):
+        f.write_text(f.read_text().replace('height="100" viewBox="0 0 100 100"', f'height="{height}"'))
+    assert load_font(font_dir).baseline_y == pytest.approx(baseline)
+
 
 needs_fonts = pytest.mark.skipif(
     shipped_fonts_dir(discover()) is None,

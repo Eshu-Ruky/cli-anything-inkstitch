@@ -72,11 +72,14 @@ def satin_advice(elem, mm_per_uu: float) -> dict | None:
     check_satin and `params auto-spacing` measure them; a split satin is judged
     by its split length (gate.split_length_mm).
     """
-    from cli_anything_inkstitch.svg.path import split_subpaths
     from cli_anything_inkstitch.svg.path import flatten_path
-    from cli_anything_inkstitch.svg.polyline import point_to_poly_dist, sample_poly
-    subs = split_subpaths(elem.get("d") or "")
-    flat = [flatten_path(x) for x in subs[:2]]
+    from cli_anything_inkstitch.svg.polyline import (
+        point_to_poly_dist,
+        poly_length,
+        sample_poly,
+    )
+    from cli_anything_inkstitch.svg.units import satin_parts
+    flat = [flatten_path(x) for x in satin_parts(elem.get("d") or "")[0]]
     if len(flat) != 2 or any(len(f) < 2 for f in flat):
         return None
     widths = sorted(point_to_poly_dist(p, flat[1]) * mm_per_uu for p in sample_poly(flat[0], 24))
@@ -88,6 +91,7 @@ def satin_advice(elem, mm_per_uu: float) -> dict | None:
     out = advise(widths[len(widths) // 2], inner[0], inner[-1], split)
     out["width_mm"] = {"median": round(widths[len(widths) // 2], 2),
                        "narrowest": round(inner[0], 2), "widest": round(inner[-1], 2)}
+    out["shortest_rail_mm"] = round(min(poly_length(f) for f in flat) * mm_per_uu, 3)
     return out
 
 

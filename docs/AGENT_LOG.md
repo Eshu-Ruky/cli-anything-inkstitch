@@ -1816,3 +1816,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: inside planner/ the facade and split modules must import relatively; the smoke test rejects any `cli_anything_inkstitch` import there. Never name a split module after a name its source exports: `from . import x` rebinds `x` in the source.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-5 — review of main after PR #91: one reader for satin rails
+- Date / agent: 2026-12-22 / Claude Code (thread "/thermo-nuclear-code-quality-review")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #92
+- Status: done; M-5a (undo on big designs) and M-5b left open
+- What changed: see ROADMAP M-5.
+- How it was verified: `tests/test_satin_rails.py` (the reader tests fail on main; the engine sews both subpath orders identically), fast suite, full suite with the engine.
+- Lessons / gotchas for future agents: never index a satin's subpaths by position; use `svg/units.py satin_parts`. A speed-up that keeps the old code as a fallback leaves the slow path live for whoever lacks the dependency.
+- Follow-up tasks added to ROADMAP: M-5a, M-5b
+- Needs Ruky to test on a machine?: no
+
+### M-6 — fixes carried over from the My Digitize Studio website
+- Date / agent: 2026-12-22 / Claude Code (thread "/thermo-nuclear-code-quality-review")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #92
+- Status: done; M-6a (multi-file fonts) left open
+- What changed: see ROADMAP M-6. The site's own workarounds were left in place.
+- How it was verified: `tests/test_short_rails.py`, `tests/test_machine_import.py` (underlay passes, carried jumps, with controls), `tests/test_lettering.py`, `tests/test_simplify.py`; the site's sample files (wolf.dst thread ratio 1.53 -> 1.01 on two colours, badge.pes 1.20 -> 1.00) and its resize smoke test, 7 of 7 as expected; full suite with the engine.
+- Lessons / gotchas for future agents: read rails back only from a finished path; the lettering writer passes `rails_first=True`, because before its rungs are fitted a rung can read as a rail (C059 "J" 15 mm). `tests/test_ball_dots.py` skips without fonts-urw-base35, so install that font before trusting a local full run. One near-zero rail with a contour underlay stops the export of the whole design, so check the shortest rail, not the median width. In a machine file, a jump whose last record equals the next stitch is a jump; if the stitch lands further on, it is one long stitch split by the format. When elements are merged away, hand their trims and stops to the element before.
+- Follow-up tasks added to ROADMAP: M-6a
+- Needs Ruky to test on a machine?: no

@@ -100,20 +100,31 @@ def element_colors(root) -> set[str]:
     return out
 
 
-def to_element_colors(threads: list[dict], root, tolerance: float = 3.0) -> list[dict]:
-    """Name each plan thread by the element colour it came from.
+def element_color_of(plan_rgb: str, colors, tolerance: float = 3.0) -> str:
+    """The element colour (of `colors`, hex) a stitch plan's thread came from.
 
-    The plan's thread colour is not always the element's hex to the digit
-    (an imported #2846c8 sews as #2846c7), so a plan thread takes the nearest
-    element colour within `tolerance` CIEDE2000; one with none keeps its own
-    rgb (and will not be found by recolor).
+    The plan draws light thread darker (engine_plan.drawn_color: white shows as
+    #d8d8d8), and its colour is not always the element's hex to the digit (an
+    imported #2846c8 sews as #2846c7), so this is the colour drawn nearest to
+    it, within `tolerance` CIEDE2000; with none, `plan_rgb` itself.
     """
+    from cli_anything_inkstitch.engine_plan import drawn_color
     from cli_anything_inkstitch.trace.shape_prep import delta_e
-    colors = sorted(element_colors(root))
+
+    def off(c):
+        drawn = drawn_color(int(c[i:i + 2], 16) for i in (1, 3, 5))
+        return delta_e("#%02x%02x%02x" % drawn, plan_rgb), delta_e(c, plan_rgb)
+    best = min(sorted(colors), key=off, default=None)
+    return best if best and off(best)[0] <= tolerance else plan_rgb
+
+
+def to_element_colors(threads: list[dict], root, tolerance: float = 3.0) -> list[dict]:
+    """Name each plan thread by the element colour it came from (element_color_of);
+    one with none keeps its own rgb (and will not be found by recolor)."""
+    colors = element_colors(root)
     merged: dict[str, int] = {}
     for t in threads:
-        best = min(colors, key=lambda c: delta_e(c, t["rgb"]), default=None)
-        key = best if best and delta_e(best, t["rgb"]) <= tolerance else t["rgb"]
+        key = element_color_of(t["rgb"], colors, tolerance)
         merged[key] = merged.get(key, 0) + t["stitches"]
     return [{"rgb": k, "stitches": v} for k, v in merged.items()]
 

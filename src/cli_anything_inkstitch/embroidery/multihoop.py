@@ -213,7 +213,9 @@ def coverage_shape(elem, mm_per_uu: float):
         polys = [Polygon(s).buffer(0) for s in subs if len(s) >= 3]
         return unary_union(polys).buffer(pad) if polys else None
     if kind == "satin" and len(subs) >= 2:
-        band = Polygon(subs[0] + list(reversed(subs[1]))).buffer(0)
+        from cli_anything_inkstitch.svg.units import satin_rail_indices
+        a, b = (subs[i] for i in satin_rail_indices(subs))
+        band = Polygon(a + list(reversed(b))).buffer(0)
         return unary_union([band] + [LineString(s) for s in subs]).buffer(pad)
     return unary_union([LineString(s) for s in subs]).buffer(pad)
 

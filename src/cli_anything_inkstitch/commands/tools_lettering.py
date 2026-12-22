@@ -617,7 +617,8 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
                                               zigzag_width_mm=region_zz
                                               if region_zz is not None and _peer(_median_width(c.widths()), shape_w)
                                               and _median_width(c.widths()) >= FABRICS[fabric]["center_below_mm"]
-                                              else None),
+                                              else None,
+                                              shortest_rail_mm=min(c.rail_lengths())),
                                           skipped)
                     # Points stack zigzag + edge walk + top layer + lock on one spot: cut a zigzagged
                     # column's pointed ends back (FABRICS end_min_mm). Thin text keeps its points.
@@ -1027,7 +1028,8 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
                     p.set("id", f"text{n}_l{li}_c{k}")
                     p.set("d", gc.satin_d_curves(c, tx, uu_tolerance(uu_per_mm)) if keep_curves else gc.satin_d(c, tx))
                     p.set("style", f"fill:none;stroke:{color};stroke-width:{stroke_w}")
-                    extra = (_lettering_satin_params(c.widths(), pull_comp_mm, band_width_mm=band_w)
+                    extra = (_lettering_satin_params(c.widths(), pull_comp_mm, band_width_mm=band_w,
+                                                     shortest_rail_mm=min(c.rail_lengths()))
                              if auto_params else {})
                     if op is not None:
                         # readers: lib/elements/satin_column.py end_at_nearest_point (end_point /

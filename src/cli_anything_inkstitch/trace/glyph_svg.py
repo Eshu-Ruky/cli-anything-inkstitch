@@ -106,7 +106,7 @@ def satin_d_curves(column: PlannedColumn, tx, tol: float, skew_tol: float | None
     if not keep:                       # the engine needs a rung; one mid-column pair is exact
         keep = [n // 2]
     d = " ".join([f"M {_fmt(left)}", f"M {_fmt(right)}"] + [f"M {_fmt(rung(k))}" for k in keep])
-    new_d, _, _ = simplify_satin_d(d, tolerance=tol)
+    new_d, _, _ = simplify_satin_d(d, tolerance=tol, rails_first=True)
     return _rails_read_first(new_d, tol) or satin_d(column, tx)
 
 

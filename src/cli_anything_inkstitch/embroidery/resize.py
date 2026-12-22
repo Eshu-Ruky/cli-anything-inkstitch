@@ -71,10 +71,19 @@ def _fabrics() -> dict:
     return FABRICS
 
 
-def ladder(median_mm: float, widest_mm: float, fabric: str) -> dict:
+def satin_size(advice: dict) -> dict:
+    """What the ladder looks at, {"median", "widest", "shortest_rail"} in mm, from
+    wide_shapes.satin_advice."""
+    w = advice["width_mm"]
+    return {"median": w["median"], "widest": w["widest"], "shortest_rail": advice["shortest_rail_mm"]}
+
+
+def ladder(median_mm: float, widest_mm: float, fabric: str,
+           shortest_rail_mm: float | None = None) -> dict:
     """The fabric ladder's satin params for a column of this width."""
     from cli_anything_inkstitch.embroidery.fabric_presets import _lettering_satin_params
-    return _lettering_satin_params([median_mm, median_mm, widest_mm], fabric=fabric)
+    return _lettering_satin_params([median_mm, median_mm, widest_mm], fabric=fabric,
+                                   shortest_rail_mm=shortest_rail_mm)
 
 
 def _bool(v) -> bool:
@@ -135,7 +144,7 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
                  old_fabric: str | None = None, adopt_unset: bool = False) -> dict:
     """{"set": {name: value or None}, "kept": [...], "unmanaged": [...]} for one satin.
 
-    ``old`` / ``new`` are {"median", "widest"} in mm. A None value in "set"
+    ``old`` / ``new`` are satin_size dicts ("shortest_rail" may be left out). A None value in "set"
     removes the attribute (back to the engine default).
 
     ``old_fabric`` (P7-1 Auto Fabric): the fabric the old values were chosen
@@ -146,7 +155,8 @@ def recalc_satin(params: dict, old: dict, new: dict, *, fabric: str, overwrite: 
     """
     out: dict = {"set": {}, "kept": [], "unmanaged": []}
     fo = old_fabric or fabric
-    lo, ln = ladder(old["median"], old["widest"], fo), ladder(new["median"], new["widest"], fabric)
+    lo, ln = (ladder(w["median"], w["widest"], f, w.get("shortest_rail"))
+              for w, f in ((old, fo), (new, fabric)))
     unset_underlay = not any(params.get(k) not in (None, "") for k in UNDERLAY_TOGGLES)
 
     # underlay: centre walk / contour / zigzag, and the contour inset
@@ -281,7 +291,7 @@ def recalc_ripple(params: dict, s: float) -> dict:
 
 def detect_fabric(satins: list[tuple[dict, dict]]) -> str:
     """The fabric preset whose ladder explains most satins' underlay at their
-    current width ((params, {"median", "widest"}) pairs); "standard" on a tie
+    current size ((params, satin_size) pairs); "standard" on a tie
     or when none match."""
     best, best_n = "standard", 0
     for name in _fabrics():
@@ -289,7 +299,7 @@ def detect_fabric(satins: list[tuple[dict, dict]]) -> str:
         for params, w in satins:
             if not any(params.get(k) for k in UNDERLAY_TOGGLES):
                 continue
-            lad = ladder(w["median"], w["widest"], name)
+            lad = ladder(w["median"], w["widest"], name, w.get("shortest_rail"))
             if _underlay_state(params) == _underlay_state(lad):
                 pc = _float(params.get("pull_compensation_mm"))
                 n += 1 + (pc is not None and abs(pc - _fabrics()[name]["pull_comp_mm"]) < EPS)

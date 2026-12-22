@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cli_anything_inkstitch.errors import UserError
+from cli_anything_inkstitch.svg.polyline import poly_length
 from cli_anything_inkstitch.svg.units import PIXELS_PER_MM as PX_PER_MM  # noqa: F401  re-exported; one scale authority
 
 
@@ -65,6 +66,9 @@ class PlannedColumn:
 
     def widths(self) -> list[float]:
         return [math.dist(a, b) for a, b in zip(self.left, self.right)]
+
+    def rail_lengths(self) -> tuple[float, float]:
+        return poly_length(self.left), poly_length(self.right)
 
 
 def end_at_min_width(c: PlannedColumn, min_mm: float, max_cut_mm: float) -> tuple[bool, bool]:
@@ -343,7 +347,7 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = clamp_letter_pinches(planned)
         if ball_dots and planned.ok:
             planned = dot_ball_columns(planned)
-        out.append(_shifted(planned, shift))
+        out.append(_shifted(drop_slivers(planned), shift))
     return out
 
 
@@ -652,6 +656,21 @@ def drop_micro_columns(planned: PlannedLetter) -> PlannedLetter:
     check = dict(planned.check)
     check["micro_dropped"] = dropped
     return PlannedLetter(planned.char, cols, planned.contours, planned.ok, check, planned.error)
+
+
+# A column with both rails under SLIVER_MM (the planner leaves one where strokes meet: two 0.03 mm
+# rails 3 mm apart in a Lobster "k") covers less than a thread's width and sews as a knot.
+SLIVER_MM = 0.1
+
+
+def drop_slivers(planned: PlannedLetter) -> PlannedLetter:
+    """Leave out every column whose two rails are both under SLIVER_MM, listed in
+    check["slivers_dropped"] by its index in the plan before. A plan of nothing else is left alone."""
+    gone = [k for k, c in enumerate(planned.columns) if max(c.rail_lengths()) < SLIVER_MM]
+    if not gone or len(gone) == len(planned.columns):
+        return planned
+    return PlannedLetter(planned.char, [c for k, c in enumerate(planned.columns) if k not in gone],
+                         planned.contours, planned.ok, {**planned.check, "slivers_dropped": gone}, planned.error)
 
 
 # Ball terminals (P1-26h). The planner cuts a ball terminal (C059 Bold "J": the round end of its hook)
@@ -1175,6 +1194,7 @@ def plan_shapes(shapes: list[tuple[str, list]], one_column: bool = True,
         if do_ease and planned.ok:
             # a ball terminal planned as a fan sews as a satin dot (P1-26h); hand-placed rungs are left
             planned = dot_ball_columns(planned)
+        planned = drop_slivers(planned)
         thin = thin_column_warnings(planned)
         if thin:
             planned.check["thin_columns"] = thin
