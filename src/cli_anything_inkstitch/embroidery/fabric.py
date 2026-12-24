@@ -27,7 +27,8 @@ never reads it, so it is not SVG metadata) and is applied element by element:
   skill section 6), other methods get the underlay settings only. The
   fill_underlay toggle stays with the size rule (resize.fill_underlay_for).
   A fill under 5 mm in any dimension keeps a single underlay (no cross-hatch
-  angles or rows: skill section 12, ``SMALL_FILL_MM``).
+  angles or rows: skill section 12, ``SMALL_FILL_MM``). Every fill's underlay
+  stops inside the outline (fill_underlay_inset, ``UNDERLAY_INSETS_MM``).
 * running stitches: no fabric setting (P7-5 laydown handles pile fabrics).
 
 Hand-set values survive. A value is replaced only when it is unset (the
@@ -75,7 +76,16 @@ FILL_FABRICS: dict[str, dict] = {
             "pull_compensation_mm": "0.15", "running_stitch_length_mm": TRAVEL_MM},
 }
 FILL_KEYS = ("row_spacing_mm", "fill_underlay_angle", "fill_underlay_row_spacing_mm",
-             "pull_compensation_mm", "running_stitch_length_mm")
+             "fill_underlay_inset_mm", "pull_compensation_mm", "running_stitch_length_mm")
+# How far a fill's underlay stops inside the outline. Reader:
+# lib/elements/fill_stitch.py FillStitch.fill_underlay_inset
+# ("fill_underlay_inset_mm", default 0), used by underlay_shape. At 0 the
+# underlay turns on the outline itself and half its thread lies outside the top
+# rows: 4-5 mm² on a 20 mm square, 0.25 at 0.2 mm, 0.02 at 0.4 (docs/evidence/
+# K-1). 0.4 is also the engine's own default for a satin's contour underlay.
+# Tried in order: an inset that cuts the shape in two at a thin neck makes the
+# engine carry the underlay across as one long loose thread.
+UNDERLAY_INSETS_MM = ("0.4", "0.2")
 # running_stitch_length_mm is read by the tatami path (above); other fill
 # methods are left alone rather than assumed to read it the same way
 TATAMI_ONLY = ("row_spacing_mm", "pull_compensation_mm", "running_stitch_length_mm")
@@ -130,8 +140,20 @@ SMALL_FILL_MM = 5.0
 CROSS_HATCH_KEYS = ("fill_underlay_angle", "fill_underlay_row_spacing_mm")
 
 
-def _preset(fabric: str, small: bool) -> dict:
-    p = dict(FILL_FABRICS.get(fabric, {}))
+def underlay_inset_for(area, mm_per_uu: float) -> str | None:
+    """The widest inset that keeps every polygon of ``area`` (user units) in one
+    piece, or None. An inset that empties a polygon is fine: the engine then
+    sews the underlay on the full shape (FillStitch.shrink_or_grow_shape)."""
+    polys = [g for g in getattr(area, "geoms", [area]) if g.geom_type == "Polygon"]
+    for inset in UNDERLAY_INSETS_MM:
+        shrunk = (g.buffer(-float(inset) / mm_per_uu) for g in polys)
+        if all(len(getattr(g, "geoms", [g])) <= 1 for g in shrunk):
+            return inset
+    return None
+
+
+def _preset(fabric: str, small: bool, inset: str | None) -> dict:
+    p = {**FILL_FABRICS.get(fabric, {}), "fill_underlay_inset_mm": inset}
     if small:
         for k in CROSS_HATCH_KEYS:
             p.pop(k, None)
@@ -139,7 +161,8 @@ def _preset(fabric: str, small: bool) -> dict:
 
 
 def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool = False,
-                size_mm: tuple[float, float] | None = None) -> dict:
+                size_mm: tuple[float, float] | None = None,
+                inset_mm: str | None = UNDERLAY_INSETS_MM[0]) -> dict:
     method = fill_method(params)
     if method in NO_UNDERLAY_METHODS:
         return {"set": {}, "kept": [], "unmanaged": [f"fill_method {method}"]}
@@ -148,8 +171,11 @@ def recalc_fill(params: dict, fabric: str, old_fabric: str, *, overwrite: bool =
     small = size_mm is not None and min(size_mm) < SMALL_FILL_MM
     # the old fabric's value is matched either way, so a fill that shrank under
     # 5 mm (or was set before this rule) still counts as following it
-    out = recalc_keyed(params, _preset(old_fabric, False), _preset(fabric, small), keys,
-                       overwrite=overwrite)
+    cur = params.get("fill_underlay_inset_mm")
+    # either of our insets counts as ours: the shape may have been edited since
+    old_inset = cur if any(_same(cur, i) for i in UNDERLAY_INSETS_MM) else inset_mm
+    out = recalc_keyed(params, _preset(old_fabric, False, old_inset),
+                       _preset(fabric, small, inset_mm), keys, overwrite=overwrite)
     if small:
         out["small_fill"] = True
     return out
@@ -170,8 +196,8 @@ def recalc_satin(params: dict, width: dict, fabric: str, old_fabric: str, *,
     return out
 
 
-def _fill_size_mm(elem, mm_per_uu: float):
-    """Width and height of the fill's area in mm. Not svg/geometry.py
+def _fill_geometry(elem):
+    """The fill's area (shapely, root user units), or None. Not svg/geometry.py
     path_bbox: it takes an SVG arc to its endpoint only, so a circle drawn as
     two `A` commands measured 0 mm tall and every disc counted as a small fill
     (P7-9 gate). transform_d normalises arcs to curves first (as P7-8 found)."""
@@ -181,10 +207,7 @@ def _fill_size_mm(elem, mm_per_uu: float):
     if not d:
         return None
     g = _fill_area(transform_d(d, ctm_for(elem)))
-    if g is None or g.is_empty:
-        return None
-    x0, y0, x1, y1 = g.bounds
-    return ((x1 - x0) * mm_per_uu, (y1 - y0) * mm_per_uu)
+    return None if g is None or g.is_empty else g
 
 
 def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
@@ -207,8 +230,13 @@ def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
             r = recalc_satin(params, w, fabric, old_fabric, overwrite=overwrite,
                              thread_weight=thread_weight, percent=percent)
         elif kind == "fill":
-            size = _fill_size_mm(elem, mm_per_uu)
-            r = recalc_fill(params, fabric, old_fabric, overwrite=overwrite, size_mm=size)
+            kw = {}
+            area = _fill_geometry(elem)
+            if area is not None:
+                x0, y0, x1, y1 = area.bounds
+                kw = {"size_mm": ((x1 - x0) * mm_per_uu, (y1 - y0) * mm_per_uu),
+                      "inset_mm": underlay_inset_for(area, mm_per_uu)}
+            r = recalc_fill(params, fabric, old_fabric, overwrite=overwrite, **kw)
         elif kind == "run":
             counts["run"] += 1
             continue

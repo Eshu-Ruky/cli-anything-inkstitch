@@ -752,7 +752,9 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
 
     if list_:
         emit(ctx, {"fabrics": {n: {"satin": {k: v for k, v in FABRICS[n].items()},
-                                   "fill": fb.FILL_FABRICS.get(n, {})} for n in FABRICS}})
+                                   "fill": {**fb.FILL_FABRICS.get(n, {}),
+                                            "fill_underlay_inset_mm": fb.UNDERLAY_INSETS_MM[0]}}
+                               for n in FABRICS}})
         return
     if not fabric:
         raise UserError("give a fabric (" + ", ".join(FABRICS) + ") or --list")

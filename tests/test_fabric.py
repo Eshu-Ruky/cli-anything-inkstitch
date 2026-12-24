@@ -48,9 +48,11 @@ class TestRules:
         r = fb.recalc_fill({}, "fleece", "standard")
         assert r["set"] == {"row_spacing_mm": "0.35", "fill_underlay_angle": "45 -45",
                             "fill_underlay_row_spacing_mm": "1", "pull_compensation_mm": "0.4",
+                            "fill_underlay_inset_mm": "0.4",
                             "running_stitch_length_mm": "2"}
         r = fb.recalc_fill({"fill_method": "contour_fill"}, "fleece", "standard")
-        assert set(r["set"]) == {"fill_underlay_angle", "fill_underlay_row_spacing_mm"}
+        assert set(r["set"]) == {"fill_underlay_angle", "fill_underlay_row_spacing_mm",
+                                 "fill_underlay_inset_mm"}
         r = fb.recalc_fill({"fill_method": "cross_stitch"}, "fleece", "standard")
         assert r["set"] == {} and r["unmanaged"]
 
@@ -58,12 +60,31 @@ class TestRules:
         # skill section 12: under 5 mm in any dimension, no cross-hatch (P7-9 gate)
         r = fb.recalc_fill({}, "fleece", "standard", size_mm=(4.9, 6.0))
         assert set(r["set"]) == {"row_spacing_mm", "pull_compensation_mm",
-                                 "running_stitch_length_mm"} and r["small_fill"]
+                                 "fill_underlay_inset_mm", "running_stitch_length_mm"} and r["small_fill"]
         big = fb.recalc_fill({}, "fleece", "standard", size_mm=(5.0, 6.0))["set"]
         assert big["fill_underlay_angle"] == "45 -45"
         # a fill set for fleece before, now small: the cross-hatch is taken back off
         r = fb.recalc_fill(big, "fleece", "fleece", size_mm=(4.0, 4.0))
         assert r["set"] == {"fill_underlay_angle": None, "fill_underlay_row_spacing_mm": None}
+
+    def test_underlay_inset_never_cuts_a_shape_in_two(self):
+        from shapely.geometry import box
+        from shapely.ops import unary_union
+
+        def dumbbell(neck):
+            return unary_union([box(0, 0, 8, 8), box(16, 0, 24, 8),
+                                box(7, 4 - neck / 2, 17, 4 + neck / 2)])
+        assert fb.underlay_inset_for(dumbbell(1.0), 1.0) == "0.4"
+        assert fb.underlay_inset_for(dumbbell(0.6), 1.0) == "0.2"
+        assert fb.underlay_inset_for(dumbbell(0.3), 1.0) is None
+        # user units: the same drawing at 0.5 mm a unit has a 0.5 mm neck
+        assert fb.underlay_inset_for(dumbbell(1.0), 0.5) == "0.2"
+
+    def test_underlay_inset_follows_an_edited_shape_and_keeps_a_hand_value(self):
+        r = fb.recalc_fill({"fill_underlay_inset_mm": "0.4"}, "knit", "knit", inset_mm="0.2")
+        assert r["set"]["fill_underlay_inset_mm"] == "0.2"
+        r = fb.recalc_fill({"fill_underlay_inset_mm": "0.7"}, "knit", "standard")
+        assert "fill_underlay_inset_mm" in r["kept"]
 
     def test_going_back_removes_what_the_fabric_added(self):
         # standard -> knit -> standard lands on what standard sets from scratch
