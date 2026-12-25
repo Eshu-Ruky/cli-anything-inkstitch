@@ -5,6 +5,7 @@ editor all write params through here."""
 from __future__ import annotations
 
 from cli_anything_inkstitch.errors import UserError
+from cli_anything_inkstitch.schema.probe import fill_method_aliases
 from cli_anything_inkstitch.schema.validate import validate_geometry, validate_param
 from cli_anything_inkstitch.svg.attrs import del_inkstitch, get_inkstitch, qname
 from cli_anything_inkstitch.svg.elements import _beaned, classify
@@ -65,6 +66,8 @@ def _apply_params_to_element(elem, stitch_type, extra, schema, force):
     only after their own validation).
     """
     effective = stitch_type or classify(elem)
+    if effective not in schema["stitch_types"] and effective in fill_method_aliases():
+        effective = "auto_fill"    # fill_method="tatami_fill" written out: same fill, 3.3.0's name
     st_schema = schema["stitch_types"].get(effective)
     if not st_schema:
         raise UserError(f"unknown stitch type: {effective}")

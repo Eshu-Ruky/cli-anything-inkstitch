@@ -108,7 +108,7 @@ Auto-fill defaults to angle 0° (horizontal rows). This is rarely the best choic
 ### Heuristics
 
 1. **Visual flow** — fill direction should follow the natural flow of the shape. A leaf fills along its vein; a feather fills along its quill; a teardrop fills perpendicular to its axis (or along it for a shimmery effect).
-2. **Perpendicular to the long axis** — when no visual flow, fill perpendicular to the shape's major dimension. The rows are then short and stable rather than long and floppy.
+2. **Perpendicular to the long axis** — when no visual flow, fill perpendicular to the shape's major dimension. The rows are then short and stable rather than long and floppy. It costs stitches on a narrow shape, because every row adds a turn at each edge: on a 40 mm bar, rows across instead of along sewed 467 vs 151 stitches at 3 mm wide (43 % vs 7 % of them under 0.5 mm), 548 vs 293 at 6 mm, 1118 vs 965 at 20 mm. Under about 7 mm use a satin; if it must be a fill, run the rows along it.
 3. **Alternate adjacent fills** — if two fills touch and stitch in the same direction, the seam is invisible (good for blending) or invisible (bad for edge definition). Alternate by ~30° between adjacent fills to give edge contrast.
 4. **Avoid 0°/90°/45°** — these "machine angles" look artificial. Pick something like 17°, 32°, 73°.
 5. **Hide jumps in the angle** — if a fill is split into pieces by a stop or trim, picking an angle that aligns the joining edge with the row direction hides the seam.
@@ -165,6 +165,14 @@ Stitch stagger is the offset pattern across rows that prevents needle penetratio
 - **Increase** (5–8) for denser fabrics or to spread penetration load
 - **Decrease** (2–3) almost never useful — creates visible slot patterns
 
+### Skip last stitch (`skip_last`)
+
+Every row normally ends with a stitch right beside the next row's first one. `--skip-last true` leaves it out: 14 % fewer stitches on a 20 mm square and almost none under 0.5 mm. The price is at the edge, where bare fabric in the outer 0.6 mm goes from 4 % to 12 % at 0.25 mm rows and from 0 to 20 % at 0.35. Use it on a fill whose edge a satin border covers, or to calm a dense small fill; leave it off on an open edge.
+
+### Layered blends: change the angle
+
+The engine puts rows on multiples of the spacing measured from the page origin (`lib/stitches/fill.py intersect_region_with_grating`), so layers at the same angle don't fall between each other. Three layers at 0.75 mm and one angle sewed in the same rows: 44 % bare fabric against 45 % for one layer, 98 % of needle drops in a hole already used. The usual advice "each layer at a third of the density, all at the same angle" does not work here. Give each layer its own angle (0/30/60 left 9 % bare), or use `gradient set`, which places the rows of both colours itself. The same grid is why two touching fills at one angle and spacing join without a seam.
+
 ### Zigzag spacing (satin_column)
 
 - **Default**: `zigzag_spacing_mm = 0.4` (Ink/Stitch default; standard "satin density")
@@ -186,6 +194,7 @@ Fill underlay is **on by default** in Ink/Stitch (`fill_stitch.py fill_underlay`
 
 - `fill_underlay_row_spacing_mm` defaults to `row_spacing × 3` (so ~0.75 mm if you're at default fill density)
 - `fill_underlay_max_stitch_length_mm` defaults to the same as the fill's max stitch length
+- `fill_underlay_inset_mm` defaults to **0**: the underlay turns on the outline itself and shows past the top rows (about 4 mm² on a 20 mm square, worst along edges parallel to the rows). `document set-fabric` sets 0.4 mm, the engine's own default for a satin's contour underlay, or 0.2 where 0.4 would cut the shape in two at a thin neck (the engine then carries the underlay across as one long loose thread). Setting it by hand: 0.4, and check necks under 0.8 mm.
 - `fill_underlay_angle` should be at ~+90° from the top fill (perpendicular). Two underlay angles separated by space (e.g. `"45 -45"`) gives a cross-hatch — best for stretchy fabrics.
 
 When to use:
@@ -231,6 +240,14 @@ Even on stable fabric, wider satins need *more* comp because they have more pull
 - Satin 1–2 mm wide: minimum comp (0.05–0.1 mm)
 - Satin 2–5 mm wide: standard (per fabric table above)
 - Satin 5–10 mm wide: add 0.1–0.2 mm extra
+
+### Satin ends: push compensation
+
+A satin grows at its open ends while it narrows. Campbell measured 0.13–0.2 mm longer per end on stable fabric, and Belova shortens letters over 15 mm tall by one or two stitches at each open end. The engine has a setting for it: `--push-compensation-mm "start end"` (or one number for both) cuts the column and its underlay back at each end; `0.2 0.6` turned a 20 mm column into 19.2 mm. A negative value extends the end. Start at 0.15 on free ends only. Leave 0 where the end runs under or into another column (letter junctions, corners), or a gap opens. On a column too short to cut (what's left would be under ~0.13 mm) the engine ignores it without a word.
+
+### Gaps inside a fill
+
+A fill split by a hole or a concave edge is sewn in sections, and fabric movement can open a line where they meet. `--gap-fill-rows 2` (or 4) sews extra rows over those joins only: a ring went from 481 to 499 stitches, a plain disc didn't change. Try it before raising the density.
 
 ### Fill stitch and comp
 
@@ -649,4 +666,5 @@ Trusted reference sources for deeper reading:
 - Inkstitch tutorials: https://inkstitch.org/tutorials/
 - "EmbroideryMag" blog by Erich Campbell (industry veteran, heavy on technique)
 - Wilcom's "Embroidery Adventures" educational series
+- `references/rulebook-engine-check.md`: entries of Ruky's Digitizing rulebook run on the engine, with what held and what didn't
 - Lindee Goodall's tutorials (especially for lettering and small text)

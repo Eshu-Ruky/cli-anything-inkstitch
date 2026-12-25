@@ -120,3 +120,19 @@ class TestBulkParamsSet:
         entry = next(e for e in proj.history["entries"]
                      if e["command"].startswith("params set"))
         assert entry["patch"]["type"] == "attr_diff"
+
+
+def test_fill_with_its_method_written_out_takes_params(tmp_path):
+    """fill_method="tatami_fill" is the engine's own name for the default fill
+    (3.3.0, lib/elements/fill_stitch.py fill_method); without --stitch-type it
+    was refused as an unknown stitch type."""
+    proj_path, svg = make_project(tmp_path)
+    svg.write_text(SVG.replace("</svg>", '<path id="f" d="M10,10 H60 V60 H10 Z" fill="#c00" '
+                               'inkstitch:fill_method="tatami_fill"/></svg>'))
+    CliRunner().invoke(root, ["document", "open", "--project", proj_path, "--svg", str(svg),
+                              "--force"], catch_exceptions=False)
+    r = set_params(proj_path, "--id", "f", "--skip-last", "true")
+    assert r.exit_code == 0, r.output
+    text = svg.read_text()
+    assert 'inkstitch:skip_last="true"' in text.replace("True", "true")
+    assert 'inkstitch:fill_method="tatami_fill"' in text

@@ -1836,3 +1836,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: read rails back only from a finished path; the lettering writer passes `rails_first=True`, because before its rungs are fitted a rung can read as a rail (C059 "J" 15 mm). `tests/test_ball_dots.py` skips without fonts-urw-base35, so install that font before trusting a local full run. One near-zero rail with a contour underlay stops the export of the whole design, so check the shortest rail, not the median width. In a machine file, a jump whose last record equals the next stitch is a jump; if the stitch lands further on, it is one long stitch split by the format. When elements are merged away, hand their trims and stops to the element before.
 - Follow-up tasks added to ROADMAP: M-6a
 - Needs Ruky to test on a machine?: no
+
+### K-1 — Digitizing rulebook checked on the engine
+- Date / agent: 2026-12-24 / Claude Code (thread "Learn Ink/Stitch for better results")
+- Branch / PR: `claude/project-thread-fz5z6a` / PR #93
+- Status: done; K-1a (fill row spacing) needs a sew-out
+- What changed: see ROADMAP K-1.
+- How it was verified: `tests/test_fill_underlay_and_layers.py` (engine, two ways each), `tests/test_fabric.py`, the five reference designs under two fabrics (same trims, jumps and longest thread), fast suite.
+- Lessons / gotchas for future agents: an exported file is centred on the design's extents, so anything that sticks out moves every coordinate; pin the origin with a frame in another colour before comparing plans. Layers at one angle and spacing share their rows. An underlay inset can cut a shape in two at a thin neck.
+- Follow-up tasks added to ROADMAP: K-1a
+- Needs Ruky to test on a machine?: no
