@@ -232,7 +232,9 @@ under the group's heading. Every command takes `--project` unless noted.
 traced fills; `trace` extra), `import-machine` (DST/PES/... back to editable
 satins, fills and runs, with a re-sew `check`), `info`, `json`, `save`,
 `set-context` / `get-context`, `set-fabric FABRIC` (standard, twill, knit,
-fleece, towel, cap; reversible), `resize` (scale the elements and recalculate
+fleece, towel, cap; reversible), `set-thread-weight` (picks 40 or 60 weight
+per colour and spaces the stitches for it; run it last, before the worksheet),
+`resize` (scale the elements and recalculate
 width-based settings; never scale a stitch file), `set-hoop`, `set-units`,
 `set-machine-target`, `set-palette` / `apply-palette` / `list-palettes` /
 `list-thread-colors`, `set-collapse-len`, `set-min-stitch-len`, `set-binary`,

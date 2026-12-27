@@ -155,7 +155,7 @@ How to read it:
 - **Light/show-through coverage** (water-color effect, light fabric peek): 0.4–0.6 mm
 - **Standard coverage**: 0.25–0.35 mm
 - **Heavy coverage** (dark thread on dark fabric, no show-through): 0.20–0.25 mm
-- **Thread weight**: these numbers are for 40wt. Heavier thread (30wt) covers at wider spacing, finer thread (60wt) needs it tighter; `params auto-spacing --thread-weight` applies the same idea to satins.
+- **Thread weight**: these numbers are for 40wt. Heavier thread (30wt) covers at wider spacing, finer thread (60wt) needs it tighter; `document set-thread-weight` picks the weight per colour (60 for lettering under 6 mm or fine detail) and respaces satins and fills. Needles (Madeira): 75/11 for 40wt, 65/9 for 60wt; 65/9 also takes 40wt, so a mixed design needs one needle.
 
 ### Stagger pattern (auto_fill)
 

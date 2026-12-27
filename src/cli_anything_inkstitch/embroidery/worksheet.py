@@ -25,8 +25,9 @@ Sources, each one the engine's own output:
   it includes lock stitches and the long stitches a format splits, so it is
   not the plan count, and both are reported.
 
-Hoop and fabric are our own project facts (``session.hoop``,
-``session.context``); the engine has no notion of either.
+Hoop, fabric and thread weight are our own project facts (``session.hoop``,
+``session.context``, embroidery/thread_weight.py); the engine has no notion of
+them.
 """
 
 from __future__ import annotations
@@ -182,8 +183,12 @@ def laydown_thread(root) -> dict | None:
 
 
 def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: str,
-          spm: int, laydown: dict | None = None) -> dict:
-    """The worksheet data: everything the PDF prints, and the JSON payload."""
+          spm: int, laydown: dict | None = None, weights: dict | None = None) -> dict:
+    """The worksheet data: everything the PDF prints, and the JSON payload.
+
+    ``weights``: thread_weight.sheet_advice. A thread's hex is the document's
+    own colour, also with a palette (lib/threads/catalog.py
+    ThreadCatalog.apply_palette renames a block, it does not recolour it)."""
     ctx = session.get("context") or {}
     threads = [dict(t) for t in threadlist["threads"]]
     if laydown and threads:
@@ -232,6 +237,7 @@ def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: st
     missing = [name for name, present in (("fabric", bool(fabric)),
                                           ("backing", bool(ctx.get("stabilizer"))))
                if not present]
+    thread_use = _thread_use(threads, weights, session)
     minutes = machine["stitches"] / max(spm, 1)
     return {
         "title": title,
@@ -248,6 +254,7 @@ def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: st
         "run_minutes": round(minutes, 1),
         "thread_palette": session.get("thread_palette"),
         "threads": threads,
+        "thread_use": thread_use,
         "frame": {**frame, "fits": fits},
         "fabric": [{"label": k, "value": v} for k, v in fabric],
         "backing": ctx.get("stabilizer"),
@@ -255,6 +262,35 @@ def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: st
         "missing": missing,
         "notes": notes,
     }
+
+
+def _thread_use(threads: list[dict], weights: dict | None, session: dict) -> dict | None:
+    """Puts "weight" on every thread and returns what the sheet says up top."""
+    from cli_anything_inkstitch.embroidery import thread_weight as tw
+    if weights is None or not threads:
+        return None
+    fallback = weights["choice"] if weights["choice"] != "auto" else tw.STANDARD
+    for t in threads:
+        t["weight"] = (weights["colors"].get(t["hex"].lower()) or {}).get("weight", fallback)
+    used = sorted({t["weight"] for t in threads})
+    if len(used) == 1:
+        text = f"{used[0]} weight" + (" for every thread" if len(threads) > 1 else "")
+    else:
+        text = ", ".join(
+            f"{w} weight for thread{'s' if len(n) > 1 else ''} {_and(n)}"
+            for w in used for n in [[t["index"] for t in threads if t["weight"] == w]])
+    out = {"text": text, "needle": tw.needle_for(used),
+           "density_planned": weights["density_planned"], "warnings": weights["warnings"],
+           "reasons": {c: r["reason"] for c, r in weights["colors"].items()}}
+    if "metal" in str(session.get("thread_palette") or "").lower():
+        # Madeira gives metallic thread larger needles, by product
+        out["needle"] = None
+    return out
+
+
+def _and(numbers: list[int]) -> str:
+    s = [str(n) for n in numbers]
+    return s[0] if len(s) == 1 else ", ".join(s[:-1]) + " and " + s[-1]
 
 
 # --- PDF ------------------------------------------------------------------
@@ -299,6 +335,9 @@ def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
     c.setStrokeColor(colors.HexColor("#999999"))
     c.setLineWidth(0.6)
     c.line(margin, y, pw - margin, y)
+
+    if data.get("thread_use"):
+        y = _draw_thread_use(c, data["thread_use"], margin, y - 4 * mm, pw - 2 * margin)
 
     # left: design picture inside its frame; right: key facts
     top = y - 5 * mm
@@ -354,8 +393,8 @@ def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
     c.setFont("Helvetica-Bold", 11)
     c.drawString(margin, y, "Thread order")
     y -= 3 * mm
-    cols = [("#", 8), ("", 10), ("Thread", 52), ("No.", 20), ("Brand", 40),
-            ("Hex", 20), ("Stitches", 20), ("Needle", 12)]
+    cols = [("#", 8), ("", 10), ("Thread", 46), ("Weight", 16), ("No.", 18), ("Brand", 34),
+            ("Hex", 18), ("Stitches", 18), ("Position", 14)]
     xs = [margin]
     for _n, wmm in cols:
         xs.append(xs[-1] + wmm * mm)
@@ -383,13 +422,14 @@ def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
         c.rect(xs[1] + 1.5 * mm, y - 5.8 * mm, 6.5 * mm, 4.6 * mm, stroke=1, fill=1)
         c.setStrokeColor(colors.HexColor("#cccccc"))
         c.setFillColor(colors.black)
-        cells = [_thread_label(t), t["number"] or "", t["manufacturer"] or "", t["hex"],
+        cells = [_thread_label(t), f"{t['weight']} wt" if "weight" in t else "",
+                 t["number"] or "", t["manufacturer"] or "", t["hex"],
                  f"{t['stitches']:,}" if "stitches" in t else ""]
         for text, x, (_n, wmm) in zip(cells, xs[2:], cols[2:]):
             c.drawString(x + 1.5 * mm, y - 4.7 * mm,
                          _fit(c, text, wmm * mm - 3 * mm, "Helvetica", 9))
-        # needle: blank box for the operator
-        c.rect(xs[7] + 2 * mm, y - 5.8 * mm, 7 * mm, 4.6 * mm, stroke=1, fill=0)
+        # position: which needle bar holds this thread, for the operator
+        c.rect(xs[8] + 2 * mm, y - 5.8 * mm, 7 * mm, 4.6 * mm, stroke=1, fill=0)
         y -= row_h
 
     # notes + sign-off
@@ -424,6 +464,33 @@ def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
     c.drawString(sx, margin + 9 * mm, "Date")
     c.line(sx + 15 * mm, margin + 8.6 * mm, pw - margin, margin + 8.6 * mm)
     c.save()
+
+
+def _draw_thread_use(c, use: dict, x: float, top: float, w: float) -> float:
+    """The box that says which thread weight and needle to use; returns its bottom."""
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    rows = [("Thread weight", use["text"]),
+            ("Needle size", f"{use['needle']} for the whole design" if use["needle"]
+             else "metallic thread: see the thread maker's needle size")]
+    label_w = 40 * mm
+    lines = [(label, _wrap(c, text, w - label_w - 6 * mm, "Helvetica-Bold", 13))
+             for label, text in rows]
+    h = sum(len(t) for _l, t in lines) * 6.5 * mm + 3 * mm
+    c.setFillColor(colors.HexColor("#fff6d6"))
+    c.setStrokeColor(colors.HexColor("#c9a227"))
+    c.setLineWidth(1)
+    c.rect(x, top - h, w, h, stroke=1, fill=1)
+    c.setFillColor(colors.black)
+    y = top - 6 * mm
+    for label, text in lines:
+        c.setFont("Helvetica", 11)
+        c.drawString(x + 3 * mm, y, label)
+        c.setFont("Helvetica-Bold", 13)
+        for part in text:
+            c.drawString(x + label_w, y, part)
+            y -= 6.5 * mm
+    return top - h
 
 
 def _draw_design(c, data, segments, x0, y0, w, h):
