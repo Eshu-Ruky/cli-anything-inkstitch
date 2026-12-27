@@ -167,6 +167,8 @@ src/cli_anything_inkstitch/
         bx.py               # Embrilliance BX binary parsing + descender thresholds
         needle_path.py      # thread path per colour block from a machine file; DST split
                             # stitches (jump + stitch) labelled "split", not travel
+        lettering.py        # font compose: font lookup + layout of font folders / custom fonts;
+                            # lettering_engine.py sets the SHIPPED fonts through the engine's Batch Lettering
         coverage.py         # thread coverage of the art (preview density)
         machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds
                             # the replan check + engine pipeline (re-exported)
