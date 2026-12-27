@@ -11,6 +11,7 @@ from typing import Any
 
 from filelock import FileLock
 
+from cli_anything_inkstitch import history_files
 from cli_anything_inkstitch.errors import ProjectError, UserError
 
 SCHEMA_VERSION = 1
@@ -97,8 +98,14 @@ class ProjectFile:
         p = Path(self.path)
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(p.suffix + ".tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, sort_keys=False))
+        history, files = history_files.store(self.path, self.history)
+        tmp.write_text(json.dumps({**self.data, "history": history}, indent=2, sort_keys=False))
         os.replace(tmp, p)
+        history_files.prune(self.path, files)
+
+    def patch_of(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """A history entry's patch, ready for history.step (large XML is kept in files)."""
+        return history_files.load(self.path, entry["patch"])
 
     # convenience accessors
     @property

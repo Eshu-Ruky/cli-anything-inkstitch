@@ -47,7 +47,7 @@ def undo(ctx, project_path, steps):
             entry = peek_undo(proj.history)
             if entry is None:
                 break
-            _step(proj, tree, entry["patch"], reverse=True)
+            _step(proj, tree, proj.patch_of(entry), reverse=True)
             proj.history["cursor"] -= 1
             applied.append(entry["id"])
         emit(ctx, {"undone": applied, "cursor": proj.history["cursor"]})
@@ -64,7 +64,7 @@ def redo(ctx, project_path, steps):
             entry = peek_redo(proj.history)
             if entry is None:
                 break
-            _step(proj, tree, entry["patch"], reverse=False)
+            _step(proj, tree, proj.patch_of(entry), reverse=False)
             proj.history["cursor"] += 1
             applied.append(entry["id"])
         emit(ctx, {"redone": applied, "cursor": proj.history["cursor"]})
