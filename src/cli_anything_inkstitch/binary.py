@@ -6,6 +6,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from cli_anything_inkstitch.errors import BinaryError
@@ -103,6 +104,29 @@ def require(explicit: str | None = None, project_session: dict | None = None) ->
     return found
 
 
+def _make_engine_user_dir() -> None:
+    """Create the engine's settings folder before an engine needs it.
+
+    `lib/utils/paths.py get_user_dir` tests for the folder and then calls
+    os.makedirs without exist_ok, so two engines started together on a machine
+    that has never run Ink/Stitch can both try, and the loser dies with
+    FileExistsError and writes no output (4 of 144 paired runs measured; 0 with
+    the folder there). `artifact/design_model.py stitch_sequence` starts such a
+    pair. The path is platformdirs.user_config_dir('inkstitch'), as the engine
+    asks for it; on Windows the engine is left to create its own.
+    """
+    if sys.platform == "win32":
+        return
+    if sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME", "").strip() or os.path.expanduser("~/.config")
+    try:
+        os.makedirs(os.path.join(base, "inkstitch"), exist_ok=True)
+    except OSError:
+        pass  # read-only home: the engine reports that itself
+
+
 def engine_env() -> dict:
     """Environment for an engine child.
 
@@ -113,6 +137,7 @@ def engine_env() -> dict:
     (`commands/validate.py AUTO_FIX_NAMES`). Under a German locale every
     auto-fixable issue was sorted as manual, silently.
     """
+    _make_engine_user_dir()
     return {**os.environ, "INKSTITCH_OFFLINE_SCRIPT": "true", "LANGUAGE": "en_US"}
 
 
