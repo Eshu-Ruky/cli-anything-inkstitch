@@ -610,9 +610,10 @@ def run(project_file: str, art: ac.Art, *, target: float = ac.PASS_SCORE, tries:
             commands = list(dict.fromkeys(
                 f["fix"]["command"] for c in checks.values() for f in c["findings"]
                 if f["severity"] == "error" and (f.get("fix") or {}).get("auto") and f["fix"].get("command")))
-            if commands and all(_run_command(c, work.path) for c in commands):
+            if tries and commands and all(_run_command(c, work.path) for c in commands):
                 view = look(work.path, art, options)
                 after = outside_checks(work.path)
+                view.protected = protected_ids(after)
                 better = _errors(after) < _errors(checks) and view.score >= best.score
                 rounds.append({"round": len(rounds) + 1, "score_before": best.score,
                                "score": view.score, "kept": better, "fixes": list(checks),

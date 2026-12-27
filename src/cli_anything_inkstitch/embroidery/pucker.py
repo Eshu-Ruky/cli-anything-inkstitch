@@ -139,12 +139,15 @@ def element_risks(targets, fabric: str, mm_per_uu: float) -> list[dict]:
 
 def risks(root, blocks, uu_per_mm: float, fabric: str | None, skip=frozenset()) -> dict:
     """The whole check. blocks: the engine's plan ({"paths": [...]}, user
-    units). skip: ids judged by rules of their own (3D puff columns)."""
+    units). skip: ids judged by rules of their own (3D puff columns): they sew
+    dense on purpose, so a stack of stitches on them is no finding either."""
     import copy
 
     from lxml import etree
+    from shapely.geometry import box
 
     from cli_anything_inkstitch.embroidery.density import density_grid, hotspots
+    from cli_anything_inkstitch.plan_audit import leaf_footprints
     from cli_anything_inkstitch.svg.elements import sewn_elements
     from cli_anything_inkstitch.svg.units import mm_per_user_unit, scale_design
     known = fabric if fabric in fb.fabrics() else "standard"
@@ -158,7 +161,12 @@ def risks(root, blocks, uu_per_mm: float, fabric: str | None, skip=frozenset()) 
     pts = [q for b in blocks for p in b["paths"]
            for q in (p["points"] if isinstance(p, dict) else p)]
     grid = density_grid(pts, cell_mm=0.5, uu_per_mm=uu_per_mm)
+    own = [lf["area"] for lf in leaf_footprints(root, uu_per_mm) if lf["id"] in skip] if skip else []
     for spot in hotspots(grid) if grid else []:
+        spot_box = box(*(v * uu_per_mm for v in (spot["x_mm"], spot["y_mm"], spot["x_mm"] + spot["w_mm"],
+                                                 spot["y_mm"] + spot["h_mm"])))
+        if any(a.distance(spot_box) <= 0.5 * uu_per_mm for a in own):
+            continue
         out.append(_finding("high" if spot["severity"] == "error" else "low", "design", "dense_spot",
                             f"{spot['peak_per_mm2']:g} needle holes per mm² near "
                             f"({spot['x_mm']:g}, {spot['y_mm']:g}) mm: layers stack there",

@@ -145,8 +145,28 @@ def test_outside_check_can_stop_a_pass_and_fix_last(make, monkeypatch):
     got = fix(proj, art)
     assert got["score"] >= 8 and got["status"] == "needs_review" and "puff: too long" in got["review"]
     auto = True
+    assert fix(proj, art, "--tries", "0")["status"] == "needs_review"      # only scores
     got = fix(proj, art)
+    assert "a" not in {f["object"] for f in got["pull_risk"]["findings"]}      # still protected
     assert got["status"] == "passed" and got["written"] and 'max_stitch_length_mm="3"' in svg.read_text()
+
+
+def test_real_puff_passes_and_is_repaired(make, tmp_path):
+    """With the real puff check: dense stitches over foam are no fault, and a
+    column that lost its puff settings gets them back."""
+    pytest.importorskip("cli_anything_inkstitch.embroidery.puff_check")
+    bar = '<path id="{}" d="M{},5 L{},45 M{},5 L{},45 M{},25 L{},25" inkstitch:satin_column="True" ' \
+          'style="fill:none;stroke:#1e46c8;stroke-width:0.1"/>'
+    size = 'width="60mm" height="50mm" viewBox="0 0 60 50"'
+    svg, proj, art = make(f'<svg {NS} {size}>' + "".join(
+        bar.format(i, x, x, x + 5, x + 5, x, x + 5) for i, x in (("p", 10), ("q", 30))) + "</svg>")
+    art.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" {size}>' + "".join(
+        f'<rect x="{x}" y="5" width="5" height="40" fill="#1e46c8"/>' for x in (10, 30)) + "</svg>")
+    run("--project", proj, "tools", "puff", "--ids", "p,q")
+    assert fix(proj, art)["status"] == "passed"
+    run("--project", proj, "params", "set", "--id", "p", "--zigzag_spacing_mm", "0.4")
+    got = fix(proj, art)
+    assert got["status"] == "passed" and got["written"] and got["rounds"][-1]["fixes"] == ["puff"]
 
 
 def test_batch_reports_every_design(make, tmp_path):

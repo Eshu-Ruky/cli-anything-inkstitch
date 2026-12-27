@@ -64,5 +64,14 @@ def test_stacked_stitches():
     assert checks("", blocks=pile)[0] == {"dense_spot": "high"}
 
 
+def test_dense_puff_is_no_stack_but_a_stack_beside_it_is():
+    puff = satin(3, i="p")                        # x 10-13, y 10-60
+    on = [{"paths": [[(11 + (i % 3) * .1, 40 + (i % 5) * .1) for i in range(400)]]}]
+    beside = [{"paths": [[(50 + (i % 3) * .1, 50 + (i % 5) * .1) for i in range(400)]]}]
+    assert checks(puff, blocks=on)[0]["dense_spot"] == "high"          # the control
+    assert "dense_spot" not in checks(puff, blocks=on, skip=frozenset({"p"}))[0]
+    assert checks(puff, blocks=beside, skip=frozenset({"p"}))[0]["dense_spot"] == "high"
+
+
 def test_protected_shapes_are_left_to_their_own_check():
     assert checks(satin(3), "knit", skip=frozenset({"s"}))[0] == {}
