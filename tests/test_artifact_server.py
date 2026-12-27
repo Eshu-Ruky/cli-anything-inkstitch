@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import time
@@ -718,3 +719,42 @@ class TestExportEndpoint:
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(_url(server, f"/api/{key}/export"), timeout=10)
         assert e.value.code == 500
+
+
+class TestAnswersOnlyItsOwnPages:
+    """AU-5: any page open in the browser can reach a loopback server."""
+
+    @pytest.fixture
+    def port(self, tmp_path):
+        srv = serve(str(tmp_path / "state"), port=0, idle_timeout_s=None)
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        yield srv.server_address[1]
+        srv.stop()
+        thread.join(timeout=5)
+
+    @staticmethod
+    def _status(port, method, path, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request(method, path, body="{}" if method == "POST" else None,
+                  headers={k.replace("_", "-"): v for k, v in headers.items()})
+        return c.getresponse().status
+
+    def test_other_websites_are_refused(self, port):
+        assert self._status(port, "POST", "/shutdown", Origin="https://evil.example") == 403
+        assert self._status(port, "POST", "/shutdown", Origin="null") == 403
+        assert self._status(port, "POST", "/api/x/checkpoints",
+                            Origin=f"http://127.0.0.1:{port + 1}") == 403
+        # a name re-pointed at 127.0.0.1: the browser calls it same-origin
+        assert self._status(port, "GET", "/api/x/design", Host=f"evil.example:{port}",
+                            Sec_Fetch_Site="same-origin") == 403
+        # <img src=".../api/poll"> would swallow the person's message
+        assert self._status(port, "GET", "/api/poll", Sec_Fetch_Site="cross-site") == 403
+
+    def test_its_own_pages_and_the_cli_are_served(self, port):
+        assert self._status(port, "GET", "/health") == 200
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            assert self._status(port, "POST", "/api/x/checkpoints", Host=host,
+                                Origin=f"http://{host}", Sec_Fetch_Site="same-origin") == 404
+        # a link to the editor from another page
+        assert self._status(port, "GET", "/sessions", Sec_Fetch_Site="cross-site") == 200
