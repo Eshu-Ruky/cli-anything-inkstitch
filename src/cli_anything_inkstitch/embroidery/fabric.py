@@ -210,6 +210,23 @@ def _fill_geometry(elem):
     return None if g is None or g.is_empty else g
 
 
+# how resize.recalc_satin names what it kept
+LADDER_NAMES = {"spacing": "zigzag_spacing_mm", "pull_compensation": "pull_compensation_mm"}
+
+
+def _learned(r: dict, given: dict, ours: set, want: dict, overwrite: bool) -> None:
+    """Lay the learned defaults (embroidery/learned.py) over one element's
+    result. A hand-set value is kept, as everywhere here."""
+    kept = {LADDER_NAMES.get(k, k) for k in r["kept"]}
+    for k, v in want.items():
+        if overwrite or k not in kept:
+            r["set"][k] = v
+    for k in ours - set(r["set"]):
+        r["set"][k] = None                       # its default was rolled back
+    for k in [k for k in want if k in r["set"] and _same(r["set"][k], given.get(k))]:
+        del r["set"][k]                          # still in force: nothing changes
+
+
 def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
           overwrite: bool = False, thread_weight: int = 40, percent: float = 100.0) -> dict:
     """Recalculate every target ((elem, kind, params) triples) for ``fabric``.
@@ -219,14 +236,21 @@ def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
     """
     from cli_anything_inkstitch.embroidery.wide_shapes import satin_advice
 
+    from cli_anything_inkstitch.embroidery import learned
+    changes = learned.load()
     results, counts = [], {"satin": 0, "fill": 0, "run": 0, "skipped": 0}
     for elem, kind, params in targets:
+        width = None
+        # a value a learned default gave is ours to move, not hand-set
+        ours = {k for k, v in params.items() if changes and learned.is_ours(k, v, changes)}
+        given, params = params, {k: v for k, v in params.items() if k not in ours}
         if kind == "satin":
             a = satin_advice(elem, mm_per_uu)
             if a is None:
                 counts["skipped"] += 1
                 continue
             w = rz.satin_size(a)
+            width = w["median"]
             r = recalc_satin(params, w, fabric, old_fabric, overwrite=overwrite,
                              thread_weight=thread_weight, percent=percent)
         elif kind == "fill":
@@ -243,5 +267,8 @@ def apply(targets, fabric: str, old_fabric: str, mm_per_uu: float, *,
         else:
             continue
         counts[kind] += 1
+        if changes:
+            _learned(r, given, ours, learned.params_for(fabric, kind, width, changes),
+                     overwrite)
         results.append((elem, r))
     return {"results": results, "counts": counts}

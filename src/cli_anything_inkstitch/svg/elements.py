@@ -277,6 +277,20 @@ def engine_kind(elem, stitch_type: str) -> str:
     return "other"
 
 
+def sewn_elements(root):
+    """(element, engine_kind) for every stitchable shape with an id."""
+    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
+    for elem in root.iter():
+        if not isinstance(elem.tag, str) or not elem.get("id"):
+            continue
+        if etree.QName(elem.tag).localname not in ("path", "rect", "circle", "ellipse",
+                                                   "line", "polygon", "polyline"):
+            continue
+        if is_command_use(elem) or is_command_plumbing(elem) or in_nonrendered_container(elem):
+            continue
+        yield elem, engine_kind(elem, element_summary(elem)["stitch_type"])
+
+
 def command_uses(tree, elem) -> list[dict[str, Any]]:
     """The element's visual commands: real connector-attached ones (what the
     engine honors) plus legacy bare-child markers (flagged legacy: the engine

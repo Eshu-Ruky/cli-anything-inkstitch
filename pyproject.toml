@@ -39,6 +39,14 @@ satin = [
     "fonttools>=4.40",
     "svgelements>=1.9",
 ]
+artwork = [
+    # `artwork check / fix / batch`: the stitches compared with the original artwork.
+    # resvg-py (MIT, 1.5 MB, no dependencies) draws SVG artwork without Inkscape
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "shapely>=2.0",
+    "resvg-py>=0.6",
+]
 mcp = [
     # `mcp serve` (P9-1): the MCP server mode; 2.x API (lowlevel Server(on_*=...))
     "mcp>=2.3",
@@ -60,6 +68,8 @@ dev = [
     "shapely>=2.0",
     "fonttools>=4.40",
     "svgelements>=1.9",
+    # the artwork extra, for tests/test_artwork_check.py
+    "resvg-py>=0.6",
 ]
 
 [project.scripts]

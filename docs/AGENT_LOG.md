@@ -1886,3 +1886,23 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: move `.undo/` along with the project file, or the big steps can't be undone.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### V-1 to V-1e — Stitches compared with the artwork
+- Date / agent: 2026-12-27 / Claude Code (project thread "Check stitching against the artwork")
+- Branch / PR: `claude/project-thread-wz943l` / PR #97 (merged)
+- Status: done, except the nightly run (V-1c), which waits on Ruky
+- What changed: `artwork check | fix | batch`, `validate pull-risk`, `learn mistakes | propose | approve | list | rollback`; optional extra `[artwork]`.
+- How it was verified: six good designs score 9.6 or more, the same with a planted fault 7.2 or less (`docs/evidence/A-1`).
+- Lessons / gotchas for future agents: re-run `docs/evidence/A-1/calibrate.py` after any change to the score. The pass/fail labels were set by Claude, not by a digitizer.
+- Follow-up tasks added to ROADMAP: V-1h
+- Needs Ruky to test on a machine?: no
+
+### V-1f — Stricter 3D puff checks
+- Date / agent: 2026-12-27 / Claude Code (project thread "Perfect 3D puff with stricter checks")
+- Branch / PR: `claude/project-thread-maky9v` / PR #98 (merged)
+- Status: done
+- What changed: `tools puff-check` (`embroidery/puff_check.py`) and eight fixes in `tools puff`.
+- How it was verified: A-Z, 0-9 and & in three bold fonts at 25 mm, old and new judged by the same check: 56 letters without an error before, 83 after (`docs/evidence/puff-check/NOTES.md`).
+- Lessons / gotchas for future agents: judge a column by its body, not its narrowest sample, or a slanted tip leaves the whole stroke flat. With two rails and exactly two rungs the engine takes the two longest lines as rails (`lib/elements/satin_column.py rail_indices`), so a short piece can sew sideways.
+- Follow-up tasks added to ROADMAP: V-1g
+- Needs Ruky to test on a machine?: no
