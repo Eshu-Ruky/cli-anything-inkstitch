@@ -25,6 +25,7 @@ against the outline, and anything it doesn't pass needs strokes given by hand.
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 
 import numpy as np
 
@@ -172,6 +173,28 @@ def _branches(adj):
             prev, cur = cur, nxt
         out.append(chain)
     return out
+
+
+_AXIS_MEMO: OrderedDict = OrderedDict()
+_AXIS_MEMO_MAX = 32
+
+
+def _axis_graph(contours: list[np.ndarray], glyph):
+    """(vertices, radius per vertex, junction nodes, chains) of the pruned medial axis. Remembered per
+    outline: the junction search (glyph_columns._search_junctions) plans one letter up to 160 times,
+    and how its junctions are cut does not change its axis. Callers must not modify the result."""
+    key = tuple(np.asarray(c, float).tobytes() for c in contours)
+    hit = _AXIS_MEMO.get(key)
+    if hit is None:
+        v, radius, edges = medial_axis(contours, glyph)
+        adj = _adjacency(prune(v, radius, edges))
+        hit = (v, radius, frozenset(n for n in adj if len(adj[n]) >= 3), _branches(adj))
+        v.setflags(write=False)
+        radius.setflags(write=False)
+        _AXIS_MEMO[key] = hit
+        if len(_AXIS_MEMO) > _AXIS_MEMO_MAX:
+            _AXIS_MEMO.popitem(last=False)
+    return hit
 
 
 def _length(v, chain) -> float:
@@ -1267,13 +1290,9 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
 
     glyph = Letter("?", [], contours, box).glyph()
     boundary = MultiLineString([np.vstack([c, c[:1]]) for c in contours])
-    v, radius, edges = medial_axis(contours, glyph)
-    edges = prune(v, radius, edges)
-    adj = _adjacency(edges)
-    chains = _branches(adj)
+    v, radius, junction, chains = _axis_graph(contours, glyph)
 
     # Junctions closer together than their circles are one junction.
-    junction = {n for n in adj if len(adj[n]) >= 3}
     parent = {n: n for n in junction}
 
     def find(x):

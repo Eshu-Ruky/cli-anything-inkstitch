@@ -28,7 +28,6 @@ from cli_anything_inkstitch.embroidery.fabric_presets import (
 from cli_anything_inkstitch.svg.path import element_d as _element_d
 from cli_anything_inkstitch.commands.tools import (
     _routed_handoffs,
-    run_tool_core,
     tools,
 )
 
@@ -85,6 +84,26 @@ def _path_contours_mm(el, uu_per_mm: float, step_mm: float = 0.2) -> list[list[t
             out.append(pts)
     out.sort(key=lambda c: -abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(c, c[1:] + c[:1]))))
     return out
+
+
+def _route(ctx, proj, tree, id_sets: list[list[str]]) -> None:
+    """engine_tools.route_groups on the open project, in place. Each id set is
+    one letter's or shape's satins, which share a parent group."""
+    if not id_sets:
+        return
+    from cli_anything_inkstitch.binary import require
+    from cli_anything_inkstitch.checkpoints import record_checkpoint
+    from cli_anything_inkstitch.engine_tools import route_groups
+    from cli_anything_inkstitch.svg.document import find_by_id
+    record_checkpoint(proj, tree, "auto: before auto_satin", auto=True)
+    groups = {find_by_id(tree, ids[0]).getparent().get("id"): ids for ids in id_sets}
+    before_xml = etree.tostring(tree.getroot()).decode("utf-8")
+    routed = route_groups(require(ctx.obj.get("binary_override"), proj.session),
+                          proj.svg_path, tree, groups)
+    push(proj.history, make_entry(
+        command=f"tools auto_satin ({len(groups)} group(s))",
+        patch=document_replace(before_xml, etree.tostring(routed.getroot()).decode("utf-8"))))
+    tree._setroot(routed.getroot())
 
 
 def _filled_shapes(root, want):
@@ -728,10 +747,8 @@ def shapes_to_satin(ctx, project_path, ids, fallback, fabric, pull_comp_mm, trav
                                                     "sewable_bare_pct", "sewable_bare_mm2", "outside_mm2", "plan_ok")}
         push(proj.history, make_entry(command="tools shapes-to-satin",
                                       patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
-    for ids_here in to_route:
-        run_tool_core(ctx, project_path, "auto_satin", ids_here,
-                      {"trim": "false", "preserve_order": "false", "keep_originals": "false"})
     with open_project(ctx, project_path, mutate=True) as (proj, tree):
+        _route(ctx, proj, tree, to_route)
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         sat, ptype = qname("satin_column"), qname("path_type")
@@ -1089,17 +1106,12 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
         if param_errors:
             payload["param_errors"] = param_errors
     # route the letters whose planned order would lay travel on bare fabric
-    # (trace/glyph_columns.py exposed_travel_mm says why only those): one
-    # engine run per letter, so routing never reaches across letters
-    for ids_here in to_route:
-        run_tool_core(ctx, project_path, "auto_satin", ids_here,
-                      {"trim": "false", "preserve_order": "false",
-                       "keep_originals": "false"})
-    # then a trim after each letter but the last. The engine reads
+    # (trace/glyph_columns.py exposed_travel_mm says why only those), then a trim after each letter but the last. The engine reads
     # trim_after per element (mined schema param; lib/elements/element.py
     # Element.trim_after); set after routing, because auto_satin cuts and
     # re-orders a letter's columns and an earlier trim would land mid-letter.
     with open_project(ctx, project_path, mutate=True) as (proj, tree):
+        _route(ctx, proj, tree, to_route)
         root = tree.getroot()
         before_xml = etree.tostring(root).decode("utf-8")
         sat, ptype = qname("satin_column"), qname("path_type")
