@@ -245,7 +245,9 @@ def load_meta(font_dir: str | Path) -> dict:
 
 def _variant_svgs(font_dir: Path, variant: str) -> list[bytes]:
     """The SVG(s) of one variant: `<variant>.svg`, or every SVG in a folder of that name (engine
-    reader: lib/lettering/font_variant.py _get_variant_file_paths)."""
+    reader: lib/lettering/font_variant.py _get_variant_file_paths). The engine takes a folder's files in
+    disk order (os.listdir), and a glyph in two of them from the last; by name here, so a font folder
+    sews the same on every computer."""
     names = [variant, "→", "ltr", "rtl"]
     for name in names:
         raw = _read_maybe_xz(font_dir / f"{name}.svg")

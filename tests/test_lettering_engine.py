@@ -183,9 +183,12 @@ class TestSewsAsTheEngineDoes:
         _, _, out = _compose(tmp_path, "pacificlo", "A☃")
         assert any("☃" in w for w in out["warnings"])
 
-    @pytest.mark.parametrize("font", ["excalibur_small", "dinomouse72", "roman_ags_bicolor"])
+    @pytest.mark.parametrize("font", ["excalibur_small", "dinomouse72", "sunset"])
     def test_the_same_font_as_a_folder_has_the_same_layout(self, tmp_path, font):
-        """lettering.compose, which sets custom fonts, against the engine."""
+        """lettering.compose, which sets custom fonts, against the engine. (sunset: a
+        variant in several files. Not roman_ags_bicolor: its files both hold the
+        capitals, and the engine keeps those of whichever file the disk lists last,
+        lib/lettering/font_variant.py _get_variant_file_paths os.listdir.)"""
         copy = tmp_path / font
         shutil.copytree(SHIPPED / font, copy)
         assert not lettering_engine.is_shipped(copy, BINARY)
