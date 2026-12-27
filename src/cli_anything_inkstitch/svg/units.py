@@ -28,6 +28,7 @@ scale factor, and the tool wrappers refuse the output instead of saving it.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.cascade import specified
 from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import re
@@ -452,21 +453,6 @@ def _engine_stroke_scale(m) -> float:
     return (math.hypot(a, b) + math.hypot(c, d)) / 2.0
 
 
-def _inherited_style(elem, prop: str) -> str | None:
-    """A presentation property as the cascade resolves it (style beats the
-    attribute; the nearest ancestor that sets it wins)."""
-    node = elem
-    while node is not None and isinstance(node.tag, str):
-        for decl in (node.get("style") or "").split(";"):
-            k, _, v = decl.partition(":")
-            if k.strip() == prop and v.strip():
-                return v.strip()
-        if node.get(prop):
-            return node.get(prop).strip()
-        node = node.getparent()
-    return None
-
-
 def _set_style(elem, prop: str, value: str) -> None:
     decls = [d for d in (elem.get("style") or "").split(";") if d.strip()]
     decls = [d for d in decls if d.partition(":")[0].strip() != prop]
@@ -534,8 +520,8 @@ def scale_design(tree, s: float) -> dict:
             if not isinstance(el.tag, str) or in_nonrendered_container(el):
                 continue
             if local(el) == "path":
-                sw = _inherited_style(el, "stroke-width")
-                if sw is not None or _inherited_style(el, "stroke") not in (None, "none"):
+                sw = specified(el, "stroke-width")
+                if sw is not None or specified(el, "stroke") not in (None, "none"):
                     px = parse_doc_length_px(sw or "1")
                     if px is not None:
                         strokes.append((el, px * _engine_stroke_scale(ctm_for(el))))

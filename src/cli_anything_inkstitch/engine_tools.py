@@ -291,3 +291,57 @@ def rewrite_from_engine(extension_name: str, given_tree, stdout: bytes, *,
         if n:
             payload[key] = n
     return new_tree, payload, baked
+
+
+ROUTE_WORKERS = 4       # engine processes at once: each is a whole Ink/Stitch, about 0.2 GB
+
+
+def route_groups(binary: str, svg_path: str, tree, groups: dict[str, list[str]]):
+    """Route each group's satins with the engine's auto_satin, several groups at once.
+
+    ``groups``: {group id: the ids of the satins in it}; one engine run per
+    group, so routing never reaches from one letter into the next. ``tree`` is
+    the document at ``svg_path``. Returns the document with every group routed.
+
+    A run changes only the group it was given: auto_satin puts its new elements
+    beside the last one selected (lib/stitches/auto_satin.py auto_satin,
+    ``parent = elements[-1].node.getparent()``) and removes the originals. So
+    the runs all read the same file, and each routed group is taken from its
+    own run. A group the engine had nothing to do for stays as it was.
+    """
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    from cli_anything_inkstitch.binary import run_extension_full
+    from cli_anything_inkstitch.svg.units import art_bbox
+
+    before_xml = etree.tostring(tree.getroot()).decode("utf-8")
+    before_bbox = art_bbox(tree)
+
+    def run(ids):
+        return run_extension_full(binary, "auto_satin", svg_path, ids=ids, capture_stdout=True,
+                                  args={"trim": "false", "preserve_order": "false",
+                                        "keep_originals": "false"})[0]
+
+    with ThreadPoolExecutor(min(ROUTE_WORKERS, os.cpu_count() or 1)) as pool:
+        outputs = list(pool.map(run, groups.values()))
+    routed = None
+    for gid, stdout in zip(groups, outputs):
+        if not stdout:
+            continue
+        new_tree, _payload, _baked = rewrite_from_engine(
+            "auto_satin", tree, stdout, before_xml=before_xml, before_bbox=before_bbox)
+        if routed is None:
+            routed = new_tree
+            continue
+        ours, theirs = (next(e for e in t.getroot().iter() if e.get("id") == gid)
+                        for t in (routed, new_tree))
+        ours.getparent().replace(ours, theirs)
+        # each run draws its new ids at random without seeing the others'
+        # (lib/svg/svg.py generate_unique_id); nothing refers to them yet
+        elsewhere = {e.get("id") for e in routed.getroot().iter()
+                     if e is not theirs and theirs not in e.iterancestors()}
+        for e in theirs.iter():
+            if e.get("id") in elsewhere:
+                e.set("id", f"{gid}_{e.get('id')}")
+    return tree if routed is None else routed

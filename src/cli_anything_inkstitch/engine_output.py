@@ -70,12 +70,11 @@ def _pyembroidery_reader(fmt: str):
     return None
 
 
-def count_stitches(data: bytes, fmt: str) -> int | None:
-    """Stitch records in a machine file, decoded by pyembroidery; None if the
-    format has no reader. Raises ValueError if the bytes don't decode."""
+def _decode(data: bytes, fmt: str):
+    """The machine file as a pyembroidery pattern; None if the format has no
+    reader. Raises ValueError if the bytes don't decode."""
     if _pyembroidery_reader(fmt) is None:
         return None
-    import pyembroidery as pe
     fd, path = tempfile.mkstemp(suffix="." + fmt.lower())
     try:
         with os.fdopen(fd, "wb") as f:
@@ -88,7 +87,50 @@ def count_stitches(data: bytes, fmt: str) -> int | None:
         os.unlink(path)
     if pattern is None:
         raise ValueError("pyembroidery could not read it")
+    return pattern
+
+
+def count_stitches(data: bytes, fmt: str) -> int | None:
+    """Stitch records in a machine file; None if the format has no reader.
+    Raises ValueError if the bytes don't decode."""
+    import pyembroidery as pe
+    pattern = _decode(data, fmt)
+    if pattern is None:
+        return None
     return sum(1 for _x, _y, c in pattern.stitches if (c & pe.COMMAND_MASK) == pe.STITCH)
+
+
+def readable_member(data: bytes, formats: list[str]) -> tuple[bytes, str] | None:
+    """(bytes, format) of the first file in an export zip that pyembroidery can
+    read; every machine file in it holds the same stitch plan."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            fmt = name.rsplit(".", 1)[-1].lower()
+            if fmt in formats and _pyembroidery_reader(fmt):
+                return z.read(name), fmt
+    return None
+
+
+def long_stitches(data: bytes, fmt: str, *, warn_mm: float, max_mm: float) -> dict | None:
+    """Stitches in the written file longer than `warn_mm`, the length `validate
+    lint` warns at (its stitch_long); None if the format has no reader.
+
+    {count, longest_mm, over_max}: over_max counts those past `max_mm`, the
+    longest one the machine sews. A stitch the format stored as jumps + stitch
+    (embroidery/needle_path.py "split") is one stitch here, as it is on the
+    fabric; a needle-up move is not a stitch.
+    """
+    import math
+
+    from cli_anything_inkstitch.embroidery.needle_path import thread_blocks
+    pattern = _decode(data, fmt)
+    if pattern is None:
+        return None
+    lengths = [math.dist(a, b) for block in thread_blocks(pattern, fmt)
+               for a, b, kind in block["segments"] if kind in ("stitch", "split")]
+    found = [d for d in lengths if d > warn_mm]
+    return {"count": len(found), "longest_mm": round(max(lengths, default=0.0), 2),
+            "over_max": sum(d > max_mm for d in found)}
 
 
 # JEF has no trim command: pyembroidery's JefWriter (which the engine uses,

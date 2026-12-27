@@ -1846,3 +1846,63 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: an exported file is centred on the design's extents, so anything that sticks out moves every coordinate; pin the origin with a frame in another colour before comparing plans. Layers at one angle and spacing share their rows. An underlay inset can cut a shape in two at a thin neck.
 - Follow-up tasks added to ROADMAP: K-1a
 - Needs Ruky to test on a machine?: no
+
+### AU-1 — built-in fonts sew as Ink/Stitch sews them; audit findings recorded
+- Date / agent: 2026-12-27 / Claude Code (thread "Find ways to improve the CLI")
+- Branch / PR: `claude/project-thread-jhs7of` / PR #94
+- Status: done; AU-1a and AU-2 to AU-10, V-1, V-1a to V-1f, V-2, T-1 and U-1 recorded only
+- What changed: `font compose` renders a shipped font with the engine's Batch Lettering (`--file-formats=svg`) and places the result (`embroidery/lettering_engine.py`). Font folders and custom fonts keep our layout (`lettering.py`), which now reads group paint, the page's viewBox, folder variants, letter case and the engine's advance rule. `--tracking-em` now defaults to 0: the old 0.1 em was our own addition.
+- How it was verified: all 140 shipped fonts exported and compared with the engine's own machine file (size, colours, stitch count), 30 looked at side by side. `tests/test_lettering_engine.py` compares exported stitches with the engine's for the fonts that failed. Full suite with the engine and fonts-urw-base35: no failures.
+- Lessons / gotchas for future agents: a clip in the engine's SVG output carries a leftover transform (`lib/svg/clip.py _clip_paths` writes the node's transform onto it); drop it. Four shipped fonts mark no baseline, and the engine then sets the letters a page too low. The engine sews a box for a letter the font lacks and says nothing. roman_ags_bicolor holds its capitals in two files, one and two coloured, and the engine keeps whichever file the disk lists last, so they can differ between computers (a CI run failed on it once).
+- Follow-up tasks added to ROADMAP: AU-1a, AU-2 to AU-10, V-1, V-1a to V-1f, V-2, T-1, U-1
+- Needs Ruky to test on a machine?: no
+
+### AU-2 to AU-5 — missing warnings, group colours, turned photos, editor security
+- Date / agent: 2026-12-27 / Claude Code
+- Branch / PR: `claude/project-thread-jhs7of` / PR #94
+- Status: done; AU-4a (slow import of large pictures) split off and open
+- What changed: `svg/cascade.py` is the one paint reader (`_inherited_style`, `css_fills` and six private copies are gone); `trace/raster.py open_image`; `engine_output.long_stitches` in `export file` / `export zip`; lint checks `not_sewn`, `clone_color`, `sewn_twice`; `cli.py` wraps unforeseen exceptions as `InternalError` under `--json`; the editor server refuses foreign `Origin`, `Host` and cross-site API reads; `text-to-satin` checks the project and the font before planning.
+- How it was verified: `tests/test_cascade.py` compares our colour with the thread the engine sews for ten documents; `test_drawn_not_sewn.py`, `test_export_long_stitches.py`, `test_raster.py` and `test_artifact_server.py` cover the rest, each with a control. The editor was opened in Chromium and still loads and saves. Full suite with the engine.
+- Lessons / gotchas: a stylesheet rule beats a `fill="…"` attribute, and `!important` beats the style attribute; the engine follows both. For a `<use>`, the engine reads only its `style` attribute (`lib/elements/clone.py resolve_clone`), not `fill="…"`. The engine skips `<defs>`, `<mask>` and `<clipPath>` but walks into `<symbol>`.
+- Follow-up tasks added to ROADMAP: AU-4a
+- Needs Ruky to test on a machine?: no
+
+### AU-6 — text-to-satin about four times faster, same stitches
+- Date / agent: 2026-12-27 / Claude Code
+- Branch / PR: `claude/lettering-speed`, on top of PR #94 / PR #96
+- Status: done
+- What changed: `glyph_columns.plan_text` plans each character once (`_plan_glyphs`) and runs the junction search in worker processes (`_in_processes`, which plans in turn where a host has none); `_search_junctions` skips cuts that come to strokes it has already planned; `autostrokes._axis_graph` remembers the medial axis; `engine_tools.route_groups` runs auto_satin for several letters at once and takes each routed group from its own run.
+- How it was verified: 372 letters (A-Z, a-z, 0-9 in C059 Bold, DejaVu Serif Bold and P052 Roman at 6 and 15 mm) planned by the old and the new code: equal to the last digit. "Hammer and Eel Book Kept Mill" at 12 mm exports the same CSV byte for byte, 60 s before and 16 s after. `tests/test_lettering_speed.py`. Full suite with the engine.
+- Lessons / gotchas: a planner error becomes "no column plan" and the letter falls back to a fill, so a broken planner looks like a very fast one. Compare plans, not times.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### M-5a — Undo on big designs
+- Date / agent: 2026-12-27 / Claude Code (project thread "Review main branch code quality")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #95 (merged)
+- Status: done
+- What changed: undo works on a design of any size, and one command is one undo. XML over 16 KB is kept in `.undo/<project file>/` next to the project (`history_files.py`) instead of being dropped above 256 KB; steps saved during one command are joined (`history.one_command`, `join_patches`).
+- How it was verified: `tests/test_undo_any_size.py`
+- Lessons / gotchas for future agents: move `.undo/` along with the project file, or the big steps can't be undone.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
+
+### V-1 to V-1e — Stitches compared with the artwork
+- Date / agent: 2026-12-27 / Claude Code (project thread "Check stitching against the artwork")
+- Branch / PR: `claude/project-thread-wz943l` / PR #97 (merged)
+- Status: done, except the nightly run (V-1c), which waits on Ruky
+- What changed: `artwork check | fix | batch`, `validate pull-risk`, `learn mistakes | propose | approve | list | rollback`; optional extra `[artwork]`.
+- How it was verified: six good designs score 9.6 or more, the same with a planted fault 7.2 or less (`docs/evidence/A-1`).
+- Lessons / gotchas for future agents: re-run `docs/evidence/A-1/calibrate.py` after any change to the score. The pass/fail labels were set by Claude, not by a digitizer.
+- Follow-up tasks added to ROADMAP: V-1h
+- Needs Ruky to test on a machine?: no
+
+### V-1f — Stricter 3D puff checks
+- Date / agent: 2026-12-27 / Claude Code (project thread "Perfect 3D puff with stricter checks")
+- Branch / PR: `claude/project-thread-maky9v` / PR #98 (merged)
+- Status: done
+- What changed: `tools puff-check` (`embroidery/puff_check.py`) and eight fixes in `tools puff`.
+- How it was verified: A-Z, 0-9 and & in three bold fonts at 25 mm, old and new judged by the same check: 56 letters without an error before, 83 after (`docs/evidence/puff-check/NOTES.md`).
+- Lessons / gotchas for future agents: judge a column by its body, not its narrowest sample, or a slanted tip leaves the whole stroke flat. With two rails and exactly two rungs the engine takes the two longest lines as rails (`lib/elements/satin_column.py rail_indices`), so a short piece can sew sideways.
+- Follow-up tasks added to ROADMAP: V-1g
+- Needs Ruky to test on a machine?: no

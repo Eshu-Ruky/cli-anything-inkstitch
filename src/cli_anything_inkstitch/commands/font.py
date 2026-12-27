@@ -299,9 +299,8 @@ def font_suggest(ctx, text, max_width_mm, max_height_mm, like_ref, count):
                    "min/max scale limits (violations become warnings).")
 @click.option("--at-mm", default=None,
               help="Baseline start 'x,y' in mm (default 10,10).")
-@click.option("--tracking-em", type=float, default=0.1, show_default=True,
-              help="Extra advance between letters when the font has no "
-                   "per-glyph advance table.")
+@click.option("--tracking-em", type=float, default=0.0, show_default=True,
+              help="Extra space between letters, in ems, on top of the font's own spacing.")
 @click.option("--trim", "trim", type=click.Choice(["none", "glyph", "word", "line"]), default=None,
               help="Trim after every letter, word or line (default: the font's own 'trim' key, else none).")
 @click.option("--color", default=None,
@@ -313,10 +312,10 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
     """Compose text from a pre-digitized Ink/Stitch font into the design.
 
     Glyphs are finished satin/stroke elements — this is layout, not
-    digitization (readers: lib/lettering/font_variant.py GlyphLayer-*,
-    glyph.py baseline guide, font.json metrics). Elements land in one
-    labeled group, fully editable in the artifact editor like anything
-    else.
+    digitization. Ink/Stitch itself lays out the fonts it ships; a font
+    folder or custom font is laid out here from the same font.json metrics.
+    Elements land in one labeled group, fully editable in the artifact
+    editor like anything else.
     """
     from cli_anything_inkstitch.binary import discover
     from cli_anything_inkstitch.commands._helpers import open_project
@@ -324,8 +323,14 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         PX_PER_MM,
         compose,
         load_font,
+        load_meta,
         paint_glyphs,
         resolve_font,
+    )
+    from cli_anything_inkstitch.embroidery.lettering_engine import (
+        compose_shipped,
+        insert_placement,
+        is_shipped,
     )
     from cli_anything_inkstitch.svg.units import document_scale
     from cli_anything_inkstitch.history import (
@@ -339,10 +344,11 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         if color is None:
             raise UserError(f"--color must be #rrggbb, not {given!r}")
     binary = discover(ctx.obj.get("binary_override"))
-    fdir = resolve_font(font_ref, binary)
-    fobj = load_font(fdir)
-    if not fobj.glyphs:
-        raise UserError(f"{fdir} has no glyph layers")
+    try:
+        fdir = resolve_font(font_ref, binary)
+    except FileNotFoundError as exc:
+        raise UserError(str(exc)) from exc
+    meta = load_meta(fdir)
     text = text.replace("\\n", "\n")
     if at_mm:
         try:
@@ -351,9 +357,15 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
             raise UserError("--at-mm must be 'x,y' in mm") from exc
     else:
         ax = ay = 10.0
-    placement = compose(fobj, text, height_mm=height_mm,
-                        at_px=(ax * PX_PER_MM, ay * PX_PER_MM),
-                        tracking_em=tracking_em, trim=trim)
+    where = {"height_mm": height_mm, "at_px": (ax * PX_PER_MM, ay * PX_PER_MM),
+             "tracking_em": tracking_em, "trim": trim}
+    if is_shipped(fdir, binary):
+        placement = compose_shipped(binary, fdir, text, **where)
+    else:
+        fobj = load_font(fdir)
+        if not fobj.glyphs:
+            raise UserError(f"{fdir} has no glyph layers")
+        placement = compose(fobj, text, **where)
     if not placement.elements:
         raise UserError("nothing to place — no glyph in this font matched")
     if color:
@@ -382,21 +394,16 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
             group.set("transform", "scale(%.8g,%.8g)" % (1.0 / _sx, 1.0 / _sy))
         group.set(f"{{{INKSCAPE_NS}}}label",
                   f"lettering: {text[:24]}" + ("…" if len(text) > 24 else ""))
-        ids = []
-        for el in placement.elements:
-            eid = "let_" + secrets.token_hex(3)
-            el.set("id", eid)
-            ids.append(eid)
-            group.append(el)
+        ids = insert_placement(tree, group, placement)
         push(proj.history, make_entry(
             command=f"font compose --font {font_ref} --text {text[:32]!r}",
             patch=document_replace(
                 before_xml, etree.tostring(root).decode("utf-8"))))
         payload = {"group": gid, "elements": len(ids),
-                   "font": fobj.name,
+                   "font": meta.get("name") or fdir.name,
                    "width_mm": round(placement.width_px / PX_PER_MM, 2),
                    "warnings": placement.warnings}
-        if fobj.meta.get("auto_satin"):
+        if meta.get("auto_satin") and not is_shipped(fdir, binary):   # the engine has already routed its own
             payload["note"] = ("this font expects routing: run "
                                f"`tools auto-satin --ids {','.join(ids[:1])},…`"
                                " over the group's elements for engine-order "

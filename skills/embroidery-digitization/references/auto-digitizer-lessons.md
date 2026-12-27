@@ -550,3 +550,7 @@ the reference designs (`docs/evidence/P7-9/`):
     parallel across its narrowest direction. Build the dot over the area it must cover (out to the
     outline, and any gap the stroke left), and check it is round first: a mostly-fanned spine is a
     stroke, not a ball.
+51. **Judge a puff column by its body, not its narrowest point** (V-1f): the thin tip of a slanted end
+    (K, S, V, X, Y) left the whole stroke flat next to raised ones. Raise the column and treat the tip
+    on its own. Find the centre line where the rungs cross, as the engine does, or a D's stem loses
+    its end caps; and trim between puff columns that don't touch, or the thread lies on loose foam.

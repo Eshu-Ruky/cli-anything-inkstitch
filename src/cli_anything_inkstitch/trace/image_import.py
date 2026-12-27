@@ -106,8 +106,9 @@ class ImportResult:
 def load_flat(image_path):
     """Open an image; return (RGB image on white, transparency mask or None)."""
     from PIL import Image
-    img = Image.open(str(image_path))
-    img.load()
+
+    from cli_anything_inkstitch.trace.raster import open_image
+    img = open_image(image_path)
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
         rgba = img.convert("RGBA")
         alpha = rgba.getchannel("A")

@@ -54,6 +54,13 @@ P9-2d (thresholds from the shop limits file, limits.py):
                  lying on earlier stitching and not covered later
                  (plan_audit.py exposed_travel).
 
+Drawn, but not sewn as drawn (AU-2; read from the SVG, `_source_findings`):
+
+* not_sewn     — visible text or a picture: the engine sews neither.
+* clone_color  — a clone whose own colour the engine does not read.
+* sewn_twice   — template shapes outside <defs>, sewn in place as well as in
+                 every clone.
+
 Every finding carries `fix` and `by_hand` (P9-2f, fixes.py).
 """
 
@@ -431,6 +438,95 @@ def _engine_plans(project_file: str):
     return plan, csv.decode("utf-8", "replace"), seg
 
 
+def _source_findings(root) -> list[dict]:
+    """not_sewn, clone_color and sewn_twice: what the SVG shows and the engine
+    sews differently, or not at all."""
+    from lxml import etree
+
+    from cli_anything_inkstitch.svg.attrs import NONRENDERED_CONTAINERS, in_nonrendered_container
+    from cli_anything_inkstitch.svg.elements import is_command_plumbing, is_command_use
+    from cli_anything_inkstitch.trace.shape_prep import hidden
+    out = []
+    for e in root.iter():
+        if not isinstance(e.tag, str):
+            continue
+        tag = etree.QName(e).localname
+        name = e.get("id") or f"<{tag}>"
+        if tag in NONRENDERED_CONTAINERS:
+            if _sewn_in_place(e):
+                out.append(_finding("warning", name, "sewn_twice",
+                                    f"the shapes inside this <{tag}> are sewn where they were "
+                                    "defined, as well as wherever they are used, because it is "
+                                    "not inside <defs>"))
+            continue
+        if tag not in ("text", "image", "use") or in_nonrendered_container(e) or hidden(e):
+            continue
+        if tag == "use":
+            if not is_command_use(e) and not is_command_plumbing(e):
+                out += _clone_color_findings(root, e, name)
+            continue
+        # lib/elements/utils/nodes.py: a TextObject / ImageObject, which only
+        # troubleshoot sees (iterate_nodes collects NOT_EMBROIDERABLE_TAGS for it alone)
+        what = "text" if tag == "text" else "a picture"
+        out.append(_finding("warning", name, "not_sewn",
+                            f"this is {what}; Ink/Stitch sews only shapes, so it will be "
+                            "missing from the stitch file"))
+    return out
+
+
+def _sewn_in_place(container) -> bool:
+    """A <symbol>, <marker> or <pattern> whose shapes the engine walks into:
+    lib/elements/utils/nodes.py iterate_nodes stops only at SVG_DEFS_TAG,
+    SVG_MASK_TAG and SVG_CLIPPATH_TAG (and at display:none)."""
+    from lxml import etree
+
+    from cli_anything_inkstitch.svg.elements import SHAPE_TAGS, has_fill, has_stroke
+    from cli_anything_inkstitch.trace.shape_prep import hidden
+    skipped = {"defs", "mask", "clipPath"}
+    for node in [container, *container.iterancestors()]:
+        if etree.QName(node).localname in skipped:
+            return False
+    # a command's own symbol: its artwork is no design (lib/commands.py is_command_symbol)
+    if (container.get("id") or "").startswith("inkstitch_") or hidden(container):
+        return False
+    return any(isinstance(s.tag, str) and etree.QName(s).localname in SHAPE_TAGS
+               and (has_fill(s) or has_stroke(s)) and not hidden(s)
+               for s in container.iter())
+
+
+def _clone_color_findings(root, use, name: str) -> list[dict]:
+    """A clone drawn in its own colour but sewn in another. A renderer passes
+    the <use>'s fill and stroke down to a source that sets none; the engine
+    passes only its `style` attribute (lib/elements/clone.py Clone.resolve_clone:
+    ``cloned_node.style = self.node.style + cloned_node.style``) and what the
+    clone's own parents set, so a fill="..." attribute or a class is lost."""
+    from lxml import etree
+
+    from cli_anything_inkstitch.svg.cascade import own_style, specified
+    from cli_anything_inkstitch.svg.elements import SHAPE_TAGS
+    from cli_anything_inkstitch.trace.shape_prep import normalize_color
+    href = use.get("{http://www.w3.org/1999/xlink}href") or use.get("href") or ""
+    source = next((e for e in root.iter() if href == f"#{e.get('id')}"), None)
+    if source is None:
+        return []
+    for shape in source.iter():
+        if not isinstance(shape.tag, str) or etree.QName(shape).localname not in SHAPE_TAGS:
+            continue
+        for prop, initial in (("fill", "#000000"), ("stroke", None)):
+            if specified(shape, prop, within=source) is not None:
+                continue
+            drawn = normalize_color(specified(use, prop, initial))
+            sewn = normalize_color(own_style(use, prop)
+                                   or specified(use.getparent(), prop, initial))
+            if drawn != sewn:
+                how = f"sewn in {sewn}" if sewn else "not sewn"
+                return [_finding("warning", name, "clone_color",
+                                 f"this copy's {prop} is drawn in {drawn or 'no colour'} but "
+                                 f"{how}: Ink/Stitch reads a copy's colour only from its style",
+                                 drawn=drawn, sewn=sewn)]
+    return []
+
+
 def lint(project_file: str, limits_path: str | None = None) -> dict:
     """All checks. `ok` is False only on error-severity findings.
 
@@ -466,6 +562,7 @@ def lint(project_file: str, limits_path: str | None = None) -> dict:
                                                 wide_mm=lim["widest_satin"],
                                                 max_mm=mach["longest_stitch"])
                          if f["check"] in _SATIN_WIDTH_CHECKS]
+    findings += _source_findings(root)
     findings += _tiny_findings(design, scale)
     findings += _text_findings(root, uu, lim["smallest_letters"])
     items = overlap.collect(root)

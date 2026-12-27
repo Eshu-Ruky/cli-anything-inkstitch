@@ -194,6 +194,11 @@ FIXES: dict[str, Builder] = {
                                         "check the engine install"),
     "reference_unreadable": _hand("check the reference machine file's path and format"),
     # -- lint
+    "not_sewn": _hand("text: set it as stitches (tools text-to-satin or font compose) or convert "
+                      "it to paths; a picture: trace it (document import-image); then delete it"),
+    "clone_color": _hand("set the copy's colour in its style (style=\"fill:#rrggbb\") or turn the "
+                         "copy into a shape of its own"),
+    "sewn_twice": _hand("move the template into <defs>, so only its copies are sewn"),
     "stitch_long": _hand("find the element in the preview: split its stitches "
                          "(params auto-split) or set a shorter max stitch length"),
     "stitch_short": _hand("find the element in the preview: lengthen its stitches or "

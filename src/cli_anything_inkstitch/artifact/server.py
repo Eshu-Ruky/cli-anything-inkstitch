@@ -198,6 +198,9 @@ class ArtifactServer(ThreadingHTTPServer):
         self.shutdown()
 
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
 class ArtifactHandler(BaseHTTPRequestHandler):
     # Connection-close framing everywhere; streaming endpoints rely on it.
     protocol_version = "HTTP/1.0"
@@ -235,11 +238,40 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return {}
 
+    def _refused(self, parsed) -> bool:
+        """Answer 403 to a request another website made; True when it did.
+
+        The server listens on loopback only, but every page open in the
+        person's browser can reach loopback too (AU-5):
+        - Host must name loopback, or a site whose name was re-pointed at
+          127.0.0.1 (DNS rebinding) would count as same-origin.
+        - Origin, when a browser sends one, must be this server.
+        - API reads must not come from another site either: /api/poll hands
+          the person's message to whoever asks first. Opening a session page
+          from a link elsewhere stays allowed.
+        The CLI sends neither Origin nor Sec-Fetch-Site and is unaffected.
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        origin = self.headers.get("Origin")
+        site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        try:
+            loopback = urlparse(f"//{host}").hostname in LOOPBACK_HOSTS
+        except ValueError:
+            loopback = False
+        foreign = origin is not None and origin.strip().lower() != f"http://{host}"
+        api = parsed.path.startswith(("/api/", "/events/"))
+        if loopback and not foreign and not (api and site in ("cross-site", "same-site")):
+            return False
+        self._json({"error": "refused: request from another website"}, 403)
+        return True
+
     # -- routing ---------------------------------------------------------------
 
     def do_GET(self):  # noqa: N802
-        self.state.touch()
         parsed = urlparse(self.path)
+        if self._refused(parsed):
+            return
+        self.state.touch()
         parts = [p for p in parsed.path.split("/") if p]
         try:
             if parsed.path == "/":
@@ -292,8 +324,10 @@ class ArtifactHandler(BaseHTTPRequestHandler):
                 pass
 
     def do_POST(self):  # noqa: N802
-        self.state.touch()
         parsed = urlparse(self.path)
+        if self._refused(parsed):
+            return
+        self.state.touch()
         parts = [p for p in parsed.path.split("/") if p]
         try:
             if parsed.path == "/shutdown":

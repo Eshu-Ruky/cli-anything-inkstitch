@@ -12,6 +12,8 @@ from cli_anything_inkstitch.engine_output import (
     check_machine_file,
     check_zip,
     engine_check,
+    long_stitches,
+    readable_member,
 )
 from cli_anything_inkstitch.errors import BinaryError, UserError
 from cli_anything_inkstitch.export_knockout import engine_svg, knockout_options, wanted
@@ -78,6 +80,7 @@ def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on, kn
             result = {"out": out, "format": fmt, "bytes": len(stdout)}
             if stitches is not None:
                 result["stitches"] = stitches     # decoded from the file just written
+                result["long_stitches"] = _long_stitches(ctx, proj, stdout, fmt)
             result["knockout"] = ko if ko is not None else "off"
             if engine_check_on:
                 result["engine_check"] = _engine_check(ctx, binary, svg, list(ids))
@@ -173,9 +176,27 @@ def zip_cmd(ctx, project_path, fmts, out, png_realistic, include_svg, threadlist
             Path(out).write_bytes(stdout)
             result = {"out": out, "formats": list(args.keys()), "bytes": len(stdout),
                       "files": files, "knockout": ko if ko is not None else "off"}
+            member = readable_member(stdout, [f.lower() for f in requested])
+            if member:
+                result["long_stitches"] = _long_stitches(ctx, proj, *member)
             if engine_check_on:
                 result["engine_check"] = _engine_check(ctx, binary, svg, [])
         emit(ctx, result)
+
+
+def _long_stitches(ctx, proj, data, fmt):
+    """engine_output.long_stitches at the project's limits, plus one stderr line
+    (as _engine_check): the file is written either way, and nothing else in an
+    export says that `validate lint` would call its stitches too long (AU-2)."""
+    from cli_anything_inkstitch import limits as LIM
+    from cli_anything_inkstitch.lint import LONG_WARN_MM
+    max_mm = LIM.effective(proj.session.get("limits"))["machine"]["longest_stitch"]
+    found = long_stitches(data, fmt, warn_mm=LONG_WARN_MM, max_mm=max_mm)
+    if found and found["count"] and not (ctx.obj and ctx.obj.get("json")):
+        click.echo(f"warning: file written, but {found['count']} stitch(es) are longer than "
+                   f"{LONG_WARN_MM:g} mm (longest {found['longest_mm']} mm): loose thread snags. "
+                   "`validate lint` shows where", err=True)
+    return found
 
 
 def _engine_check(ctx, binary, svg_path, ids):

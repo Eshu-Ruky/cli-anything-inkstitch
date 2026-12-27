@@ -145,12 +145,15 @@ def static_font(font_path: str | Path, wght: float | None,
                 cache_dir: Path | None = None) -> Path:
     """A variable font pinned to one weight (a static TTF in a cache dir).
     Static fonts come back unchanged; so does any font when `wght` is None."""
+    from fontTools.ttLib import TTFont, TTLibError
+
+    from cli_anything_inkstitch.errors import UserError
     font_path = Path(font_path)
-    if wght is None:
-        return font_path
-    from fontTools.ttLib import TTFont
-    f = TTFont(str(font_path))
-    if "fvar" not in f:
+    try:
+        f = TTFont(str(font_path), fontNumber=0, lazy=True)
+    except (TTLibError, OSError) as e:
+        raise UserError(f"cannot read {font_path} as a font: {e}") from e
+    if wght is None or "fvar" not in f:
         return font_path
     from fontTools.varLib.instancer import instantiateVariableFont
     cache_dir = cache_dir or Path.home() / ".cache" / "cli-anything-inkstitch" / "fonts"
@@ -267,18 +270,16 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     if not text.strip():
         raise UserError("nothing to stitch: the text is empty")
     if width_mm is not None:
-        # spacing that makes the ink box this wide: plan once with none,
-        # then spread the difference over the gaps (planner columns.
+        # spacing that makes the ink box this wide: lay the outlines out with
+        # none, then spread the difference over the gaps (planner columns.
         # word_columns does the same for EmbroideryStudio's fit-to-width)
         gaps = len(text) - 1
         if gaps < 1:
             raise UserError("--width-mm needs at least two characters; "
                             "a single letter's width comes from its height")
-        base = plan_text(font_path, text, height_mm, letter_spacing_pct=0.0,
-                         search_junctions=search_junctions, join_seams=join_seams,
-                         clamp_pinches=clamp_pinches, drop_micro=drop_micro, ball_dots=ball_dots)
-        xs = [p[0] for lt in base for c in lt.contours for p in c]
-        letter_spacing_pct = (width_mm - (max(xs) - min(xs))) / gaps / height_mm * 100
+        boxes = [box for _, _, box, _, _ in _lay_out(font_path, text, height_mm, 0.0, col)]
+        ink = max(b[2] for b in boxes) - min(b[0] for b in boxes)
+        letter_spacing_pct = (width_mm - ink) / gaps / height_mm * 100
     # Layout as the planner's columns.word_columns (advance widths plus spacing, the
     # ink box centred on 0, 0), but each letter planned on its own: a planner
     # exception in one glyph (measured: a GEOS "endpoints are equal" error on
@@ -286,26 +287,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     # fallback instead of the whole line. Steps per letter mirror
     # art_columns.text_columns: letter_strokes → tuck_order → letter_columns
     # (flat, tucked) → trim_tips → flat_check.
-    import numpy as np
-
     spacing = min(col.DEFAULT_SPACING_MM, max(ac.MIN_SPACING_MM, 0.075 * height_mm))
-    gap = (letter_spacing_pct or 0.0) / 100 * height_mm
-    raw, x = [], 0.0
-    for ch in text:
-        try:
-            contours, adv, _ = col.glyph_outline(Path(font_path), ch, height_mm)
-        except ValueError as exc:
-            raise UserError(str(exc)) from exc
-        if ch.isspace() or not contours:
-            x += adv + gap
-            continue
-        moved = [c + [x, 0.0] for c in contours]
-        allp = np.vstack(moved)
-        box = (allp[:, 0].min(), allp[:, 1].min(), allp[:, 0].max(), allp[:, 1].max())
-        raw.append((ch, moved, box, contours, x))
-        x += adv + gap
-    if not raw:
-        raise UserError("nothing to stitch")
+    raw = _lay_out(font_path, text, height_mm, (letter_spacing_pct or 0.0) / 100 * height_mm, col)
     x0 = min(b[0] for _, _, b, _, _ in raw)
     x1 = max(b[2] for _, _, b, _, _ in raw)
     y0 = min(b[1] for _, _, b, _, _ in raw)
@@ -318,47 +301,125 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
         shells.append(col.Letter(ch, [], moved, box))
     if merge_joins:
         return _plan_merged(shells, ac)
-    out = []
-    for sh, (_ch, _moved, _box, native, x) in zip(shells, raw):
-        # Plan each glyph in its own font frame and move the result into
-        # place (P1-27). The planner is not translation-invariant: shifting a
-        # glyph changes float rounding enough to flip discrete choices (a
-        # DejaVu Sans Bold "B" at 6 mm planned three different ways alone,
-        # first in "Br", and after an "x"). Planning the same input every
-        # time makes a letter's plan independent of where it sits.
-        allp = np.vstack(native)
-        nbox = (allp[:, 0].min(), allp[:, 1].min(), allp[:, 0].max(), allp[:, 1].max())
-        shift = (x + dx, dy)
-        try:
-            options: list = []
-            lt, check = _plan_glyph(native, nbox, sh.char, height_mm, spacing, ac, col, options_out=options)
-        except Exception as exc:  # noqa: BLE001 - one unplannable glyph falls back alone
-            out.append(PlannedLetter(sh.char, [], [[tuple(map(float, p)) for p in c] for c in sh.outline],
-                                     False, {}, f"no column plan ({type(exc).__name__}: {str(exc)[:80]})"))
+    # Plan each glyph in its own font frame and move the result into place
+    # (P1-27). The planner is not translation-invariant: shifting a glyph
+    # changes float rounding enough to flip discrete choices (a DejaVu Sans
+    # Bold "B" at 6 mm planned three different ways alone, first in "Br", and
+    # after an "x"). Planning the same input every time makes a letter's plan
+    # independent of where it sits, so each character is planned once (AU-6).
+    glyphs = {ch: native for ch, _moved, _box, native, _x in raw}
+    plans = _plan_glyphs(glyphs, height_mm, spacing, ac, col, search_junctions)
+    for ch, planned in plans.items():
+        if isinstance(planned, str):
             continue
-        planned = flag_stacked(_from_letter(lt, bool(check["ok"]), check))
-        if search_junctions and not planned.ok and options:
-            planned = _search_junctions(native, nbox, sh.char, height_mm, spacing, ac, col, options) or planned
+        native, nbox = glyphs[ch], _ink_box(glyphs[ch])
         if join_seams and planned.ok:
-            planned = _join_text_seams(native, nbox, sh.char, height_mm, spacing, ac, col, planned) or planned
+            planned = _join_text_seams(native, nbox, ch, height_mm, spacing, ac, col, planned) or planned
         if drop_micro and planned.ok:
             planned = drop_micro_columns(planned)
         if clamp_pinches and planned.ok:
             planned = clamp_letter_pinches(planned)
         if ball_dots and planned.ok:
             planned = dot_ball_columns(planned)
-        out.append(_shifted(drop_slivers(planned), shift))
+        plans[ch] = drop_slivers(planned)
+    out = []
+    for sh, (ch, _moved, _box, _native, x) in zip(shells, raw):
+        planned = plans[ch]
+        if isinstance(planned, str):
+            out.append(PlannedLetter(ch, [], [[tuple(map(float, p)) for p in c] for c in sh.outline],
+                                     False, {}, f"no column plan ({planned})"))
+        else:
+            out.append(_shifted(planned, (x + dx, dy)))
     return out
 
 
-def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, options_out=None):
+def _ink_box(contours) -> tuple:
+    import numpy as np
+    allp = np.vstack(contours)
+    return allp[:, 0].min(), allp[:, 1].min(), allp[:, 0].max(), allp[:, 1].max()
+
+
+def _lay_out(font_path, text: str, height_mm: float, gap: float, col) -> list[tuple]:
+    """[(character, outline in place, its ink box, outline in the font's frame, x)] for each inked
+    character of the line, `gap` mm added after each advance."""
+    raw, x = [], 0.0
+    for ch in text:
+        try:
+            contours, adv, _ = col.glyph_outline(Path(font_path), ch, height_mm)
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
+        if not ch.isspace() and contours:
+            moved = [c + [x, 0.0] for c in contours]
+            raw.append((ch, moved, _ink_box(moved), contours, x))
+        x += adv + gap
+    if not raw:
+        raise UserError("nothing to stitch")
+    return raw
+
+
+def _plan_glyphs(glyphs: dict, height_mm: float, spacing: float, ac, col, search: bool) -> dict:
+    """{character: its plan, or why the planner could not make one}. The letters that fail as
+    planned go through the junction search, which takes most of a line's time (up to
+    SEARCH_MAX_PLANS plans a letter), several letters at once."""
+    plans: dict = {}
+    failed = []
+    for ch, native in glyphs.items():
+        options: list = []
+        try:
+            lt, check = _plan_glyph(native, _ink_box(native), ch, height_mm, spacing, ac, col,
+                                    options_out=options)
+        except Exception as exc:  # noqa: BLE001 - one unplannable glyph falls back alone
+            plans[ch] = f"{type(exc).__name__}: {str(exc)[:80]}"
+            continue
+        plans[ch] = flag_stacked(_from_letter(lt, bool(check["ok"]), check))
+        if search and not plans[ch].ok and options:
+            failed.append((native, ch, height_mm, spacing, options))
+    for (_native, ch, *_rest), found in zip(failed, _in_processes(_search_glyph, failed)):
+        plans[ch] = found or plans[ch]
+    return plans
+
+
+def _search_glyph(native, char, height_mm, spacing, options) -> PlannedLetter | None:
+    """_search_junctions for a worker process, which imports the planner itself."""
+    ac, col = require_planner()
+    return _search_junctions(native, _ink_box(native), char, height_mm, spacing, ac, col, options)
+
+
+def _in_processes(fn, tasks: list[tuple]) -> list:
+    """[fn(*task) for task in tasks], spread over the CPUs (planning is pure Python, so threads
+    would not help). Planned here, in turn, where worker processes can't be had: inside another
+    pool's worker, or on a host without semaphores or that kills them."""
+    import multiprocessing
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    workers = min(cpus, len(tasks))
+    if workers > 1 and not multiprocessing.current_process().daemon:
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                return list(pool.map(fn, *zip(*tasks)))
+        except (OSError, ImportError, NotImplementedError, BrokenProcessPool):
+            pass
+    return [fn(*t) for t in tasks]
+
+
+def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, options_out=None, seen=None):
     """One glyph's columns and flat check, in its own font frame (plan_text's steps per letter,
     mirroring art_columns.text_columns: letter_strokes -> tuck_order -> letter_columns (flat,
     tucked) -> trim_tips -> flat_check). choices: junction cuts other than the planner's own rule
-    (autostrokes.letter_strokes)."""
+    (autostrokes.letter_strokes). seen: stroke sets already planned for this glyph; returns None for
+    one of them (the columns follow from the strokes alone), else adds this one."""
     from cli_anything_inkstitch.planner.autostrokes import letter_strokes
 
     strokes = letter_strokes(native, height_mm, overlap_feet=True, choices=choices, options_out=options_out)
+    if seen is not None:
+        key = tuple((tuple((float(u), float(v)) for u, v in s.path), s.smooth, s.closed, s.start_cut, s.end_cut)
+                    for s in strokes)
+        if key in seen:
+            return None
+        seen.add(key)
     strokes = col.tuck_order(strokes, native, nbox)
     cols = col.letter_columns(strokes, native, nbox, spacing,
                               col.RING_OVERLAP_MM, col.BUTT_OVERLAP_MM, tuck=True)
@@ -972,11 +1033,15 @@ def _search_junctions(native, nbox, char, height_mm, spacing, ac, col, options) 
     trials += [{k1: o1, k2: o2} for k1, k2 in itertools.combinations(keys, 2)
                for o1 in opts[k1] for o2 in opts[k2]]
     best = None
+    seen: set = set()       # about a quarter of the cuts come to the same strokes as an earlier one
     for choices in trials[:SEARCH_MAX_PLANS]:
         try:
-            lt, check = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices)
+            plan = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, seen=seen)
         except Exception:  # noqa: BLE001 - a cut the planner can't carry through is no candidate
             continue
+        if plan is None:
+            continue            # the same plan again can't beat itself
+        lt, check = plan
         if not check["ok"]:
             continue
         planned = flag_stacked(_from_letter(lt, True, check))

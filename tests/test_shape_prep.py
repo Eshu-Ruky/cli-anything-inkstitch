@@ -77,13 +77,12 @@ class TestFills:
 
     def test_fill_from_class_style_attribute_and_parent(self):
         root = etree.fromstring(self.SVG)
-        classes = sp.css_fills(root)
         by_id = {e.get("id"): e for e in root.iter() if e.get("id")}
-        assert sp.element_fill(by_id["p1"], classes) == "#e8c21a"
-        assert sp.element_fill(by_id["p2"], classes) == "#1f8048"
-        assert sp.element_fill(by_id["p3"], classes) == "#123456"    # inherited from the group
-        assert sp.element_fill(by_id["p4"], classes) == "#ffffff"    # style beats class
-        assert sp.element_fill(by_id["p6"], classes) is None
+        assert sp.element_fill(by_id["p1"]) == "#e8c21a"
+        assert sp.element_fill(by_id["p2"]) == "#1f8048"
+        assert sp.element_fill(by_id["p3"]) == "#123456"    # inherited from the group
+        assert sp.element_fill(by_id["p4"]) == "#ffffff"    # style beats class
+        assert sp.element_fill(by_id["p6"]) is None
         assert sp.hidden(by_id["p5"]) and not sp.hidden(by_id["p1"])
 
 
