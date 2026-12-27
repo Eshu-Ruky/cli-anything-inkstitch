@@ -100,12 +100,8 @@ def _set_style(elem, prop: str, value: str) -> None:
 
 
 def _style(elem, prop: str):
-    for part in (elem.get("style") or "").split(";"):
-        if ":" in part:
-            k, v = part.split(":", 1)
-            if k.strip() == prop:
-                return v.strip()
-    return elem.get(prop)
+    from cli_anything_inkstitch.svg.cascade import specified
+    return specified(elem, prop)
 
 
 def palette_targets(tree, ids=None):

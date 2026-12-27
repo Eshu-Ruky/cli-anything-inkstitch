@@ -7,6 +7,7 @@ from typing import Any
 
 from lxml import etree
 
+from cli_anything_inkstitch.svg.cascade import specified
 from cli_anything_inkstitch.svg.attrs import (
     get_inkstitch,
     iter_inkstitch_attrs,
@@ -33,12 +34,12 @@ def _style_dict(elem) -> dict[str, str]:
 # attributes in the SVG cascade — a conversion that sets style="fill:none"
 # on an element still carrying fill="#..." means NO fill. inkex (which the
 # engine uses) computes style the same way; reading attr-first here made a
-# converted satin report a fill it doesn't have.
+# converted satin report a fill it doesn't have. A paint the element does not
+# set itself comes from its class, its group or its layer (svg/cascade.py).
 
 def has_fill(elem) -> bool:
-    style = _style_dict(elem)
-    fill = style.get("fill") or elem.get("fill")
-    fill_opacity = style.get("fill-opacity") or elem.get("fill-opacity")
+    fill = specified(elem, "fill")
+    fill_opacity = specified(elem, "fill-opacity")
     if fill in (None, "", "none"):
         return False
     try:
@@ -50,16 +51,14 @@ def has_fill(elem) -> bool:
 
 
 def has_stroke(elem) -> bool:
-    style = _style_dict(elem)
-    stroke = style.get("stroke") or elem.get("stroke")
+    stroke = specified(elem, "stroke")
     if stroke in (None, "", "none"):
         return False
     return True
 
 
 def stroke_width_px(elem) -> float:
-    style = _style_dict(elem)
-    sw = style.get("stroke-width") or elem.get("stroke-width") or "0"
+    sw = specified(elem, "stroke-width", "0")
     m = re.match(r"^\s*([0-9.]+)\s*([a-z]*)\s*$", sw)
     if not m:
         return 0.0
@@ -241,9 +240,8 @@ def element_summary(elem) -> dict:
     """Compact dict representation of one SVG element for `element list` JSON output."""
     from cli_anything_inkstitch.svg.document import get_label
 
-    style = _style_dict(elem)
-    fill = style.get("fill") or elem.get("fill")
-    stroke = style.get("stroke") or elem.get("stroke")
+    fill = specified(elem, "fill")
+    stroke = specified(elem, "stroke")
     out = {
         "id": elem.get("id"),
         "tag": etree.QName(elem.tag).localname,

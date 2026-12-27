@@ -206,13 +206,9 @@ def _style_drop(elem, prop):
 
 
 def fill_paint(elem) -> str | None:
-    """The element's own fill paint (style wins over the attribute, as in CSS)."""
-    style = elem.get("style") or ""
-    for part in style.split(";"):
-        k, _, v = part.partition(":")
-        if k.strip() == "fill":
-            return v.strip()
-    return elem.get("fill")
+    """The fill paint the engine reads for the element (svg/cascade.py)."""
+    from cli_anything_inkstitch.svg.cascade import specified
+    return specified(elem, "fill")
 
 
 def gradient_id(elem) -> str | None:

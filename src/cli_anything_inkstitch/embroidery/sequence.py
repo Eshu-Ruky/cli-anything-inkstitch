@@ -44,13 +44,14 @@ left outward, then the units to its right outward.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.cascade import specified
 from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import re
 
 from lxml import etree
 
-from cli_anything_inkstitch.svg.elements import _style_dict, has_fill, has_stroke
+from cli_anything_inkstitch.svg.elements import has_fill, has_stroke
 
 from cli_anything_inkstitch.svg.attrs import SVG_NS  # noqa: E402,F401  one namespace constant
 from cli_anything_inkstitch.svg.attrs import INKSTITCH_NS as INK_NS  # noqa: E402,F401  one namespace constant
@@ -65,7 +66,7 @@ def _local(e) -> str | None:
 
 
 def _paint(elem, prop: str) -> str:
-    return ((_style_dict(elem).get(prop) or elem.get(prop) or "").strip().lower())
+    return specified(elem, prop, "").lower()
 
 
 def paints(elem) -> list[str]:

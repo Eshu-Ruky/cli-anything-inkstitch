@@ -100,8 +100,8 @@ def subpaths(d: str) -> list[dict]:
 
 
 def paint(elem, prop: str) -> str | None:
-    from cli_anything_inkstitch.svg.units import _inherited_style
-    v = _inherited_style(elem, prop)
+    from cli_anything_inkstitch.svg.cascade import specified
+    v = specified(elem, prop)
     return None if v in (None, "none") else v
 
 

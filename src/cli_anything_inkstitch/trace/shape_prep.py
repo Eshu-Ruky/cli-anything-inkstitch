@@ -12,7 +12,7 @@ cost stitches or colour changes if digitized as found:
   but kept separate they are three colour changes, and the shapes of one colour may be interleaved
   with others in drawing order, adding changes again.
 
-This module answers those before planning: `css_fills`/`element_fill` read the fill wherever it is
+This module answers those before planning: `element_fill` reads the fill wherever it is
 set, `dedupe` drops shapes hidden under an identical later one, `merge_colors` clusters fills into
 threads by CIEDE2000 distance, and `thread_order` sews each thread as one block wherever that
 doesn't change which shape lies on top. Pure geometry and colour math (shapely), no engine calls.
@@ -23,6 +23,8 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+
+from cli_anything_inkstitch.svg.cascade import specified
 
 # Two fills closer than this (CIEDE2000) are one thread. ~1 is a just-noticeable difference on
 # screen; thread charts step about 5-10 between neighbouring shades of one hue, so fills within 8
@@ -54,47 +56,15 @@ def normalize_color(value: str | None) -> str | None:
     return "#" + h
 
 
-def css_fills(root) -> dict[str, str]:
-    """`.cls { fill: #xxx }` rules from every <style> sheet: class name → fill colour. Only simple
-    class selectors (also comma lists), which is what design-program exports write."""
-    out: dict[str, str] = {}
-    for st in root.iter():
-        if not isinstance(st.tag, str) or not st.tag.endswith("style") or not st.text:
-            continue
-        text = re.sub(r"/\*.*?\*/", "", st.text, flags=re.S)
-        for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", text):
-            m = re.search(r"(?:^|;)\s*fill\s*:\s*([^;]+)", body)
-            if not m:
-                continue
-            for s in sel.split(","):
-                s = s.strip()
-                if re.fullmatch(r"\.[A-Za-z0-9_-]+", s):
-                    out[s[1:]] = m.group(1).strip()
-    return out
-
-
 def _style_value(el, prop: str) -> str | None:
     m = re.search(rf"(?:^|;)\s*{prop}\s*:\s*([^;]+)", el.get("style") or "")
     return m.group(1).strip() if m else None
 
 
-def element_fill(el, classes: dict[str, str]) -> str | None:
-    """The fill an SVG renderer would paint this element with, normalized; None for no fill.
-    Precedence as in CSS: style attribute, then class rules, then the fill presentation attribute.
-    Inherited fills (set on a parent group) are followed up the tree."""
-    e = el
-    while e is not None and isinstance(e.tag, str):
-        v = _style_value(e, "fill")
-        if v is None:
-            for c in (e.get("class") or "").split():
-                if c in classes:
-                    v = classes[c]
-        if v is None:
-            v = e.get("fill")
-        if v is not None:
-            return normalize_color(v)
-        e = e.getparent()
-    return "#000000"                      # SVG's initial fill
+def element_fill(el) -> str | None:
+    """The fill an SVG renderer (and the engine) paints this element with, normalized; None for no
+    fill. Stylesheet rules and fills set on a parent group count (svg/cascade.py)."""
+    return normalize_color(specified(el, "fill", "#000000"))     # black: SVG's initial fill
 
 
 def hidden(el) -> bool:

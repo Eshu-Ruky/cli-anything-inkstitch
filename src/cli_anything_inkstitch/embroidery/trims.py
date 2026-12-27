@@ -20,10 +20,10 @@ end_point). That approximation is fine for a keep/strip decision.
 """
 
 from __future__ import annotations
+from cli_anything_inkstitch.svg.cascade import specified
 from cli_anything_inkstitch.svg.attrs import engine_bool
 
 import math
-import re
 
 from lxml import etree
 
@@ -66,12 +66,8 @@ def _satin_rails(subs):
 
 
 def _thread_color(elem) -> str:
-    style = elem.get("style") or ""
-    m = re.search(r"stroke:\s*([^;]+)", style)
-    if m and m.group(1).strip() not in ("none", ""):
-        return m.group(1).strip().lower()
-    for attr in ("stroke", "fill"):
-        v = elem.get(attr)
+    for prop in ("stroke", "fill"):
+        v = specified(elem, prop)
         if v and v != "none":
             return v.lower()
     return ""
@@ -113,7 +109,7 @@ def _coverage_rings(elem):
             ring = a + list(reversed(b))
             return [ring + [ring[0]]]
         return []
-    if elem.get("fill") not in (None, "none"):
+    if _is_filled(elem):
         return [r + [r[0]] for r in (_flatten(s) for s in subs) if len(r) >= 3]
     return []                      # runs are hairlines — no cover credit
 
@@ -266,10 +262,7 @@ def _shape_of(elem):
 
 
 def _is_filled(elem) -> bool:
-    style = elem.get("style") or ""
-    m = re.search(r"(?:^|;)\s*fill:\s*([^;]+)", style)
-    fill = m.group(1).strip() if m else elem.get("fill")
-    return bool(fill) and fill != "none"
+    return specified(elem, "fill", "none") != "none"
 
 
 def _satin_exit(elem):

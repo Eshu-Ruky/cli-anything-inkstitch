@@ -154,16 +154,9 @@ def near(root, x_px: float, y_px: float, tol_mm: float = TOL_MM,
 
 
 def _paint(el, prop: str) -> str | None:
-    """The element's own or nearest ancestor's `prop` (style outranks the
-    presentation attribute, as in inkex); None when nobody sets it."""
-    from cli_anything_inkstitch.svg.elements import _style_dict
-    for node in [el, *el.iterancestors()]:
-        if not isinstance(node.tag, str):
-            continue
-        v = _style_dict(node).get(prop) or node.get(prop)
-        if v not in (None, ""):
-            return v.strip()
-    return None
+    """The element's `prop` as the engine reads it; None when nobody sets it."""
+    from cli_anything_inkstitch.svg.cascade import specified
+    return specified(el, prop)
 
 
 def engine_classes(el) -> set[str] | None:

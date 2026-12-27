@@ -94,7 +94,6 @@ def _filled_shapes(root, want):
     from cli_anything_inkstitch.svg.attrs import qname
     from cli_anything_inkstitch.trace import shape_prep as sp
 
-    classes = sp.css_fills(root)
     sat = qname("satin_column")
     out = []
     for el in root.iter(*[f"{{{SVG_NS}}}{t}" for t in _SHAPE_TAGS]):
@@ -102,7 +101,7 @@ def _filled_shapes(root, want):
             continue
         if any(etree.QName(a).localname in _NOT_ART for a in el.iterancestors() if isinstance(a.tag, str)):
             continue
-        fill = sp.element_fill(el, classes)
+        fill = sp.element_fill(el)
         if engine_bool(el.get(sat)) or not fill or sp.hidden(el):
             if want is not None:
                 raise UserError(f"{el.get('id')}: not a visible filled shape")
@@ -959,6 +958,8 @@ def text_to_satin(ctx, project_path, font_path, text, height_mm, wght,
     from cli_anything_inkstitch.trace import glyph_columns as gc
 
     font = gc.static_font(font_path, wght)
+    with open_project(ctx, project_path, require_svg=True):
+        pass                # a wrong path fails here, not after the planning
     letters = gc.plan_text(font, text, height_mm,
                            letter_spacing_pct=letter_spacing_pct,
                            width_mm=width_mm, merge_joins=merge_joins)

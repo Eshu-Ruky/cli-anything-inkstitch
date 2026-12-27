@@ -508,7 +508,6 @@ def wide_satins(ctx, project_path, ids_csv, max_mm, to, dry_run):
 
 def _satin_colour(elem) -> str:
     """The thread colour of a satin (its stroke), for the fill it becomes."""
-    import re as _re
-    m = _re.search(r"(?:^|;)\s*stroke\s*:\s*([^;]+)", elem.get("style") or "")
-    colour = (m.group(1).strip() if m else elem.get("stroke")) or "#000000"
+    from cli_anything_inkstitch.svg.cascade import specified
+    colour = specified(elem, "stroke", "#000000")
     return "#000000" if colour == "none" else colour

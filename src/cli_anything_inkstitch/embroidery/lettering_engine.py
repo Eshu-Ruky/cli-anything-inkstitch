@@ -31,6 +31,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from cli_anything_inkstitch.svg.cascade import specified
 from cli_anything_inkstitch.embroidery.lettering import (
     PX_PER_MM,
     Placement,
@@ -97,13 +98,13 @@ def _own_clips(root, lettering) -> list:
     of the node that uses it, which baking the transforms changes. It overwrites the clip's own
     transform with that node's (lib/svg/clip.py _clip_paths), so what it left there is not ours to keep."""
     from cli_anything_inkstitch.svg.geometry import ctm_for, matrix_multiply, parse_transform
-    from cli_anything_inkstitch.svg.units import _inherited_style, _set_style
+    from cli_anything_inkstitch.svg.units import _set_style
     clips = {c.get("id"): c for c in root.iter(f"{{{SVG_NS}}}clipPath")}
     out = []
     for node in lettering.iter(f"{{{SVG_NS}}}g", f"{{{SVG_NS}}}path"):
         if not (node.get("clip-path") or "clip-path" in (node.get("style") or "")):
             continue
-        ref = _URL.search(_inherited_style(node, "clip-path") or "")
+        ref = _URL.search(specified(node, "clip-path") or "")
         if not ref or ref.group(1) not in clips:
             continue
         clip = etree.fromstring(etree.tostring(clips[ref.group(1)]))
