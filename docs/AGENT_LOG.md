@@ -1856,3 +1856,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a clip in the engine's SVG output carries a leftover transform (`lib/svg/clip.py _clip_paths` writes the node's transform onto it); drop it. Four shipped fonts mark no baseline, and the engine then sets the letters a page too low. The engine sews a box for a letter the font lacks and says nothing.
 - Follow-up tasks added to ROADMAP: AU-1a, AU-2 to AU-10, V-1, V-1a to V-1f, V-2, T-1, U-1
 - Needs Ruky to test on a machine?: no
+
+### AU-2 to AU-5 — missing warnings, group colours, turned photos, editor security
+- Date / agent: 2026-12-27 / Claude Code
+- Branch / PR: `claude/project-thread-jhs7of` / PR #94
+- Status: done; AU-4a (slow import of large pictures) split off and open
+- What changed: `svg/cascade.py` is the one paint reader (`_inherited_style`, `css_fills` and six private copies are gone); `trace/raster.py open_image`; `engine_output.long_stitches` in `export file` / `export zip`; lint checks `not_sewn`, `clone_color`, `sewn_twice`; `cli.py` wraps unforeseen exceptions as `InternalError` under `--json`; the editor server refuses foreign `Origin`, `Host` and cross-site API reads; `text-to-satin` checks the project and the font before planning.
+- How it was verified: `tests/test_cascade.py` compares our colour with the thread the engine sews for ten documents; `test_drawn_not_sewn.py`, `test_export_long_stitches.py`, `test_raster.py` and `test_artifact_server.py` cover the rest, each with a control. The editor was opened in Chromium and still loads and saves. Full suite with the engine.
+- Lessons / gotchas: a stylesheet rule beats a `fill="…"` attribute, and `!important` beats the style attribute; the engine follows both. For a `<use>`, the engine reads only its `style` attribute (`lib/elements/clone.py resolve_clone`), not `fill="…"`. The engine skips `<defs>`, `<mask>` and `<clipPath>` but walks into `<symbol>`.
+- Follow-up tasks added to ROADMAP: AU-4a
+- Needs Ruky to test on a machine?: no

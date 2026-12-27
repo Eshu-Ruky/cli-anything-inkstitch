@@ -180,10 +180,13 @@ src/cli_anything_inkstitch/
         path.py             # split_subpaths: THE subpath splitter (re-anchors relative `m`)
         units.py            # document scale (engine get_viewbox_transform mirror), bake_transforms,
                             # satin_parts: THE rails/rungs reader (never "the first two subpaths")
+        cascade.py          # specified: THE paint reader (style, stylesheet, attribute, parents), as the
+                            # engine resolves it; never read `fill`/`stroke` off the element alone
         attrs.py            # engine_bool: booleans as get_boolean_param reads them
     trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
                             # glyph_svg/glyph_route, satinize, rungs,
-                            # image_import, photo_stitch, engrave, lineart)
+                            # image_import, photo_stitch, engrave, lineart); raster.py open_image is
+                            # THE picture opener (EXIF turn, plain error for a wrong file)
     planner/                # satin column planning for lettering (columns + its split-outs caps/
                             # checks/builtin_tables, autostrokes, art_columns); self-contained
     regress/                # letter census + regression harness (developer tool)
