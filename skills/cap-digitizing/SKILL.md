@@ -159,9 +159,9 @@ toward the free edges instead of into a bubble.
 3D puff on a cap (the usual place for it) has its own skill, `3d-puff`:
 width limits, the puff satin settings, end caps, the stop for the foam, and
 the order. Do the cap workflow above for the flat parts first, sequence
-included, then `tools puff` or `tools raise-lettering --style puff`. Don't run
-`tools sequence --cap` after the puff step: it doesn't know about the foam stop
-and can move flat elements after it (see `3d-puff`).
+included, then `tools puff` or `tools raise-lettering --style puff`. Run
+`tools puff-check` after any later change: it reports a flat part that now
+sews over the foam, a missing cap or changed puff settings.
 
 ## Not covered yet
 

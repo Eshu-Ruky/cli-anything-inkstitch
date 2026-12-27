@@ -256,7 +256,7 @@ columns), `suggest-rungs` then `fill-to-satin` (human-reviewed rungs),
 bottom-up centre-out, `--branch` hidden travel instead of trims),
 `optimize-trims` (`--lettering` joins close letters), `letter-spacing`,
 `auto-overlap`, `auto-knockout`, `laydown` (knockdown for pile and stretch
-fabric), `puff`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
+fabric), `puff`, `puff-check`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
 `break-apart`, `review` (problem list with a numbered picture),
 `density-map`, `digitize-lineart` (line-art raster to verified running
 stitch). Every `auto-satin` run (text-to-satin's routing too) repairs the

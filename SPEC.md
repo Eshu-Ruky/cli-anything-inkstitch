@@ -327,6 +327,7 @@ tools laydown               --project <abs>  [--style open|grid] [--spacing-mm <
 tools optimize-trims        --project <abs>  [--min-jump-mm 2] [--lettering [--max-connector-mm 3]] [--dry-run]   # --lettering: untrimmed connectors between same-colour letters, next letter starts at its nearest point (P7-9b)
 tools letter-spacing        --project <abs>  --add-mm <f> [--id <line-group>…] [--dry-run]   # spread letters of each text line about its centre (P7-9a)
 tools puff                  --project <abs>  --ids <id,…> [--foam-mm 3] [--spacing-mm 0.18] [--cap-depth-mm 1.5] [--no-caps] [--no-stop] [--keep-rungs] [--dry-run]   # satins over 3D foam: puff settings, feathered end caps, sew last after a stop (P8-1)
+tools puff-check            --project <abs>  [--ids <id,…>] [--no-stitches]   # is the foam cut, covered and free of loose thread? reads only
 tools raise-lettering       --project <abs>  [--id <line>…] [--ids <id,…>] [--style padded|puff] [--layers 3] [--foam-mm 3] [--dry-run]   # raised satin lettering: domed satin padding (Wilcom raised satin) or puff (P8-4)
 tools carve                 --project <abs>  --ids <id,…> [--angle 45] [--spacing-mm 3] [--interval "1"] [--emboss <id,…>] [--no-lines] [--split-floats] [--no-measure] [--remove] [--dry-run]   # carving lines / emboss areas via the engine's pattern markers (P8-5)
 tools hand-stitch           --project <abs>  --ids <id,…> [--length-mm 4] [--length-jitter 25] [--angle 6] [--spacing-jitter 30] [--seed <s>] [--dry-run]   # hand-stitched look: random length and angle (P8-5)
