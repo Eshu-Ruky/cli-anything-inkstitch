@@ -66,12 +66,14 @@ def _thumb_path(project_path: str, sha: str) -> Path:
 
 # ---- state materialization --------------------------------------------------
 
-def materialize_state(tree, history: dict, entry_id: str | None) -> bytes:
+def materialize_state(tree, history: dict, entry_id: str | None,
+                      load_patch=None) -> bytes:
     """Serialize the design as it was at history entry `entry_id`.
 
     None (or the entry at the cursor) means the current state.  Older
     entries are reached by reverse-applying patches from the cursor down to
-    just after the target; redo-branch entries by forward-applying.  Raises
+    just after the target; redo-branch entries by forward-applying.
+    `load_patch` turns an entry into its patch (ProjectFile.patch_of).  Raises
     UserError when the chain to that entry is broken (evicted or oversize
     entries) — that state is genuinely unreconstructable, which is exactly
     why checkpoints snapshot at flag time.
@@ -89,15 +91,16 @@ def materialize_state(tree, history: dict, entry_id: str | None) -> bytes:
     if idx == cursor:
         return etree.tostring(tree.getroot())
 
+    load_patch = load_patch or (lambda e: e["patch"])
     # work on a copy — materialization must not disturb the live document
     copy = etree.ElementTree(etree.fromstring(etree.tostring(tree.getroot())))
     try:
         if idx < cursor:
             for i in range(cursor, idx, -1):
-                _materialize_step(copy, entries[i]["patch"], reverse=True)
+                _materialize_step(copy, load_patch(entries[i]), reverse=True)
         else:  # redo branch
             for i in range(cursor + 1, idx + 1):
-                _materialize_step(copy, entries[i]["patch"], reverse=False)
+                _materialize_step(copy, load_patch(entries[i]), reverse=False)
     except ProjectError as exc:
         raise UserError(
             f"cannot reconstruct the state at {entry_id}: {exc} — the patch "
@@ -174,7 +177,7 @@ def record_checkpoint(proj, tree, annotation: str,
     """
     if tree is None:
         raise UserError("project has no SVG attached")
-    xml = materialize_state(tree, proj.history, history_entry_id)
+    xml = materialize_state(tree, proj.history, history_entry_id, proj.patch_of)
     sha = hashlib.sha256(xml).hexdigest()
     snap = _snapshot_path(proj.path, sha)
     snap.parent.mkdir(parents=True, exist_ok=True)
