@@ -1849,7 +1849,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### AU-1 — built-in fonts sew as Ink/Stitch sews them; audit findings recorded
 - Date / agent: 2026-12-27 / Claude Code (thread "Find ways to improve the CLI")
-- Branch / PR: `claude/project-thread-jhs7of` / PR pending
+- Branch / PR: `claude/project-thread-jhs7of` / PR #94
 - Status: done; AU-1a and AU-2 to AU-10, V-1, V-1a to V-1f, V-2, T-1 and U-1 recorded only
 - What changed: `font compose` renders a shipped font with the engine's Batch Lettering (`--file-formats=svg`) and places the result (`embroidery/lettering_engine.py`). Font folders and custom fonts keep our layout (`lettering.py`), which now reads group paint, the page's viewBox, folder variants, letter case and the engine's advance rule. `--tracking-em` now defaults to 0: the old 0.1 em was our own addition.
 - How it was verified: all 140 shipped fonts exported and compared with the engine's own machine file (size, colours, stitch count), 30 looked at side by side. `tests/test_lettering_engine.py` compares exported stitches with the engine's for the fonts that failed. Full suite with the engine and fonts-urw-base35: no failures.
