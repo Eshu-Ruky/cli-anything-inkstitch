@@ -718,7 +718,9 @@ class ArtifactHandler(BaseHTTPRequestHandler):
         if session is None:
             return
         from cli_anything_inkstitch.artifact.design_model import apply_edits
-        result = apply_edits(session["file"], body.get("ops") or [])
+        from cli_anything_inkstitch.history import one_command
+        with one_command():
+            result = apply_edits(session["file"], body.get("ops") or [])
         self.state.hub.publish(key, {"event": "reload"})
         self._json(result)
 

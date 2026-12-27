@@ -489,6 +489,7 @@ def _batch_refusal(spec: ToolSpec) -> str | None:
 
 
 def _project_files(project: str) -> list[Path]:
+    from cli_anything_inkstitch.history_files import history_dir
     files = [Path(project)]
     try:
         data = json.loads(Path(project).read_text(encoding="utf-8"))
@@ -497,6 +498,10 @@ def _project_files(project: str) -> list[Path]:
     svg = data.get("svg_path")
     if svg:
         files.append(Path(svg))
+    # undo content a call's save may drop (history_files.prune)
+    folder = history_dir(project)
+    if folder.is_dir():
+        files += folder.glob("*.xml.gz")
     return files
 
 
@@ -519,9 +524,9 @@ def _history_ids(project: str) -> set:
 
 
 def _fold(project: str, before_ids: set, label: str) -> dict | None:
-    from cli_anything_inkstitch.history import fold_new_entries
+    from cli_anything_inkstitch.history import fold_new_entries, one_command
     from cli_anything_inkstitch.project import ProjectFile, project_lock
-    with project_lock(project):
+    with one_command(), project_lock(project):      # not the `mcp serve` command's own step
         proj = ProjectFile.load(project)
         merged = fold_new_entries(proj.history, before_ids, label)
         if merged is not None:

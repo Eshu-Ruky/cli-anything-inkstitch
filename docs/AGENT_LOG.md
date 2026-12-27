@@ -1876,3 +1876,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas: a planner error becomes "no column plan" and the letter falls back to a fill, so a broken planner looks like a very fast one. Compare plans, not times.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### M-5a — Undo on big designs
+- Date / agent: 2026-12-27 / Claude Code (project thread "Review main branch code quality")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #95 (merged)
+- Status: done
+- What changed: undo works on a design of any size, and one command is one undo. XML over 16 KB is kept in `.undo/<project file>/` next to the project (`history_files.py`) instead of being dropped above 256 KB; steps saved during one command are joined (`history.one_command`, `join_patches`).
+- How it was verified: `tests/test_undo_any_size.py`
+- Lessons / gotchas for future agents: move `.undo/` along with the project file, or the big steps can't be undone.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
