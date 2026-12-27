@@ -227,8 +227,8 @@ def fix_colors(view: Look, tree, fabric: str) -> list[dict]:
 
 def _paint_of(elem, prop: str) -> str | None:
     from cli_anything_inkstitch.embroidery.simplify import norm_hex
-    from cli_anything_inkstitch.svg.units import _inherited_style
-    return norm_hex(_inherited_style(elem, prop))
+    from cli_anything_inkstitch.svg.cascade import specified
+    return norm_hex(specified(elem, prop))
 
 
 def fix_spacing(view: Look, tree, fabric: str) -> list[dict]:
