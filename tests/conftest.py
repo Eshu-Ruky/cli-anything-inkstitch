@@ -35,6 +35,16 @@ def _isolate_caches(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
 
 
+@pytest.fixture(autouse=True)
+def _no_background_probe(monkeypatch):
+    """The editor server measures the engine's fill methods in a daemon thread (about 30 s, cached).
+    With a cache per test it starts again for every server test and outlives it, so its engine calls
+    land in whatever test runs next: test_export_engine_check counted one as its own. The probe
+    itself is tested in test_probe.py."""
+    monkeypatch.setattr("cli_anything_inkstitch.artifact.server._warm_capability_probe",
+                        lambda server: None)
+
+
 # ---------------------------------------------------------------- fast everyday run
 # `pytest --fast` (add `-n auto` for workers): skips every test that needs the Ink/Stitch binary
 # and the ones marked slow. Most of a full run is engine startups (~0.85 s each, 1,351 of them on
