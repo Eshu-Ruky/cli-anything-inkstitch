@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import traceback
 
 import click
 
@@ -66,6 +67,16 @@ class GroupedCLI(click.Group):
         except CLIError as e:
             print_error(ctx, e.error_type, str(e))
             sys.exit(e.exit_code)
+        except (click.ClickException, click.Abort, click.exceptions.Exit, BrokenPipeError):
+            raise
+        except Exception as e:
+            # a bug or an input nobody foresaw: a --json caller still gets the
+            # documented error shape, and the traceback stays on stderr
+            if not (ctx.obj or {}).get("json"):
+                raise
+            traceback.print_exc()
+            print_error(ctx, "InternalError", f"{type(e).__name__}: {e}")
+            sys.exit(1)
 
 
 @click.group(cls=GroupedCLI, invoke_without_command=True)

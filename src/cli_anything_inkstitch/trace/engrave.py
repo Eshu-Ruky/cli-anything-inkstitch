@@ -582,7 +582,8 @@ def subject_mask(image_path, size_px, work_mm: float = WORK_MM,
     from scipy import ndimage
 
     from cli_anything_inkstitch.trace.image_import import srgb_to_lab
-    im = Image.open(image_path)
+    from cli_anything_inkstitch.trace.raster import open_image
+    im = open_image(image_path)
     W, H = size_px
     how = "surround"
     if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:

@@ -42,8 +42,8 @@ def threshold_image(image_path: str | Path, threshold: int = 128,
     Cropping matters: it makes the raster's pixel grid the canonical
     coordinate system every later verification maps back into.
     """
-    from PIL import Image
-    img = Image.open(str(image_path)).convert("L")
+    from cli_anything_inkstitch.trace.raster import open_image
+    img = open_image(image_path).convert("L")
     img = img.point(lambda v: 0 if v < threshold else 255)
     bbox = ink_bbox(img)
     if bbox is None:

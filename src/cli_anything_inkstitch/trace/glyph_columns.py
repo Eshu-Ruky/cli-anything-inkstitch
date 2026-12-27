@@ -145,12 +145,15 @@ def static_font(font_path: str | Path, wght: float | None,
                 cache_dir: Path | None = None) -> Path:
     """A variable font pinned to one weight (a static TTF in a cache dir).
     Static fonts come back unchanged; so does any font when `wght` is None."""
+    from fontTools.ttLib import TTFont, TTLibError
+
+    from cli_anything_inkstitch.errors import UserError
     font_path = Path(font_path)
-    if wght is None:
-        return font_path
-    from fontTools.ttLib import TTFont
-    f = TTFont(str(font_path))
-    if "fvar" not in f:
+    try:
+        f = TTFont(str(font_path), fontNumber=0, lazy=True)
+    except (TTLibError, OSError) as e:
+        raise UserError(f"cannot read {font_path} as a font: {e}") from e
+    if wght is None or "fvar" not in f:
         return font_path
     from fontTools.varLib.instancer import instantiateVariableFont
     cache_dir = cache_dir or Path.home() / ".cache" / "cli-anything-inkstitch" / "fonts"
