@@ -153,6 +153,10 @@ root.add_command(_motif.motif, "motif")
 root.add_command(_motif.fishbone, "fishbone")
 from cli_anything_inkstitch.commands import photo as _photo  # noqa: E402
 root.add_command(_photo.photo, "photo")
+from cli_anything_inkstitch.commands import artwork as _artwork  # noqa: E402
+root.add_command(_artwork.artwork, "artwork")
+from cli_anything_inkstitch.commands import learn as _learn  # noqa: E402
+root.add_command(_learn.learn, "learn")
 from cli_anything_inkstitch.commands import mcp_group as _mcp_group  # noqa: E402
 root.add_command(_mcp_group.mcp_group, "mcp")
 from cli_anything_inkstitch.commands import doctor as _doctor  # noqa: E402

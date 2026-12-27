@@ -405,7 +405,10 @@ validate static      --project <abs>                             # harness-side 
 validate fix         --project <abs>  [--auto-only]              # apply auto-fixable suggestions
 validate decode      <machine file> [--format <ext>]             # decode an exported file (no project, no binary)
 validate lint        --project <abs>  [--strict]                 # physical-constraint checks (lint.py)
+validate pull-risk   --project <abs>  [--fabric F] [--strict]    # likely causes of pull and puckering (embroidery/pucker.py)
 ```
+
+`validate pull-risk` returns `{level: low|medium|high, fabric, fabric_known, findings, counts}`; a finding is `{level, object, check, message, fix}` with the checks `no_underlay`, `pull_comp_low`, `too_close`, `long_satin`, `one_direction`, `big_fill` and `dense_spot`. It lists causes measured against the fabric's own settings. It cannot predict a sew-out.
 
 `validate lint` returns `{ok, errors, warnings, checked_objects, hoop}`. Its findings are `{severity, object, check, message, …}`, with these checks: `width_min`/`width_narrow`/`width_wide`/`width_max` (satin width, using the gate's thresholds; a satin that sets `max_stitch_length_mm` is judged by its split length, because the engine splits its stitches there; the gate does the same and notes such a column as a `width_split` warning), `stitch_long` (needle drop to needle drop inside a plan section: > 8 mm warning, > 12 mm error), `stitch_short` (4+ consecutive stitches under 0.3 mm), `tiny_object` (stroke/satin under 1 mm), `text_small` (text-to-satin lettering whose capitals are under 4 mm), `hoop` (plan extent larger than the project hoop, rotation allowed), and, when the project context sets `cap_style` or `cap_frame`, `cap_height` / `cap_width` / `cap_bill_gap` warnings against `cap.py`'s sourced, tunable limits (context overrides `cap_max_height_mm`, `cap_max_width_mm`, `cap_min_bill_gap_mm`; the planned gap is `cap_bill_gap_mm`). Cap lettering adds `cap_text_small`, `cap_text_underlay` and `cap_text_narrow` (one finding per lettering group; `ids` / `columns` list the columns, each narrow column with `suggest_pull_compensation_mm`). The payload also carries `cap`: the limits in force, or null. `ok` is false only on errors.
 
@@ -427,6 +430,24 @@ Each issue's `id` names the element it belongs to. The engine reports only a pos
 `validate static` runs without the binary: checks that every element with a stitch_type has its required params set; flags unknown `inkstitch:*` attribute names; runs the same per-value checks as `params set` on every stored `inkstitch:*` value — unparseable or past an engine clamp → `error` issue `invalid_param_value`; outside the usual range → `warning` issue `unusual_param_value` (both carry `param` and `value`). The attribute that classified the element (e.g. legacy `fill_method="auto_fill"`, which the engine renames on load in `lib/update.py _update_to_four`) is not judged.
 
 Exit code with `--strict`: 4 if any error, 0 otherwise.
+
+#### `artwork` and `learn` groups
+
+```
+artwork check   [--project <abs>] [--file <machine file>] [--art <svg|png|jpg>] [--out <png>] [--align auto|page|fit]
+                [--tolerance-mm F] [--min-spot-mm2 F] [--background auto|none|#rrggbb] [--strict]
+artwork fix     --project <abs> [--art ...] [--fabric F] [--target 8] [--tries 4] [--out <png>] [--log <jsonl>] [--dry-run] [--strict]
+artwork batch   FOLDER --out DIR [--fabric F] [--width-mm 100] [--colors 6] [--format dst] [--limit N] [--jobs N] [--timeout S]
+learn mistakes | propose | approve N [--by NAME] | list | rollback ID [--reason TEXT]
+```
+
+`artwork check` (embroidery/artwork_check.py) draws the thread at the engine's 0.37 mm render width and lays it over the original artwork. Payload: `{score (1-10), passed (score >= 8), shape_match, edge_match, color_match, edge_error_mm, spots, counts, placement, background, backdrop_sewn_mm2, tolerance_mm}`; a spot is `{n, kind: missing|extra|color, area_mm2, bbox_mm, of_shape, closed_hole?, short_thread?, thin?, art_color?, thread_color?, elements?}`. With `--file` and `--art` it needs no project and no binary. Needs the `artwork` extra; no Inkscape, network or GPU. Calibration: docs/evidence/A-1.
+
+`artwork fix` (embroidery/artwork_fix.py) works on a private copy: plan, score, fix, score again, until `--target` or `--tries`. A round is kept only when the score rises and no high pull risk is added. The best version is written to the project as one undo step, `--fabric` included. `status` is `passed` or `needs_review` with the reasons in `review`: a score under the target, a high pull risk, or an error from an outside check. It never deletes a shape. Outside checks are named in `OUTSIDE_CHECKS`; each takes the project file, writes nothing, and can veto a pass without changing the score.
+
+`artwork batch` runs import-image, set-fabric, shapes-to-satin, artwork fix and export on every PNG, JPG and SVG of a folder, each design in processes of its own, and writes `report.html` and `report.json`. An optional `designs.csv` (`file,width_mm,fabric,colors`) sets those per design. Nothing schedules it.
+
+`artwork fix` logs mistakes and fixes to `$XDG_CONFIG_HOME/cli-anything-inkstitch/mistakes.jsonl` (`INKSTITCH_CLI_MISTAKES`: another file, or `off`). `learn propose` reads it: a spacing or pull compensation that a fix set on at least 3 designs, and that worked in 80% of the tries, on the same fabric, kind and width band. Only `learn approve` writes `data/learned_defaults.json` (`INKSTITCH_CLI_LEARNED`: another file), one entry per change with reason and scores; `document set-fabric` lays the active ones over the fabric's settings and `learn rollback` switches one off. The shipped file is empty.
 
 ---
 

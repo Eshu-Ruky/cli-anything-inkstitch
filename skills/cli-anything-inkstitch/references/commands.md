@@ -161,8 +161,30 @@ Static and binary-backed checks for digitization completeness and geometry healt
 | `static` | Run harness-only checks (no binary): missing required params, unknown attrs, param values — `invalid_param_value` error when a value is past the engine's own clamp (it would silently stitch as the bound), `unusual_param_value` warning outside the usual range |
 | `fix` | Categorize issues: auto-fixable ones (empty paths, tiny fills) are dispatched to `cleanup` (default `--auto`; pass `--no-auto` to skip). Manual issues come back with one-line suggestions. `--strict` exits non-zero if any errors remain. |
 | `lint` | Physical limits from the vectors and the engine's plan: satin width (`width_min`/`width_narrow`/`width_wide`/`width_max`; a satin with `max_stitch_length_mm` is judged by its split length), `stitch_long` (> 8 mm warning, > 12 mm error), `stitch_short` (4+ stitches under 0.3 mm in a row), `tiny_object` (< 1 mm), `text_small` (lettering capitals < 4 mm), `hoop` (plan bigger than the project hoop, rotation allowed). When the context names a cap (`set-context --cap-style/--cap-frame`): `cap_height` (structured/trucker 53.3 mm, unstructured/beanie 50.8 mm), `cap_width` (standard frame 114.3 mm, wide-angle 139.7 mm front only), `cap_bill_gap` (design bottom under 9.5 mm above the bill seam; set the planned gap with `--set cap_bill_gap_mm=12`). All are warnings and tunable: `--set cap_max_height_mm=…`, `cap_max_width_mm`, `cap_min_bill_gap_mm`. The payload's `cap` shows the limits in force. Cap lettering (`text-to-satin` groups): `cap_text_small` (under 0.25 in = 6.35 mm, `cap_min_text_mm`), `cap_text_underlay` (columns under 2 mm without center-walk underlay, or with zigzag: apply `--preset cap-small-text-satin`), `cap_text_narrow` (sewn width under 1 mm, with `suggest_pull_compensation_mm` per column: the fabric's share, 0.2 mm or 0.35 on a beanie (`cap_fabric_pull_comp_mm`), plus half the missing width). `--strict` exits non-zero on errors. |
+| `pull-risk` | Where the fabric is likely to pull or pucker, from known causes: no underlay, too little pull compensation, stitches too close for the fabric, long satins, a big fill whose underlay runs along its rows, layers that stack. `--fabric F` judges for another fabric, `--strict` fails on a high risk. Each finding has a `fix` command. Risks, not a prediction: only a sew-out shows what the cloth does. |
 | `decode PATH` | What an exported machine file really holds — no project or binary needed: stitches, jumps, trims, color changes, stops, threads, longest stitch / jump / thread, bounding box (mm). JEF is read with the engine's trim settings. `longest_thread_mm` follows thread across untrimmed jumps, so a 14 mm stitch DST splits into jump + stitch reads 14 mm in every format. |
 
+
+## Artwork
+
+The stitches against the original artwork (extra: `pip install 'cli-anything-inkstitch[artwork]'`). Local image comparison: no AI, no Inkscape, no network.
+
+| Command | Description |
+|---------|-------------|
+| `check` | Score the design 1 to 10 against `--art` (SVG, PNG, JPG; default the project's `set-reference` image). 8 passes. Spots: `missing` (nothing sewn there; `thin` when a bold shape is only a line), `extra` (thread where the artwork has nothing; `closed_hole`, `short_thread`), `color`. `--out PNG` draws artwork, stitches and differences side by side: look at it. `--file design.dst` compares a machine file, without project or binary (DST has no colours, so they are not compared). `--align page\|fit`, `--background`, `--tolerance-mm`, `--strict`. |
+| `fix` | Score, fix, score again until `--target` (8) or `--tries` (4), then keep the best. Trims loose thread, corrects colours, closes rows that are too far apart, opens holes that sewed shut, sews artwork that was left out. `--fabric F` applies `set-fabric` first. `status` is `passed` or `needs_review` with `review` saying why (low score, high pull risk, a failed outside check). It never deletes a shape. One `session undo` takes the fixes back. `--dry-run` only reports. |
+| `batch FOLDER --out DIR` | Digitize, fix, check and export every picture in a folder; `report.html` lists what needs a look first. `designs.csv` in the folder (`file,width_mm,fabric,colors`) sets those per design. About 20 s a design on 2 cores; `--jobs`, `--limit`, `--timeout`. |
+
+What the score does not see: density, stitch direction, how the cloth pulls. Run `validate lint` and `validate pull-risk` too.
+
+## Learn
+
+| Command | Description |
+|---------|-------------|
+| `mistakes` | What `artwork fix` caught so far, and how often each fix worked. |
+| `propose` | Starting defaults the log speaks for: at least 3 designs, 80% worked, same fabric, kind and width. Changes nothing. |
+| `approve N` | Make proposal N a default in `data/learned_defaults.json`; `set-fabric` uses it from then on. **Only when the user said yes to that proposal.** Commit it by itself, one change per pull request. |
+| `list` / `rollback ID` | Every learned default with its reason and scores; switch one off (`--reason`). |
 
 ## Preview
 
