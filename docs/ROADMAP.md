@@ -281,7 +281,7 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
 
 ## Which thread to use
 
-- [x] **T-1** Choose the thread weight for the design and say so (Ruky, 2026-12-27): done (PR pending). `document set-thread-weight` picks 60 weight for each colour with lettering under 6 mm or fine detail and 40 for the rest, and spaces satins and fills for it; `export worksheet` prints the weights and one needle size at the top (75/11, or 65/9 when any colour is 60). One weight per colour, not per design: chosen by the project's coordinator, open for Ruky to change. Sources (Madeira, AllStitch, Amann) in `embroidery/thread_weight.py`.
+- [x] **T-1** Choose the thread weight for the design and say so (Ruky, 2026-12-27): done (PR #99). `document set-thread-weight` picks 60 weight for each colour with lettering under 6 mm or fine detail and 40 for the rest, and spaces satins and fills for it; `export worksheet` prints the weights and one needle size at the top (75/11, or 65/9 when any colour is 60). One weight per colour, not per design: chosen by the project's coordinator, open for Ruky to change. Sources (Madeira, AllStitch, Amann) in `embroidery/thread_weight.py`.
 - [ ] **T-1a** Spacing is not changed unless `set-thread-weight` is run, so Digitize Studio's designs sew as before; the site has to call it (and the worksheet) before its customers get the advice.
 
 ## Other projects that use this CLI

@@ -1909,7 +1909,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### T-1 — Thread weight and needle size for each design
 - Date / agent: 2026-12-27 / Claude Code (project thread "Recommend thread weight for each design")
-- Branch / PR: `claude/project-thread-5adk60` / PR pending
+- Branch / PR: `claude/project-thread-5adk60` / PR #99
 - Status: done
 - What changed: `document set-thread-weight [auto|30|40|60]` (`embroidery/thread_weight.py`); the worksheet has a thread weight and needle size box and a weight per thread. Its blank "Needle" column is now "Position". Nothing else changes a stitch: existing commands and their `--thread-weight` option work as before.
 - How it was verified: `tests/test_thread_weight.py`, with engine tests that the rows close up at 60 and return at 40; the reference designs and the A-1 river logo looked at. Full suite with the engine.
