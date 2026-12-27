@@ -119,6 +119,9 @@ cli-anything-inkstitch --json validate run --project $P --strict    # the engine
 cli-anything-inkstitch --json artifact gate --project $P --engine   # satin pairing, self-crossing, ignored options
 cli-anything-inkstitch --json preview density --project $P --out /abs/density.png
 
+cli-anything-inkstitch --json artwork fix --project $P --art /abs/logo.png --out /abs/check.png   # compare with the artwork, fix, repeat until 8 of 10; look at the picture
+cli-anything-inkstitch --json validate pull-risk --project $P       # likely pull and puckering on this fabric
+
 # 6. Export and look at what the machine will do
 cli-anything-inkstitch --json export file --project $P --format dst --out /abs/logo.dst
 cli-anything-inkstitch --json validate decode /abs/logo.dst          # stitches, trims, colour changes, longest thread
@@ -256,7 +259,7 @@ columns), `suggest-rungs` then `fill-to-satin` (human-reviewed rungs),
 bottom-up centre-out, `--branch` hidden travel instead of trims),
 `optimize-trims` (`--lettering` joins close letters), `letter-spacing`,
 `auto-overlap`, `auto-knockout`, `laydown` (knockdown for pile and stretch
-fabric), `puff`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
+fabric), `puff`, `puff-check`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
 `break-apart`, `review` (problem list with a numbered picture),
 `density-map`, `digitize-lineart` (line-art raster to verified running
 stitch). Every `auto-satin` run (text-to-satin's routing too) repairs the
@@ -265,8 +268,17 @@ as a rail, and lists them under `route_repair` in the payload.
 
 **validate**: `lint` (physical limits; cap checks when a cap is set),
 `run` (engine troubleshoot, `--strict`), `static` (no binary), `fix`
-(auto-fix plus suggestions), `decode PATH` (what a machine file really holds;
+(auto-fix plus suggestions), `pull-risk` (likely causes of pull and
+puckering on the project's fabric), `decode PATH` (what a machine file really holds;
 no project or binary).
+
+**artwork** (`artwork` extra): `check` (score 1-10 against the original
+artwork, with what differs and where; `--file` for a DST/PES), `fix` (score,
+fix, repeat until 8 or 4 tries; `needs_review` says why), `batch FOLDER`
+(digitize and report on a folder).
+
+**learn**: `mistakes`, `propose`, `approve N` (only after the user's yes),
+`list`, `rollback ID`: defaults learned from what `artwork fix` caught.
 
 **preview**: `stitch-sim` (needle path of a DST/PES as PNG; no project or
 binary), `generate` (plan SVG, `--raster`), `realistic`, `cap-mockup`,

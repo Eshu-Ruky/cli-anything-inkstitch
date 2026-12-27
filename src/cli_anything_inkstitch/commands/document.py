@@ -17,7 +17,7 @@ from cli_anything_inkstitch.svg.document import (
     load_svg,
     save_svg,
 )
-from cli_anything_inkstitch.svg.elements import classify, element_summary
+from cli_anything_inkstitch.svg.elements import classify, element_summary, sewn_elements
 
 
 @click.group("document")
@@ -715,6 +715,76 @@ def set_context(ctx, project_path, material, stretch, thread, stabilizer,
         emit(ctx, {"context": dict(ctx_obj)})
 
 
+def apply_fabric(proj, tree, fabric: str, *, from_fabric: str | None = None,
+                 overwrite: bool = False, thread_weight: int = 40, percent: float = 100.0,
+                 dry_run: bool = False) -> dict:
+    """`document set-fabric` on an open project: settings, history and context."""
+    import copy
+
+    from lxml import etree
+    from cli_anything_inkstitch.commands.tools import FABRICS
+    from cli_anything_inkstitch.embroidery import fabric as fb
+    from cli_anything_inkstitch.embroidery import resize as rz
+    from cli_anything_inkstitch.history import document_replace, make_entry, push
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.elements import set_params_on
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit, scale_design
+
+    root0 = tree.getroot()
+    before_xml = etree.tostring(root0).decode()
+    # measure on a baked copy: satin widths read raw `d` (CLAUDE.md rule 5)
+    work = copy.deepcopy(tree)
+    scale_design(work, 1.0)
+    mm = mm_per_user_unit(work.getroot())
+
+    def params_of(elem):
+        return {etree.QName(k).localname: v for k, v in elem.attrib.items()
+                if k.startswith(rz.NS)}
+    targets = [(e, kind, params_of(e)) for e, kind in sewn_elements(work.getroot())]
+    ctx_obj = _ensure_context(proj)
+    old = from_fabric or ctx_obj.get("fabric")
+    old_source = "option" if from_fabric else ("project" if old else "detected")
+    if old not in FABRICS:
+        old = rz.detect_fabric([(p, rz.satin_size(a))
+                                for e, k, p in targets if k == "satin"
+                                for a in [_satin_advice(e, mm)] if a])
+    res = fb.apply(targets, fabric, old, mm, overwrite=overwrite,
+                   thread_weight=thread_weight, percent=percent)
+    by_id = {e.get("id"): e for e in root0.iter() if isinstance(e.tag, str) and e.get("id")}
+    changes, kept, unmanaged = {}, {}, {}
+    for welem, r in res["results"]:
+        sid = welem.get("id")
+        elem = by_id.get(sid)
+        if elem is None:
+            continue
+        if r["set"]:
+            changes[sid] = r["set"]
+            if not dry_run:
+                for name, value in r["set"].items():
+                    if value is None:
+                        elem.attrib.pop(qname(name), None)
+                    else:
+                        elem.set(qname(name), str(value))
+        if r["kept"]:
+            kept[sid] = r["kept"]
+        if r["unmanaged"]:
+            unmanaged[sid] = r["unmanaged"]
+    if not dry_run:
+        if changes:
+            after_xml = etree.tostring(root0).decode()
+            for sid in changes:
+                proj.elements.setdefault(sid, {})["set_params"] = set_params_on(by_id[sid])
+            push(proj.history, make_entry(command=f"document set-fabric {fabric}",
+                                          patch=document_replace(before_xml, after_xml)))
+        if ctx_obj.get("fabric") != fabric:
+            before = dict(ctx_obj)
+            ctx_obj["fabric"] = fabric
+            _record_session_change(proj, f"document set-fabric {fabric}",
+                                   {"context": before}, {"context": dict(ctx_obj)})
+    return {"from": old, "from_source": old_source, "elements": res["counts"],
+            "recalculated": changes, "kept_hand_set": kept, "unmanaged": unmanaged}
+
+
 @document.command("set-fabric")
 @click.argument("fabric", required=False)
 @click.option("--project", "project_path", type=click.Path(), default=None)
@@ -739,16 +809,8 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
     --overwrite. The fabric is stored in the design context, and `document
     resize`, `tools shapes-to-satin` and `document set-fabric` read it from there.
     """
-    import copy
-
-    from lxml import etree
     from cli_anything_inkstitch.commands.tools import FABRICS
     from cli_anything_inkstitch.embroidery import fabric as fb
-    from cli_anything_inkstitch.embroidery import resize as rz
-    from cli_anything_inkstitch.history import document_replace, make_entry, push
-    from cli_anything_inkstitch.svg.attrs import qname
-    from cli_anything_inkstitch.svg.elements import set_params_on
-    from cli_anything_inkstitch.svg.units import mm_per_user_unit, scale_design
 
     if list_:
         emit(ctx, {"fabrics": {n: {"satin": {k: v for k, v in FABRICS[n].items()},
@@ -762,69 +824,17 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
         if f is not None and f not in FABRICS:
             raise UserError(f"unknown fabric {f!r} (known: {', '.join(FABRICS)})")
     with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
-        root0 = tree.getroot()
-        before_xml = etree.tostring(root0).decode()
-        # measure on a baked copy: satin widths read raw `d` (CLAUDE.md rule 5)
-        work = copy.deepcopy(tree)
-        scale_design(work, 1.0)
-        mm = mm_per_user_unit(work.getroot())
-
-        def params_of(elem):
-            return {etree.QName(k).localname: v for k, v in elem.attrib.items()
-                    if k.startswith(rz.NS)}
-        targets = [(e, kind, params_of(e)) for e, kind in _resize_targets(work.getroot())]
         ctx_obj = _ensure_context(proj)
-        old = from_fabric or ctx_obj.get("fabric")
-        old_source = "option" if from_fabric else ("project" if old else "detected")
-        if old not in FABRICS:
-            old = rz.detect_fabric([(p, rz.satin_size(a))
-                                    for e, k, p in targets if k == "satin"
-                                    for a in [_satin_advice(e, mm)] if a])
-        res = fb.apply(targets, fabric, old, mm, overwrite=overwrite,
-                       thread_weight=int(thread_weight), percent=percent)
-        by_id = {e.get("id"): e for e in root0.iter() if isinstance(e.tag, str) and e.get("id")}
-        changes, kept, unmanaged = {}, {}, {}
-        for welem, r in res["results"]:
-            sid = welem.get("id")
-            elem = by_id.get(sid)
-            if elem is None:
-                continue
-            if r["set"]:
-                changes[sid] = r["set"]
-                if not dry_run:
-                    for name, value in r["set"].items():
-                        if value is None:
-                            elem.attrib.pop(qname(name), None)
-                        else:
-                            elem.set(qname(name), str(value))
-            if r["kept"]:
-                kept[sid] = r["kept"]
-            if r["unmanaged"]:
-                unmanaged[sid] = r["unmanaged"]
+        done = apply_fabric(proj, tree, fabric, from_fabric=from_fabric, overwrite=overwrite,
+                            thread_weight=int(thread_weight), percent=percent, dry_run=dry_run)
+        changes = done["recalculated"]
         warnings = []
         cap = ctx_obj.get("cap_style")
         if cap and cap != "beanie" and fabric != "cap":
             warnings.append(f"the context says this goes on a {cap} cap; the cap fabric is 'cap'")
-        if not dry_run:
-            if changes:
-                after_xml = etree.tostring(root0).decode()
-                for sid in changes:
-                    proj.elements.setdefault(sid, {})["set_params"] = set_params_on(by_id[sid])
-                push(proj.history, make_entry(command=f"document set-fabric {fabric}",
-                                              patch=document_replace(before_xml, after_xml)))
-            if ctx_obj.get("fabric") != fabric:
-                before = dict(ctx_obj)
-                ctx_obj["fabric"] = fabric
-                _record_session_change(proj, f"document set-fabric {fabric}",
-                                       {"context": before}, {"context": dict(ctx_obj)})
         emit(ctx, {
             "fabric": fabric,
-            "from": old,
-            "from_source": old_source,
-            "elements": res["counts"],
-            "recalculated": changes,
-            "kept_hand_set": kept,
-            "unmanaged": unmanaged,
+            **done,
             "warnings": warnings,
             "dry_run": dry_run,
             "next": ("validate lint and preview density: a stretch fabric's cross-hatch "
@@ -978,26 +988,6 @@ def _resize_factor(scale, width_mm, height_mm, fit_mm, bbox_mm) -> float:
     return s
 
 
-def _resize_targets(root):
-    """(element, kind) for every stitchable shape, as the engine classes it."""
-    from lxml import etree
-    from cli_anything_inkstitch.svg.elements import (
-        is_command_plumbing as _is_command_plumbing,
-        is_command_use as _is_command_use,
-        engine_kind as _kind_of,
-    )
-    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
-    for elem in root.iter():
-        if not isinstance(elem.tag, str) or not elem.get("id"):
-            continue
-        if etree.QName(elem.tag).localname not in ("path", "rect", "circle", "ellipse",
-                                                   "line", "polygon", "polyline"):
-            continue
-        if _is_command_use(elem) or _is_command_plumbing(elem) or in_nonrendered_container(elem):
-            continue
-        yield elem, _kind_of(elem, element_summary(elem)["stitch_type"])
-
-
 @document.command("resize")
 @click.option("--project", "project_path", type=click.Path(), default=None)
 @click.option("--scale", type=float, default=None, help="Scale factor (0.5 = half size).")
@@ -1067,7 +1057,7 @@ def resize(ctx, project_path, scale, width_mm, height_mm, fit_mm, fabric, thread
 
         satins, fills, ripples = [], [], []
         advice, small = [], []
-        for elem, kind in _resize_targets(root):
+        for elem, kind in sewn_elements(root):
             p = params_of(elem)
             if kind == "satin":
                 a = satin_advice(elem, mm1)
