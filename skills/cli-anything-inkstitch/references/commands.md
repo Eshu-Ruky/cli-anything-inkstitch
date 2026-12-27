@@ -231,12 +231,14 @@ Pass `--refresh-schema` on any command to rebuild the cache (also runs automatic
 
 ## Session
 
-Undo / redo / history. Up to 50 levels.
+Undo / redo / history. Up to 50 levels, on a design of any size. One command is one
+undo, whatever it did. Large undo content is kept in `.undo/` next to the project: move
+that folder along with the project file.
 
 | Command | Description |
 |---------|-------------|
 | `status` | Current SVG path, history cursor, dirty flag |
-| `undo` | Undo the last operation (`--steps N` for multiple) |
+| `undo` | Undo the last command (`--steps N` for multiple) |
 | `redo` | Redo the last undone operation |
 | `history` | Show undo history (`--limit N`, `--json`) |
 | `reset` | Drop history; current SVG state is retained |
