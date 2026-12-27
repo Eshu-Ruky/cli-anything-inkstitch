@@ -47,6 +47,9 @@ CURVE_POINT_MM = 3.0       # spacing of points on a curved stroke's path
 CUT_SNAP_DEG = 12.0        # a cut this close to vertical/horizontal is made exactly that
 SIDE_HALF_MAX = 2.0        # a through stroke's width from its back is trusted up to this times the clear one
 SIDE_SAMPLES = 6           # ...measured over this many axis points next to the junction
+STEM_TURN_DEG = 40.0       # a stem's short end runs on from it within this
+BAR_EDGE_SHARE = 0.3       # a bar's far edge lies a half width from its line, give or take this share
+JUNCTION_DIP_REACH = 1.75  # a meeting stroke pulls the axis aside within this many junction radii
 MIN_CUT_DEG = 35.0         # a cut must cross the stroke at least this steeply
 PLAN_MIN_STROKE_MM = 2.0   # the mm thresholds here are tuned on strokes at least this wide; thinner
                            # letters are planned scaled up to it (letter_strokes)
@@ -341,6 +344,7 @@ def _edge_dir_at(contours, q, across=None) -> np.ndarray:
 INSIDE_CORNER_DEG = 40.0   # the outline turns at least this much, inwards, within INSIDE_CORNER_SPAN_MM
 INSIDE_CORNER_SPAN_MM = 0.4
 BEND_CORNER_REACH = 2.5   # a bend this many junction radii from a smooth-paired junction stays a curve
+SECTOR_TIE_MM = 0.05       # two branches this nearly as far from an inside corner are as near (by_sector)
 SECTOR_REACH = 2.5         # an inside corner this many junction radii from it lies between its branches
 
 
@@ -384,12 +388,15 @@ def _concave_corners(contours, glyph) -> np.ndarray:
     return np.array(out).reshape(-1, 2)
 
 
-def _smooth_pairs(es, dirs, at, r, corners, near_lines, others=None) -> list:
+def _smooth_pairs(es, dirs, at, r, corners, near_lines, others=None, by_sector: bool = False) -> list:
     """At a junction of 3 or more branches: the pairs of neighbouring branches (by direction) with no
     inside corner between them, when those pairs give each branch at most one partner and at least
     one branch is separated by corners. Empty when there's no such clear reading (then the
     straightest pair runs through). A corner is between the two branches whose centrelines near the
-    junction (`near_lines`) pass closest to it."""
+    junction (`near_lines`) pass closest to it. by_sector: first try giving a corner whose second and
+    third closest branches are equally far (both nearest at the junction itself) to the two either
+    side of its direction, not to whichever is numbered first; kept only where that reads as a stem
+    standing on a bar (the branch left over is the longest)."""
     from shapely.geometry import LineString, Point
 
     if len(es) < 3 or not len(corners):
@@ -414,6 +421,13 @@ def _smooth_pairs(es, dirs, at, r, corners, near_lines, others=None) -> list:
         if others is not None and any(np.hypot(*(c - o)) < np.hypot(*(c - at)) for o in others):
             continue
         two = ranked[:2]
+        if by_sector and lines[ranked[2]].distance(p) - lines[ranked[1]].distance(p) < SECTOR_TIE_MM:
+            # An "i"'s foot traced from a picture: the inside corner right of the stem, level with the
+            # junction, was as near the left half of the foot as the stem, so the stem ran on into the
+            # right half and the left was sewn as a scrap.
+            c_ang = math.atan2(*(c - at)[::-1])
+            after = min(es, key=lambda e: (ang[e] - c_ang) % (2 * math.pi))
+            two = [order[order.index(after) - 1], after]
         split.add(frozenset(two))
     if not split:
         return []
@@ -432,7 +446,11 @@ def _smooth_pairs(es, dirs, at, r, corners, near_lines, others=None) -> list:
     # it only matters at a Y, where the smooth (curving) pair differs from the straightest and the
     # bowl, not the leg, should run through. A junction with no smooth pair, or more than one branch
     # left over, is still left to the straightest-pair reading below.
-    if not pairs or sharp == 0 or len(used) != len(set(used)) or len(set(es) - set(used)) > 1:
+    root = set(es) - set(used)
+    if by_sector and not (len(root) == 1 and pairs
+                          and lines[next(iter(root))].length >= max(lines[e].length for e in used)):
+        return _smooth_pairs(es, dirs, at, r, corners, near_lines, others)
+    if not pairs or sharp == 0 or len(used) != len(set(used)) or len(root) > 1:
         return []
     return pairs
 
@@ -1196,7 +1214,7 @@ def islands(contours: list[np.ndarray]) -> list[list[np.ndarray]]:
 
 def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool = False,
                    junctions_out: list | None = None, choices: dict | None = None,
-                   options_out: list | None = None) -> list[Stroke]:
+                   options_out: list | None = None, art: bool = False) -> list[Stroke]:
     """Proposed strokes for one letter (contours in mm, y up), in sewing order, in the letter's ink
     box (u, v from 0 to 1). Each separate piece of the letter (an i's dot) gets its own strokes.
     overlap_feet (flat work): legs meeting in a V at the letter's edge both run on to it and overlap at
@@ -1212,7 +1230,12 @@ def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool
     choices maps (piece, junction ordinal) to how that junction is cut instead of the default rule:
     ("pair", a, b) runs ends a and b (indices into that junction's ends) on through as one stroke
     and butts the rest against it; ("none",) runs no pair through (a corner). None (the default)
-    changes nothing."""
+    changes nothing.
+
+    art: the outline is drawn or traced artwork, not a font's, so its corners are not exact. Inside
+    corners are given to branches by direction where distance ties (_smooth_pairs by_sector), and a
+    bar stays straight although a stem pulls its axis aside where they meet (_straight_past_junctions). False
+    (the default) changes nothing."""
     # The thresholds here (how far a tip may veer, a mitre's reach, a stub's length) are in mm, tuned
     # on strokes at least PLAN_MIN_STROKE_MM wide (bold letters about 20 mm tall). Thinner ones (small
     # lettering) are planned scaled up to that width: the strokes come back in u, v of the box, which
@@ -1229,7 +1252,7 @@ def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool
     for pi, piece in enumerate(islands(contours)):
         jout = [] if junctions_out is not None else None
         try:
-            got = _piece_strokes(piece, cap_mm, box, overlap_feet, jout,
+            got = _piece_strokes(piece, cap_mm, box, overlap_feet, jout, art=art,
                                  choices={k[1]: v for k, v in (choices or {}).items() if k[0] == pi},
                                  options_out=None if options_out is None else
                                  (lambda jo, n, _pi=pi: options_out.append((_pi, jo, n))))
@@ -1277,7 +1300,8 @@ def _blob_stroke(contours: list[np.ndarray], box) -> list[Stroke]:
 
 
 def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet: bool = False,
-                   jout: list | None = None, choices: dict | None = None, options_out=None) -> list[Stroke]:
+                   jout: list | None = None, choices: dict | None = None, options_out=None,
+                   art: bool = False) -> list[Stroke]:
     """Strokes for one connected piece, in `box`'s u, v units, not yet in sewing order.
 
     jout (optional): a list the piece's junction classification is appended to as
@@ -1365,7 +1389,9 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
         else:
             smooth = _smooth_pairs(es, dirs, v[j], float(radius[j]), corners,
                                    {e: _near_end(pieces[e[0]], e[1], SECTOR_REACH * 2) for e in es},
-                                   others=[v[k] for k in ends if k != j])
+                                   others=[v[k] for k in ends if k != j], by_sector=art)
+        if art and smooth and _stem_runs_on(es, dirs, smooth, pieces):
+            smooth = []
         if smooth:
             smooth_at.append((np.array(v[j]), float(radius[j])))
             for a_, b_ in smooth:
@@ -1543,7 +1569,7 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
                             edge = run if run is not None else _end_edge_dir(boundary, contours, seg[1], d, sd["half"])
                             cuts[which] = _cut_name(edge, d)
                 pts = seg if which == 0 else seg[::-1]
-        out.append((pts, cuts, closed))
+        out.append((pts, cuts, closed, sd["half"]))
 
     # Straight or curved, in box units.
     x0, y0, x1, y1 = box
@@ -1552,14 +1578,15 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
         return ((p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0))
 
     strokes = []
-    for pts, cuts, closed in out:
+    for pts, cuts, closed, half in out:
         chord = pts[-1] - pts[0]
         n = np.hypot(*chord) or 1
         dev = np.abs(chord[0] * (pts[:, 1] - pts[0, 1]) - chord[1] * (pts[:, 0] - pts[0, 0])) / n
         # Straight if most of it is: a junction pulls the axis aside for a short way (a T's bar dips
         # into the stem by up to a few tolerances).
         tol = STRAIGHT_PCT / 100 * cap_mm
-        if not closed and np.median(dev) <= tol and dev.max() <= 4 * tol:
+        if not closed and ((np.median(dev) <= tol and dev.max() <= 4 * tol)
+                           or (art and _straight_past_junctions(pts, dev, 4 * tol, jrecs, half, boundary))):
             strokes.append(Stroke([uv(pts[0]), uv(pts[-1])], start_cut=cuts[0], end_cut=cuts[1]))
             continue
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
@@ -1572,6 +1599,39 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
         jout.append({"concavities": [(float(p[0]), float(p[1])) for p in corners],
                      "junctions": jrecs})
     return order_strokes(strokes)
+
+
+def _stem_runs_on(es, dirs, smooth, pieces) -> bool:
+    """Whether the branch a smooth reading leaves over is the short top (or foot) of a stem: in line
+    with one of the pair, and shorter than it. An "n"'s arch then butts against a stem sewn whole;
+    read smoothly the arch turned down the stem, and the stem's top was a bent scrap with its serif."""
+    size = {e: _length(pieces[e[0]].pts, range(len(pieces[e[0]].pts))) for e in es}
+    root = [e for e in es if all(e not in p for p in smooth)]
+    return len(root) == 1 and any(_turn(dirs[root[0]], dirs[e]) <= STEM_TURN_DEG and size[root[0]] < size[e]
+                                  for p in smooth for e in p)
+
+
+def _straight_past_junctions(pts, dev, tol: float, junctions, half: float, boundary) -> bool:
+    """Whether a stroke is straight apart from where another one meets it. There the axis runs to the
+    centre of the junction's circle, which touches the far edge and so sits up to (its radius - the
+    stroke's half width) off the stroke's own line: on a short bar (a serif foot) that dip is most of
+    its length, and the foot came out bent up into the stem. dev: each point's distance from the
+    chord; both ends must lie clear of every junction, or the chord itself says nothing, and at each
+    junction the outline must run a half width from the chord, as a bar's far edge does (the belly of
+    an S that a wide junction sits in does not)."""
+    from shapely.geometry import Point
+
+    u = (pts[-1] - pts[0]) / (np.hypot(*(pts[-1] - pts[0])) or 1)
+    allowed = np.full(len(pts), tol)
+    for j in junctions:
+        at = np.array(j["pos"])
+        near = np.hypot(*(pts - at).T) < JUNCTION_DIP_REACH * j["radius"]
+        if near.any() and abs(boundary.distance(Point(pts[0] + u * ((at - pts[0]) @ u))) - half) > BAR_EDGE_SHARE * half:
+            return False
+        allowed[near] = np.maximum(allowed[near], tol + max(0.0, j["radius"] - half))
+    if allowed.max() <= tol or allowed[0] > tol or allowed[-1] > tol:
+        return False
+    return bool((dev <= allowed).all())
 
 
 def order_strokes(strokes: list[Stroke]) -> list[Stroke]:
