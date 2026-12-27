@@ -61,8 +61,10 @@ class GroupedCLI(click.Group):
             sys.exit(e.exit_code)
 
     def invoke(self, ctx: click.Context):
+        from cli_anything_inkstitch.history import one_command
         try:
-            return super().invoke(ctx)
+            with one_command():
+                return super().invoke(ctx)
         except CLIError as e:
             print_error(ctx, e.error_type, str(e))
             sys.exit(e.exit_code)

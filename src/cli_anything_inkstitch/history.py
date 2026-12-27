@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from lxml import etree
@@ -19,10 +21,19 @@ def _ulid() -> str:
 
 HISTORY_LIMIT = 50
 
-# Patches embed XML strings directly in the project JSON, which is parsed and
-# rewritten on every command. Cap how much XML one entry may carry so a huge
-# subtree_replace can't balloon the project file (50-entry ring buffer × MBs).
-MAX_PATCH_XML_BYTES = 256 * 1024
+# The CLI command being run (cli.GroupedCLI.invoke). Entries pushed under the same one become a
+# single entry, so one command is one undo however many times it saves on the way. The servers
+# (artifact, mcp) start a new one for each edit they take.
+_command: ContextVar[str | None] = ContextVar("history_command", default=None)
+
+
+@contextlib.contextmanager
+def one_command():
+    token = _command.set(_ulid())
+    try:
+        yield
+    finally:
+        _command.reset(token)
 
 
 def _now_iso() -> str:
@@ -51,9 +62,7 @@ def subtree_replace(target_xpath: str, before_xml: str, after_xml: str) -> dict:
 
 def document_replace(before_xml: str, after_xml: str) -> dict:
     """Whole-document swap — for binary tools that rewrite the full SVG
-    (subtree_replace can't target the root). Same oversize guard applies:
-    make_entry degrades entries beyond MAX_PATCH_XML_BYTES to an explicit
-    non-undoable marker."""
+    (subtree_replace can't target the root)."""
     return {
         "type": "document_replace",
         "before_xml": before_xml,
@@ -158,6 +167,24 @@ def multi_patch(patches: list[dict]) -> dict:
     return {"type": "multi", "patches": patches}
 
 
+def join_patches(patches: list[dict]) -> dict:
+    """One patch that does what `patches` do in order. Two whole-document swaps become one, from
+    the first's before to the last's after, along with any SVG patch between them. A metadata_diff
+    between them keeps them apart: it also sets the session, and its place in the order counts."""
+    out: list[dict] = []
+    for p in (q for p in patches for q in (p["patches"] if p["type"] == "multi" else [p])):
+        if p["type"] == "document_replace":
+            for i in range(len(out) - 1, -1, -1):
+                if has_metadata(out[i]):
+                    break
+                if out[i]["type"] == "document_replace":
+                    p = {**p, "before_xml": out[i]["before_xml"]}
+                    del out[i:]
+                    break
+        out.append(p)
+    return out[0] if len(out) == 1 else multi_patch(out)
+
+
 def has_metadata(patch: dict) -> bool:
     """True if the patch, or any patch inside a multi, is a metadata_diff
     (applied to the project's session, not the SVG tree)."""
@@ -173,7 +200,7 @@ def fold_new_entries(history: dict, before_ids: set, label: str) -> dict | None:
     new entries must be the contiguous tail ending at the cursor (nothing was
     undone in between). Metadata entries may be folded: `session undo`
     walks a multi and reverses each part, metadata included. An oversize
-    entry has no patch to replay, so a batch containing one is not folded.
+    entry (written before M-5a) has no patch to replay, so it is not folded.
     Returns the merged entry, or None if nothing was folded."""
     entries = history.get("entries", [])
     cursor = history.get("cursor", len(entries) - 1)
@@ -185,7 +212,7 @@ def fold_new_entries(history: dict, before_ids: set, label: str) -> dict | None:
         return None
     scopes = {e.get("scope", "svg") for e in new}
     merged = make_entry(command=label,
-                        patch=multi_patch([e["patch"] for e in new]),
+                        patch=join_patches([e["patch"] for e in new]),
                         scope=scopes.pop() if len(scopes) == 1 else "mixed")
     history["entries"] = live[: -len(new)]
     history["cursor"] = len(history["entries"]) - 1
@@ -195,26 +222,7 @@ def fold_new_entries(history: dict, before_ids: set, label: str) -> dict | None:
 
 # ---- entry construction + ring buffer ----
 
-def _patch_xml_bytes(patch: dict) -> int:
-    own = sum(
-        len(v.encode("utf-8", "ignore"))
-        for k, v in patch.items()
-        if isinstance(v, str) and k.endswith("_xml")
-    )
-    return own + sum(_patch_xml_bytes(p) for p in patch.get("patches", []))
-
-
 def make_entry(command: str, patch: dict, scope: str = "svg") -> dict:
-    size = _patch_xml_bytes(patch)
-    if size > MAX_PATCH_XML_BYTES:
-        # Record the command but not the (huge) XML payload. apply_patch
-        # refuses these with a clear message instead of silently bloating
-        # the project file.
-        patch = {
-            "type": "oversize",
-            "original_type": patch.get("type"),
-            "xml_bytes": size,
-        }
     return {
         "id": _ulid(),
         "ts": _now_iso(),
@@ -225,12 +233,21 @@ def make_entry(command: str, patch: dict, scope: str = "svg") -> dict:
 
 
 def push(history: dict, entry: dict) -> None:
-    """Append entry, truncating any 'redo' branch and enforcing the ring buffer."""
+    """Append entry, truncating any 'redo' branch and enforcing the ring buffer. An entry of the
+    same CLI command as the one before it is joined to it (one_command)."""
     cursor = history.get("cursor", -1)
     entries = history.get("entries", [])
     # drop any redo branch past cursor
     if cursor < len(entries) - 1:
         entries = entries[: cursor + 1]
+    group = _command.get()
+    last = entries[-1] if entries else None
+    if group and last and last.get("group") == group:
+        entry = {**last, "patch": join_patches([last["patch"], entry["patch"]]),
+                 "scope": last["scope"] if last["scope"] == entry["scope"] else "mixed"}
+        entries.pop()
+    elif group:
+        entry = {**entry, "group": group}
     entries.append(entry)
     # ring buffer
     if len(entries) > HISTORY_LIMIT:
@@ -286,9 +303,9 @@ def apply_patch(tree, patch: dict, *, reverse: bool = False) -> None:
         pass
     elif ptype == "oversize":
         raise ProjectError(
-            f"this history entry's change was too large to record "
-            f"({patch.get('xml_bytes', '?')} bytes of XML, limit {MAX_PATCH_XML_BYTES}); "
-            "undo/redo is unavailable for it. Use `session reset` to clear history."
+            "this history entry was made by an older version, which left out a change this large "
+            f"({patch.get('xml_bytes', '?')} bytes of XML); undo/redo is unavailable for it. "
+            "Use `session reset` to clear history."
         )
     else:
         raise ProjectError(f"unknown patch type: {ptype}")

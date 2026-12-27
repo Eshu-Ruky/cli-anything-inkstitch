@@ -159,31 +159,13 @@ def test_push_enforces_ring_buffer_limit():
     assert can_undo(h)
 
 
-# ---- oversize patch guard ----
-
-def test_oversize_patch_is_not_stored_verbatim():
-    from cli_anything_inkstitch.history import MAX_PATCH_XML_BYTES
-
-    huge = "x" * (MAX_PATCH_XML_BYTES + 1)
-    entry = make_entry("big command", subtree_replace("//*[@id='a']", huge, huge))
-    assert entry["patch"]["type"] == "oversize"
-    assert entry["patch"]["original_type"] == "subtree_replace"
-    # the huge XML must not be in the stored entry
-    import json as _json
-    assert len(_json.dumps(entry)) < 1000
-
+# ---- entries of older versions, which left big changes out ----
 
 def test_oversize_patch_refuses_apply(tree):
     entry = make_entry("big", {"type": "oversize", "original_type": "subtree_replace",
                                "xml_bytes": 999999})
-    with pytest.raises(ProjectError, match="too large"):
+    with pytest.raises(ProjectError, match="older version"):
         apply_patch(tree, entry["patch"])
-
-
-def test_normal_patch_passes_size_guard():
-    patch = subtree_replace("//*[@id='a']", "<a/>", "<b/>")
-    entry = make_entry("small", patch)
-    assert entry["patch"]["type"] == "subtree_replace"
 
 
 # ---- session metadata helpers (None == key absent) ----
@@ -221,9 +203,3 @@ class TestDocumentReplace:
         assert find(tree, "a").get("stroke") == "blue"
         apply_patch(tree, patch, reverse=True)
         assert find(tree, "a").get("stroke") == "red"
-
-    def test_oversize_document_degrades_to_marker(self):
-        from cli_anything_inkstitch.history import MAX_PATCH_XML_BYTES, document_replace
-        huge = "<svg>" + "x" * MAX_PATCH_XML_BYTES + "</svg>"
-        entry = make_entry("tools something", document_replace(huge, huge))
-        assert entry["patch"]["type"] == "oversize"
