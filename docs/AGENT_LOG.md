@@ -1869,7 +1869,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### AU-6 — text-to-satin about four times faster, same stitches
 - Date / agent: 2026-12-27 / Claude Code
-- Branch / PR: `local/lettering-speed`, on top of PR #94 / not pushed
+- Branch / PR: `claude/lettering-speed`, on top of PR #94 / PR #96
 - Status: done
 - What changed: `glyph_columns.plan_text` plans each character once (`_plan_glyphs`) and runs the junction search in worker processes (`_in_processes`, which plans in turn where a host has none); `_search_junctions` skips cuts that come to strokes it has already planned; `autostrokes._axis_graph` remembers the medial axis; `engine_tools.route_groups` runs auto_satin for several letters at once and takes each routed group from its own run.
 - How it was verified: 372 letters (A-Z, a-z, 0-9 in C059 Bold, DejaVu Serif Bold and P052 Roman at 6 and 15 mm) planned by the old and the new code: equal to the last digit. "Hammer and Eel Book Kept Mill" at 12 mm exports the same CSV byte for byte, 60 s before and 16 s after. `tests/test_lettering_speed.py`. Full suite with the engine.
