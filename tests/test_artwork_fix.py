@@ -94,6 +94,15 @@ def test_loose_thread_gets_a_trim(make):
     assert a.get(INK + "trim_after") == "True"
 
 
+def test_fabric_and_fixes_are_one_undo(make):
+    svg, proj, art = make(doc(SHAPES, {"a": 'inkstitch:fill_underlay="False"'}))
+    before = canon(svg)
+    got = fix(proj, art, "--fabric", "twill")
+    assert got["written"] and got["fabric"] == "twill" and got["set_fabric"]["elements_changed"]
+    run("--project", proj, "session", "undo")
+    assert canon(svg) == before
+
+
 def test_rows_too_far_apart(make):
     gap = 'inkstitch:trim_after="True" inkstitch:fill_underlay="False" inkstitch:row_spacing_mm="1.6"'
     svg, proj, art = make(doc(SHAPES, {"c": gap}))

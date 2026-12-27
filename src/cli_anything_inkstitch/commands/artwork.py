@@ -181,10 +181,6 @@ def fix_project(ctx, project_path, art_path, *, fabric, target, tries, options, 
             entry = make_entry(command="artwork fix", patch=document_replace(
                 etree.tostring(tree.getroot()).decode("utf-8"),
                 etree.tostring(got["tree"].getroot()).decode("utf-8")))
-            if entry["patch"]["type"] == "oversize":
-                # too big for the undo history: keep the state before as a checkpoint
-                from cli_anything_inkstitch.checkpoints import record_checkpoint
-                record_checkpoint(proj, tree, "before artwork fix", auto=True)
             push(proj.history, entry)
             tree._setroot(got["tree"].getroot())
     problems = [f for c in got["checks"].values() for f in c["findings"] if f["severity"] == "error"]
