@@ -61,6 +61,9 @@ cli-anything-inkstitch params set --project $PROJ --id logo_outline \
 # Validate and auto-fix what can be fixed
 cli-anything-inkstitch --json validate fix --project $PROJ
 
+# Compare with the original artwork and fix what differs (pip install -e '.[artwork]')
+cli-anything-inkstitch --json artwork fix --project $PROJ --art /abs/logo.png --out /tmp/check.png
+
 # Preview the stitch plan as PNG so the LLM (or you) can visually evaluate
 cli-anything-inkstitch preview generate --project $PROJ \
     --out /tmp/logo-preview.svg --raster --dpi 200

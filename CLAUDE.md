@@ -142,6 +142,8 @@ src/cli_anything_inkstitch/
         tools_layout.py     #   laydown/overlap/knockout/letter-spacing/wide-satins,
         tools_lineart.py    #   digitize-lineart
         validate.py
+        artwork.py          # check / fix / batch: the stitches against the original artwork
+        learn.py            # mistakes / propose / approve / list / rollback
         preview.py
         export.py
         schema_group.py
@@ -167,6 +169,11 @@ src/cli_anything_inkstitch/
         bx.py               # Embrilliance BX binary parsing + descender thresholds
         needle_path.py      # thread path per colour block from a machine file; DST split
                             # stitches (jump + stitch) labelled "split", not travel
+        artwork_check.py    # compare + score (calibration: docs/evidence/A-1; re-run it after any change)
+        artwork_fix.py      # the fix loop, on a private copy; OUTSIDE_CHECKS can veto a pass
+        artwork_batch.py    # folder run + report.html
+        pucker.py           # pull / pucker risk rules
+        learned.py          # mistakes log, proposals, data/learned_defaults.json
         coverage.py         # thread coverage of the art (preview density)
         machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds
                             # the replan check + engine pipeline (re-exported)

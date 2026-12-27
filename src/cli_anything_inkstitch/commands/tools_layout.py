@@ -62,7 +62,7 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, s
     (`document set-fabric`).
     """
     from cli_anything_inkstitch.binary import installed_version
-    from cli_anything_inkstitch.commands.document import _resize_targets
+    from cli_anything_inkstitch.svg.elements import sewn_elements
     from cli_anything_inkstitch.commands.params import _apply_params_to_element
     from cli_anything_inkstitch.embroidery import laydown as ld
     from cli_anything_inkstitch.schema.cache import load_schema
@@ -92,7 +92,7 @@ def laydown(ctx, project_path, style, spacing_mm, margin_mm, bridge_mm, angle, s
                 raise UserError("a laydown is an open fill: --spacing-mm under 0.8 is a "
                                 "normal fill, use params instead")
             mm = mm_per_user_unit(root)
-            targets = list(_resize_targets(root))
+            targets = list(sewn_elements(root))
             if not targets:
                 raise UserError("the design has nothing to sew a laydown under")
             geom = ld.footprint(root, mm, margin_mm=margin_mm, bridge_mm=bridge_mm)

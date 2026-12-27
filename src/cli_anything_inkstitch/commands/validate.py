@@ -7,6 +7,7 @@ from lxml import etree
 
 from cli_anything_inkstitch.binary import discover, run_extension
 from cli_anything_inkstitch.commands._helpers import open_project
+from cli_anything_inkstitch.embroidery.fabric_presets import FABRICS as _FABRICS
 from cli_anything_inkstitch.errors import UserError, ValidationError
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.schema.cache import load_schema, schema_warning
@@ -147,6 +148,44 @@ def lint_cmd(ctx, project_path, limits_path, strict):
     shop = limits_path or (result.get("limits") or {}).get("source")
     if strict and shop and result["warnings"]:
         raise ValidationError(f"{len(result['warnings'])} finding(s) outside the shop limits")
+
+
+@validate.command("pull-risk")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--fabric", type=click.Choice(sorted(_FABRICS)), default=None,
+              help="Judge for this fabric (default: the project's, `document set-fabric`, "
+                   "else standard).")
+@click.option("--strict", is_flag=True, help="Exit non-zero on a high risk.")
+@click.pass_context
+def pull_risk_cmd(ctx, project_path, fabric, strict):
+    """Where the fabric is likely to pull or pucker, from known causes.
+
+    Missing underlay, too little pull compensation, stitches too close for the
+    fabric, big areas sewn in one direction, long satin stitches and spots
+    where layers stack (embroidery/pucker.py). A list of risks: only a sew-out
+    shows what the fabric does. Requires the Ink/Stitch binary.
+    """
+    from cli_anything_inkstitch.artifact.design_model import (
+        _uu_per_mm, extract_stitch_blocks, stitch_plan_svg)
+    from cli_anything_inkstitch.commands._helpers import get_project_path
+    from cli_anything_inkstitch.embroidery.artwork_fix import outside_checks, protected_ids
+    from cli_anything_inkstitch.embroidery.pucker import risks
+    proj_file = get_project_path(ctx, project_path)
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
+        root = tree.getroot()
+        fabric = fabric or (proj.session.get("context") or {}).get("fabric")
+    plan = stitch_plan_svg(proj_file, binary_override=ctx.obj.get("binary_override"))
+    result = risks(root, extract_stitch_blocks(plan)["blocks"], _uu_per_mm(root), fabric,
+                   skip=protected_ids(outside_checks(proj_file)))
+
+    def human(console):
+        console.print(f"pull and pucker risk on {result['fabric']} fabric: {result['level']}")
+        for f in result["findings"]:
+            console.print(f"  {f['level']}: {f['object']}: {f['message']}"
+                          + (f" (fix: {f['fix']})" if f["fix"] else ""))
+    emit(ctx, result, human=human)
+    if strict and result["level"] == "high":
+        raise ValidationError(f"{result['counts']['high']} high pull or pucker risk(s)")
 
 
 @validate.command("run")
