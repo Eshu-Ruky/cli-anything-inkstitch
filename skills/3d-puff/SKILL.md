@@ -23,24 +23,26 @@ P=--project=/abs/p.json
 cli-anything-inkstitch tools puff $P --ids P,U,F1,F2 --dry-run
 # 3. apply
 cli-anything-inkstitch tools puff $P --ids P,U,F1,F2
-# 4. export, then look at the whole plan
+# 4. check it: is the foam cut all round, covered, and free of loose thread?
+cli-anything-inkstitch tools puff-check $P
+# 5. export, then look at the whole plan
 cli-anything-inkstitch export file $P --format dst --out /abs/logo.dst
 cli-anything-inkstitch preview stitch-sim --dst /abs/logo.dst --out /abs/sim.png
 ```
 
-**Sequence before you puff, never after.** `tools puff` moves the puff
-columns to the end and puts a stop on the last flat element. `tools sequence`
-does not know about that stop: run after `tools puff` on a cap test design, it
-moved a flat letter of the same colour to after the stop and after the puff
-columns, where it would sew over the foam. If you must re-sequence, undo the
-puff (`session undo`), sequence, and puff again.
+**Sequence before you puff.** `tools puff` moves the puff columns to the end
+and puts a stop on the last flat element. `tools sequence` keeps to its side of
+that stop but can put end caps on top of their columns, and any other
+re-ordering can put a flat part over the foam:
+`tools puff-check` reports it, and running `tools puff` again repairs it (a
+re-run rebuilds caps, settings, order and stop, and changes nothing else).
 
 `tools puff` does steps the digitizer would otherwise do by hand:
 
 | What | Value | Source |
 |------|-------|--------|
 | Stitch type | satin columns only; fills are skipped | Hatch: satin has no stitches inside to flatten the foam |
-| Column width | 3-7 mm ideal; under 3 or over 7 warned; under 2 or over 12 refused | Wilcom: 3 mm minimum, 2 mm over-compresses, 10-12 mm max; Hatch: about 7 mm |
+| Column width | 3-7 mm ideal; under 3 or over 7 warned; under 2 or over 20 refused; thin tips of slanted ends don't count | Wilcom: 3 mm minimum, 2 mm over-compresses, 10-12 mm max; Hatch: about 7 mm |
 | Spacing | 0.18 mm (Ink/Stitch peak to peak) | Wilcom 0.18, Hatch 0.16, both 0.45 x their default; Ink/Stitch's default is 0.4 |
 | Underlay | none, except one centre run at 4 mm stitches (the tack-down) | Hatch: underlay pushes the foam down; one centre run holds it |
 | Pull compensation | 0 | Wilcom: no pull compensation |
@@ -95,9 +97,42 @@ text, knits) or for a softer, rounded look; check `tools density-map`.
 * After sewing, tear the foam away from the edges; a heat gun shrinks the
   little bits left at the ends.
 
+## `tools puff-check`
+
+Run it after `tools puff`, after any later change, and on plain satin columns
+before puffing (`--ids`, shape checks only). It changes nothing. Each finding
+says what is wrong, where (`at`, page mm from the top left) and how to repair
+it; `fix.auto` is true when the given command can simply be run. `ok` is false
+on any `error`.
+
+| Check | Limit | Source |
+|---|---|---|
+| `too_narrow`, `narrow`, `wide`, `wide_split`, `too_wide` | 2, 3, 7, 10, 20 mm, held for 1 mm of the column | as above |
+| `sharp_corner` | 75 degrees within one column width | geometry: the inner radius is under a quarter of the width |
+| `narrow_gap` | 1.27 mm between puffed parts | Printful |
+| `small_counter` | a closed hole under 2 mm across | starting point |
+| `stacked` | columns overlapping by more than 1.2 mm | joins overlap 0.8 mm |
+| `left_flat` | a flat satin piece touching a raised one of the same letter | |
+| `open_end` | an end with no cap and no join | Hatch, Melco |
+| `spacing_too_open`, `spacing_too_tight` | 0.22 mm (error over 0.30), 0.16 mm | Ruky's advice; Hatch |
+| `underlay_on`, `no_tack_down`, `pull_compensation_on`, `split_on` | the puff settings were changed | as above |
+| `foam_stop_missing`, `flat_over_foam`, `flat_after_puff`, `stop_inside_puff`, `cap_over_column` | order | Melco |
+| `foam_not_cut` | an edge stretch with needle holes over 0.35 mm apart | measured on the stitches |
+| `foam_shows` | over 0.5 mm² without thread | measured |
+| `foam_perforated` | over 0.8 holes per mm² in the middle of a column | measured |
+| `holes_crowded` | over 28 holes within 0.4 mm | calibrated on three alphabets |
+| `travel_sewn_over_foam`, `travel_loose_over_foam` | over 1 mm of thread on loose foam | measured |
+
+It can't feel the foam: a clean report means the file follows the rules, not
+that the sew-out is good.
+
+**Pick the font for puff.** In three bold alphabets at 25 mm, the sans serifs
+(DejaVu Sans Bold, Lato Black) puffed cleanly in most letters; a bold serif
+(DejaVu Serif Bold) mostly didn't: its serifs and thin strokes are under 3 mm.
+
 ## What to check
 
-1. `tools puff` findings: every `warning`/`error` names the column and why.
+1. `tools puff-check`, and the `tools puff` findings: every `warning`/`error` names the column and why.
    Then confirm the order in the SVG (or `element list`): every flat element
    before the one with `stop_after`, every puff column and cap after it.
 2. The whole stitch plan, not a crop: each puff column dense from rail to

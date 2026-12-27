@@ -82,6 +82,7 @@ CAP_OVERHANG_MM = 0.5         # Wilcom: about 0.5 mm past the end of the satin
 CAP_DEPTH_MM = 1.5            # starting point, no published number: needs a sew-out
 CAP_FEATHER_PERCENT = 0       # Ruky's 2nd review: a clean, uniform cap edge (the 25 %
                               # feather of the 1st review scattered penetrations at the top)
+TRIM_GAP_MM = 1.0             # a longer move between puff columns is trimmed
 POINTED_END_MM = 1.0          # an end narrower than this is a point, no cap
 
 
@@ -150,11 +151,78 @@ def width_findings(narrowest_mm: float, widest_mm: float) -> list[dict]:
     return out
 
 
+SUSTAINED_MM = 1.0            # a width counts when it holds for this long
+
+
+def width_profile(rail_a: list, rail_b: list, mm: float = 1.0, step_mm: float = 0.25) -> list:
+    """[(mm along rail A, width in mm, middle point)] every ``step_mm``: each
+    point of rail A to the nearest point of rail B."""
+    from shapely.geometry import LineString
+    la, lb = LineString(rail_a), LineString(_orient(rail_a, rail_b))
+    n = max(int(la.length * mm / step_mm), 24)
+    out = []
+    for k in range(n + 1):
+        s = la.length * k / n
+        p = la.interpolate(s)
+        q = lb.interpolate(lb.project(p))
+        out.append((s * mm, p.distance(q) * mm, ((p.x + q.x) / 2, (p.y + q.y) / 2)))
+    return out
+
+
+def split_tips(profile: list, closed: bool = False,
+               under_mm: float = HARD_MIN_WIDTH_MM) -> tuple[list, list]:
+    """(the column's body, its thin tips). A slanted or pointed end (an arm of
+    a K, the terminal of an S) runs down to nothing over a short stretch while
+    the column behind it is full width. Judging a column by its narrowest
+    point refused all of it for that tip, and the letter sewed half flat.
+    A tip is a stretch under ``under_mm`` that reaches an end and is no
+    longer than the column is wide."""
+    if closed or not profile:
+        return list(profile), []
+    ws = sorted(p[1] for p in profile)
+    typical = ws[len(ws) // 2]
+    thin = [p[1] < under_mm - 0.005 for p in profile]
+    n = len(profile)
+    i = 0
+    while i < n and thin[i]:
+        i += 1
+    j = n
+    while j > i and thin[j - 1]:
+        j -= 1
+    total = profile[-1][0]
+    if i and profile[min(i, n - 1)][0] > typical:
+        i = 0
+    if j < n and total - profile[j - 1][0] > typical:
+        j = n
+    return profile[i:j], profile[:i] + profile[j:]
+
+
+def sustained_widths(body: list) -> tuple[float, float]:
+    """(narrowest, widest) that hold for SUSTAINED_MM of the column: one odd
+    sample at a corner or a cut doesn't decide."""
+    if not body:
+        return 0.0, 0.0
+    step = (body[-1][0] - body[0][0]) / max(len(body) - 1, 1)
+    k = min(len(body), max(1, math.ceil(SUSTAINED_MM / step) + 1 if step > 0 else 1))
+    win = [[p[1] for p in body[i:i + k]] for i in range(len(body) - k + 1)]
+    return min(max(w) for w in win), max(min(w) for w in win)
+
+
 # ---- end caps ------------------------------------------------------------------
 
 def _orient(rail_a: list, rail_b: list) -> list:
-    from cli_anything_inkstitch.embroidery.wide_shapes import _orient as o
-    return o(rail_a, rail_b)
+    """rail_b running the way rail_a does, by the engine's own test: ten
+    points along both rails, whichever direction keeps them closer
+    (lib/elements/satin_column.py _get_rails_to_reverse). Comparing only the
+    ends can't tell on a loop that comes back to its start (the lower half
+    of an 8), and rungs built the wrong way round miss it."""
+    from shapely.geometry import LineString
+    la, lb = LineString(rail_a), LineString(rail_b)
+    at = [k / 10 for k in range(10)]
+    p = [la.interpolate(t, normalized=True) for t in at]
+    same = sum(a.distance(lb.interpolate(t, normalized=True)) for a, t in zip(p, at))
+    flip = sum(a.distance(lb.interpolate(1 - t, normalized=True)) for a, t in zip(p, at))
+    return list(reversed(rail_b)) if same > flip else list(rail_b)
 
 
 def _closed(rail: list, tol: float) -> bool:
@@ -164,6 +232,45 @@ def _closed(rail: list, tol: float) -> bool:
 def _unit(v):
     n = math.hypot(*v)
     return (v[0] / n, v[1] / n) if n > 1e-12 else (0.0, 0.0)
+
+
+def column_centre(rail_a: list, rail_b: list, rungs=None, n: int = 96):
+    """The column's centre line (LineString), the rails paired the way the
+    engine pairs them: at the rungs, evenly in between (satin_column.py cuts
+    both rails at every rung). Pairing by length alone (all this did before)
+    skews the line as soon as one rail is longer than the other: a D's stem
+    with flared corners came out 24 degrees off at its ends, no cap could be
+    built square to it, and both ends stayed open."""
+    from shapely.geometry import LineString, Point
+    b = _orient(rail_a, rail_b)
+    la, lb = LineString(rail_a), LineString(b)
+    ties = [(0.0, 0.0), (la.length, lb.length)]
+    for rung in rungs or []:
+        if len(rung) < 2:
+            continue
+        line = LineString(rung)
+        pa, pb = line.intersection(la), line.intersection(lb)
+        if isinstance(pa, Point) and isinstance(pb, Point) and not pa.is_empty \
+                and not pb.is_empty:
+            ties.append((la.project(pa), lb.project(pb)))
+    ties.sort()
+    kept = [ties[0]]
+    for t in ties[1:]:                  # both rails must run forward
+        if t[0] > kept[-1][0] and t[1] > kept[-1][1] and t[1] <= lb.length:
+            kept.append(t)
+    if kept[-1] != ties[-1]:
+        kept[-1] = ties[-1]
+    total = la.length + lb.length or 1.0
+    pts = []
+    for (a0, b0), (a1, b1) in zip(kept, kept[1:]):
+        m = max(1, round(n * (a1 - a0 + b1 - b0) / total))
+        for k in range(m):
+            p = la.interpolate(a0 + (a1 - a0) * k / m)
+            q = lb.interpolate(b0 + (b1 - b0) * k / m)
+            pts.append(((p.x + q.x) / 2, (p.y + q.y) / 2))
+    p, q = la.interpolate(la.length), lb.interpolate(lb.length)
+    pts.append(((p.x + q.x) / 2, (p.y + q.y) / 2))
+    return LineString(pts)
 
 
 def _frame(centre, s: float):
@@ -193,9 +300,70 @@ def _cross(rail, p, n, reach: float):
     return (q.x, q.y)
 
 
+SLANT_TURN_DEG = 35.0         # a rail that turns this much near its tip runs along the end edge
+
+
+def _slanted_edge(rail: list, end: str, reach: float):
+    """(corner, distance from the tip to it) when a rail's last stretch runs
+    along the column's slanted end, else None. Lettering draws a V's or W's
+    arm this way: one rail turns the corner and follows the top edge to a
+    point on the other. That edge is the open end: 2-4 mm of it had no close
+    needle holes, and as a "pointed end" it got no cap."""
+    pts = rail if end == "start" else rail[::-1]
+    gone = 0.0
+    for p, q, r in zip(pts, pts[1:], pts[2:]):
+        gone += math.dist(p, q)
+        if gone > reach:
+            return None
+        u, v = _unit((q[0] - p[0], q[1] - p[1])), _unit((r[0] - q[0], r[1] - q[1]))
+        if u[0] * v[0] + u[1] * v[1] < math.cos(math.radians(SLANT_TURN_DEG)):
+            return q, gone
+    return None
+
+
+def _slanted_cap(rail_a: list, b: list, end: str, uu_per_mm: float, depth: float, o: float):
+    """Cap rails (inner, outer) and edge length for a slanted end, or None."""
+    from shapely.geometry import LineString
+    la, lb = LineString(rail_a), LineString(b)
+    ws = sorted(p[1] for p in width_profile(rail_a, b, 1.0, 0.5 * uu_per_mm))
+    reach = 2.5 * ws[len(ws) // 2]
+    best = None
+    for own, other in ((rail_a, b), (b, rail_a)):
+        hit = _slanted_edge(own, end, reach)
+        if hit and hit[1] >= HARD_MIN_WIDTH_MM * uu_per_mm and (best is None or hit[1] > best[1]):
+            best = (hit[0], hit[1], own is rail_a, other[0] if end == "start" else other[-1])
+    if best is None:
+        return None
+    corner, length, on_a, tip = best
+    along = _unit((tip[0] - corner[0], tip[1] - corner[1]))
+    n = (-along[1], along[0])
+    mid = ((corner[0] + tip[0]) / 2, (corner[1] + tip[1]) / 2)
+    c = la.interpolate(0.5, normalized=True)
+    if (mid[0] - c.x) * n[0] + (mid[1] - c.y) * n[1] < 0:
+        n = (-n[0], -n[1])                      # out of the column
+
+    def inside(line, start):
+        """The point of a rail that lies ``depth`` in from the end edge."""
+        steps = 60
+        for k in range(steps + 1):
+            s = start + (reach * k / steps)
+            if s > line.length / 2:
+                break
+            p = line.interpolate(s if end == "start" else line.length - s)
+            if (corner[0] - p.x) * n[0] + (corner[1] - p.y) * n[1] >= depth:
+                return p.x, p.y
+        return None
+    qa, qb = inside(la, length if on_a else 0.0), inside(lb, 0.0 if on_a else length)
+    if qa is None or qb is None:
+        return None
+    ea, eb = (corner, tip) if on_a else (tip, corner)
+    outer = [(p[0] + n[0] * o, p[1] + n[1] * o) for p in (ea, eb)]
+    return ([qa, qb], outer), math.dist(corner, tip), n, mid
+
+
 def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
              depth_mm: float = CAP_DEPTH_MM, overhang_mm: float = CAP_OVERHANG_MM,
-             taper: float = 0.0) -> list[dict]:
+             taper: float = 0.0, rungs=None) -> list[dict]:
     """The two ends of a satin and the cap satin for each.
 
     Each entry: ``end`` ("start" or "end", along rail A), ``width_mm``,
@@ -220,13 +388,11 @@ def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
     """
     from shapely.geometry import LineString
 
-    from cli_anything_inkstitch.embroidery.wide_shapes import centre_line
-
     b = _orient(rail_a, rail_b)
     if _closed(rail_a, 0.05 * uu_per_mm) and _closed(b, 0.05 * uu_per_mm):
         return [{"end": e, "rails": None, "reason": "closed column, no ends"}
                 for e in ("start", "end")]
-    centre = LineString(centre_line(rail_a, b, n=96))
+    centre = column_centre(rail_a, b, rungs)
     L = centre.length
     depth = min(depth_mm * uu_per_mm, L / 3)
     o = overhang_mm * uu_per_mm
@@ -244,14 +410,30 @@ def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
                  "outward": (-inward[0], -inward[1]),
                  "probe": (mid[0] - inward[0] * 0.3 * uu_per_mm,
                            mid[1] - inward[1] * 0.3 * uu_per_mm)}
+        slant = (_slanted_cap(rail_a, b, end, uu_per_mm, depth, o)
+                 if width_mm < POINTED_END_MM else None)
+        if slant:
+            rails, edge, out_n, mid = slant
+            entry.update(width_mm=round(edge / uu_per_mm, 2), outward=out_n, rails=rails,
+                         slanted=True, feather_percent=0.0,
+                         probe=(mid[0] + out_n[0] * 0.3 * uu_per_mm,
+                                mid[1] + out_n[1] * 0.3 * uu_per_mm))
+            out.append(entry)
+            continue
         if width_mm < POINTED_END_MM:
             entry.update(rails=None, reason=f"pointed end ({width_mm:.1f} mm)")
             out.append(entry)
             continue
         if qa is None or qb is None:
-            entry.update(rails=None, reason="no column frame at the cap depth")
-            out.append(entry)
-            continue
+            # a flared or slanted end: the square line there misses a rail.
+            # Take the rails themselves at the cap depth; an end left open
+            # is worse than a cap a little out of square
+            la, lb = LineString(rail_a), LineString(b)
+            da, db = min(depth, la.length / 3), min(depth, lb.length / 3)
+            if end == "end":
+                da, db = la.length - da, lb.length - db
+            ga, gb = la.interpolate(da), lb.interpolate(db)
+            qa, qb = (ga.x, ga.y), (gb.x, gb.y)
         outer = [(pa[0] - inward[0] * o, pa[1] - inward[1] * o),
                  (pb[0] - inward[0] * o, pb[1] - inward[1] * o)]
         inner = [qa, qb]
@@ -265,7 +447,8 @@ def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
     return out
 
 
-def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.0) -> list:
+def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.0,
+               rungs=None) -> list:
     """Rungs square to the column's centre line every ``step_mm`` (Ruky's
     review of PR 44: a curved puff column's stitch angle must turn smoothly,
     C1, with no seam at the crown of an arch where foam can show).
@@ -276,14 +459,17 @@ def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.
     line give a stitch direction that turns continuously. A rung that would
     cross one already kept (the inside of a corner tighter than the column)
     is dropped, so at a sharp corner the engine turns the stitches itself
-    over the gap: that is the hard angle change a corner needs."""
+    over the gap: that is the hard angle change a corner needs.
+
+    ``rungs``: the column's own rungs. They pair the rails for the centre
+    line, and where new rungs had to be dropped (a gap over two steps) they
+    are kept, or the engine cuts straight across a drawn corner (the top left
+    corner of a B came out bevelled)."""
     from shapely.geometry import LineString
 
-    from cli_anything_inkstitch.embroidery.wide_shapes import centre_line
-
     b = _orient(rail_a, rail_b)
-    centre = LineString(centre_line(rail_a, b, n=max(32, int(LineString(rail_a).length
-                                                            / (0.25 * uu_per_mm)))))
+    centre = column_centre(rail_a, b, rungs, n=max(32, int(LineString(rail_a).length
+                                                           / (0.25 * uu_per_mm))))
     L = centre.length
     step = step_mm * uu_per_mm
     ext = 0.1 * uu_per_mm
@@ -307,7 +493,19 @@ def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.
             continue
         kept.append(r)
         kept_lines.append(line)
+    own = [LineString(r) for r in rungs or [] if len(r) >= 2]
+    news = list(kept_lines)
+    for r, line in zip([r for r in rungs or [] if len(r) >= 2], own):
+        if all(_one_point(line.intersection(x)) for x in (la, lb)) and \
+                all(line.distance(k) > 2 * step for k in news) and \
+                not any(line.intersects(k) for k in kept_lines):
+            kept.append(list(r))
+            kept_lines.append(line)
     return kept
+
+
+def _one_point(g) -> bool:
+    return g.geom_type == "Point" and not g.is_empty
 
 
 def cap_d(rails) -> str:
@@ -327,13 +525,19 @@ def cap_d(rails) -> str:
             f"M {f(r0)} L {f(r1)}")
 
 
-def split_settings(widest_mm: float) -> dict[str, str]:
+def split_settings(widest_mm: float, typical_mm: float | None = None) -> dict[str, str]:
     """Split for a puff column over SPLIT_FROM_MM (Ruky's 2nd review): the
     jittered equal split of tools wide-satins (embroidery/wide_shapes.py
     split_settings; readers there), so every row is cut at a different place
     and the needle never perforates one straight line through the foam."""
     from cli_anything_inkstitch.embroidery.wide_shapes import split_settings as ws
-    return ws(widest_mm, MAX_WIDTH_MM, zigzag_underlay=False)
+    out = ws(widest_mm, MAX_WIDTH_MM, zigzag_underlay=False)
+    if typical_mm is not None and typical_mm <= SPLIT_FROM_MM:
+        # wide in one spot only (a letter's corner): split just the rows over
+        # 10 mm. A length cut to fit the widest row (4 mm on a G) split every
+        # normal row too and riddled the whole column with holes.
+        out["max_stitch_length_mm"] = f"{SPLIT_FROM_MM:g}"
+    return out
 
 
 def extend_end(sub_d: str, at, vec) -> str:
@@ -352,6 +556,17 @@ def extend_end(sub_d: str, at, vec) -> str:
         return f"M {f(new)} L {f(first)} {rest}"
     new = (last[0] + vec[0], last[1] + vec[1])
     return f"{d} L {f(new)}"
+
+
+def depth_inside(end_mid, outward, poly, reach: float) -> float:
+    """How far a column's end already runs inside another column: the length
+    of the line from the end back along the column that lies in ``poly``."""
+    from shapely.geometry import LineString, Point
+    back = LineString([end_mid, (end_mid[0] - outward[0] * reach, end_mid[1] - outward[1] * reach)])
+    got = back.intersection(poly)
+    parts = [g for g in getattr(got, "geoms", [got]) if g.geom_type == "LineString"]
+    start = Point(end_mid)
+    return next((g.length for g in parts if g.distance(start) < 1e-6 * max(reach, 1.0)), 0.0)
 
 
 def end_edges(rail_a: list, rail_b: list) -> list:
@@ -425,5 +640,58 @@ def joined(probe, outlines) -> bool:
 def outline_polygon(rail_a: list, rail_b: list):
     from shapely.geometry import Polygon
     from cli_anything_inkstitch.embroidery.wide_shapes import satin_outline
-    poly = Polygon(satin_outline(rail_a, rail_b))
-    return poly if poly.is_valid else poly.buffer(0)
+    if _closed(rail_a, 1e-3) and _closed(rail_b, 1e-3):
+        # a ring: one rail inside the other. Joined end to end the two rings
+        # make a shape whose slit can cover the hole
+        a, b = Polygon(rail_a).buffer(0), Polygon(rail_b).buffer(0)
+        return a.symmetric_difference(b)
+    poly = Polygon(satin_outline(rail_a, _orient(rail_a, rail_b)))
+    if poly.is_valid:
+        return poly
+    # the outline crosses itself (a C whose ends touch): buffer(0) then fills
+    # its hole. Build the area from slices across the column instead.
+    from shapely.geometry import LineString, MultiPoint
+    from shapely.ops import unary_union
+    la, lb = LineString(rail_a), LineString(_orient(rail_a, rail_b))
+    n = max(48, min(400, int(max(la.length, lb.length) / (0.01 * (la.length + lb.length)) * 4)))
+    pa = [la.interpolate(k / n, normalized=True) for k in range(n + 1)]
+    pb = [lb.interpolate(k / n, normalized=True) for k in range(n + 1)]
+    return unary_union([MultiPoint([pa[k], pa[k + 1], pb[k], pb[k + 1]]).convex_hull
+                        .buffer(1e-6 * la.length) for k in range(n)])
+
+
+# ---- reading elements ----------------------------------------------------------
+
+SHAPE_TAGS = ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline")
+
+
+def stitchables(root) -> list:
+    """Shape elements the engine sews, in document (= sewing) order."""
+    from lxml import etree
+
+    from cli_anything_inkstitch.svg.elements import (
+        is_command_plumbing as _is_command_plumbing,
+        is_command_use as _is_command_use,
+    )
+    from cli_anything_inkstitch.svg.attrs import in_nonrendered_container
+    from cli_anything_inkstitch.svg.elements import classify
+    out = []
+    for e in root.iter():
+        if not isinstance(e.tag, str) or etree.QName(e.tag).localname not in SHAPE_TAGS:
+            continue
+        if not e.get("id") or _is_command_use(e) or _is_command_plumbing(e):
+            continue
+        if in_nonrendered_container(e) or classify(e) == "unassigned":
+            continue
+        out.append(e)
+    return out
+
+
+def satin_rails(elem):
+    """A satin column's two rails as points in its own units, or None."""
+    from cli_anything_inkstitch.svg.path import flatten_path
+    from cli_anything_inkstitch.svg.units import satin_parts
+    rails = [flatten_path(s, per_curve=48) for s in satin_parts(elem.get("d") or "")[0]]
+    if len(rails) != 2 or any(len(r) < 2 for r in rails):
+        return None
+    return rails
