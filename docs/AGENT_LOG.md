@@ -1850,9 +1850,9 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 ### AU-1 — built-in fonts sew as Ink/Stitch sews them; audit findings recorded
 - Date / agent: 2026-12-27 / Claude Code (thread "Find ways to improve the CLI")
 - Branch / PR: `claude/project-thread-jhs7of` / PR pending
-- Status: done; AU-1a and AU-2 to AU-10, V-1, V-2 and U-1 recorded only
+- Status: done; AU-1a and AU-2 to AU-10, V-1, V-1a, V-1b, V-2 and U-1 recorded only
 - What changed: `font compose` renders a shipped font with the engine's Batch Lettering (`--file-formats=svg`) and places the result (`embroidery/lettering_engine.py`). Font folders and custom fonts keep our layout (`lettering.py`), which now reads group paint, the page's viewBox, folder variants, letter case and the engine's advance rule. `--tracking-em` now defaults to 0: the old 0.1 em was our own addition.
 - How it was verified: all 140 shipped fonts exported and compared with the engine's own machine file (size, colours, stitch count), 30 looked at side by side. `tests/test_lettering_engine.py` compares exported stitches with the engine's for the fonts that failed.
 - Lessons / gotchas for future agents: a clip in the engine's SVG output carries a leftover transform (`lib/svg/clip.py _clip_paths` writes the node's transform onto it); drop it. Four shipped fonts mark no baseline, and the engine then sets the letters a page too low. The engine sews a box for a letter the font lacks and says nothing.
-- Follow-up tasks added to ROADMAP: AU-1a, AU-2 to AU-10, V-1, V-2, U-1
+- Follow-up tasks added to ROADMAP: AU-1a, AU-2 to AU-10, V-1, V-1a, V-1b, V-2, U-1
 - Needs Ruky to test on a machine?: no

@@ -268,6 +268,8 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
 ## Does the stitching look right?
 
 - [ ] **V-1** Free comparison of the rendered stitches with the artwork, bundled in the CLI: a score and the places that differ (gaps, wrong shapes). It runs without a hosted service, so also in GitHub's checks. It cannot see fabric pull or puckering. Asked for by Ruky, 2026-12-27; being built in its own thread.
+- [ ] **V-1a** Fix loop: re-work a design until V-1 scores it 8 out of 10 or better, with a limit of a few tries; past the limit, hand over the best version marked for review. The comparison has to say what is wrong and where, so the loop knows which settings to change, and the 8 has to be set on designs known to be good and bad. Being built in the same thread (Ruky, 2026-12-27). *Needs: V-1*
+- [ ] **V-1b** Fabric pull and pucker risk check, by rules: density for the fabric, missing underlay or pull compensation, big fills sewn in one direction, very long satin stitches. Fabric settings go on at the start (`document set-fabric`); the check runs again at the end, because the fix loop can add density. It predicts risk; only a test sew-out shows the result. Being built in the same thread (Ruky, 2026-12-27). *Needs: V-1*
 - [ ] **V-2** (last priority) AI check: a hosted vision model judges the rendered stitches against the artwork, called only when needed, such as for designs V-1 finds borderline. Costs money per image. Recorded only (Ruky, 2026-12-27). *Needs: V-1*
 
 ## Other projects that use this CLI
