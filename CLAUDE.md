@@ -197,7 +197,8 @@ src/cli_anything_inkstitch/
                             # schema version != installed binary version (read from the VERSION
                             # file shipped with the binary). INKSTITCH_SOURCE env var sets source.
     project.py              # ProjectFile dataclass, load/save, filelock
-    history.py              # Patch types, apply/reverse, ring buffer, oversize-patch guard
+    history.py              # Patch types, apply/reverse, ring buffer, one entry per command
+    history_files.py        # large undo XML as gzip files in .undo/<project file>/ next to the project
     binary.py               # Ink/Stitch binary discovery and invocation
     engine_output.py        # judge engine calls by output, not exit code (it exits 0 on
                             # errors): machine-file decode, zip contents, plan-layer checks,

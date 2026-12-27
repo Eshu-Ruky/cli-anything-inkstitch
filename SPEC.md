@@ -95,6 +95,8 @@ The project JSON is an *index* with undo/redo and session metadata. The actual d
 
 Bounded ring buffer, **max 50 entries**. Older entries dropped FIFO. Each entry stores a *patch*, not a full SVG snapshot.
 
+One CLI command is one entry, however many times it saves on the way (`history.one_command`); its steps are joined (`history.join_patches`), so one `session undo` takes back the whole command. XML over 16 KB is not kept in this JSON: it goes to a gzip file named by its content hash in `.undo/<project file name>/` next to the project, and the patch holds `{"file": "<name>"}` in its place (`history_files.py`). Files no entry names are deleted on the next save. So undo works on a design of any size; move the `.undo` folder with the project to keep its history.
+
 ```jsonc
 {
   "id": "h_01HW8…",                          // ULID
@@ -118,6 +120,8 @@ Bounded ring buffer, **max 50 entries**. Older entries dropped FIFO. Each entry 
 | `subtree_replace` | `tools auto-satin`, `tools route-fill` (binary rewrites geometry) | `{ "before_xml": "<g…>…</g>", "after_xml": "<g…>…</g>" }` |
 | `node_insert` | Visual command insertions | `{ "after_xml": "<svg:use …/>", "parent_xpath": "…", "index": 3 }` |
 | `node_delete` | `element delete`, `element clear-commands` | `{ "before_xml": "…", "parent_xpath": "…", "index": 3 }` |
+| `document_replace` | commands that rewrite the whole SVG (engine tools, `document set-fabric`, `tools text-to-satin`, …) | `{ "before_xml": "<svg…>", "after_xml": "<svg…>" }` |
+| `multi` | several patches in one entry, applied in order and undone in reverse | `{ "patches": [ … ] }` |
 | `metadata_diff` | `document set-hoop`, `document set-collapse-len` | `{ "<key>": value }` per field |
 
 `undo` reverses the patch; `redo` re-applies it. For `subtree_replace`, the implementation re-parses `before_xml` / `after_xml` and swaps the parent's child at `target_xpath`'s position.

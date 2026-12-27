@@ -875,7 +875,7 @@ def apply_edits(project_file: str, ops: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _fold_batch_history(history: dict, before_ids: set) -> None:
     """Replace the entries a batch just pushed with one multi-patch entry."""
-    from cli_anything_inkstitch.history import multi_patch
+    from cli_anything_inkstitch.history import join_patches
     entries = history.get("entries", [])
     new = [e for e in entries if e.get("id") not in before_ids]
     if len(new) < 2 or entries[-len(new):] != new:
@@ -887,7 +887,7 @@ def _fold_batch_history(history: dict, before_ids: set) -> None:
     label = commands[0] if len(set(commands)) == 1 else \
         f"{commands[0]} (+{len(commands) - 1} more)"
     merged = make_entry(command=label,
-                        patch=multi_patch([e["patch"] for e in new]))
+                        patch=join_patches([e["patch"] for e in new]))
     history["entries"] = entries[:-len(new)]
     history["cursor"] = len(history["entries"]) - 1
     push(history, merged)
@@ -905,7 +905,7 @@ def apply_history_step(project_file: str, *, redo: bool = False) -> dict[str, An
         entry = (peek_redo if redo else peek_undo)(proj.history)
         if entry is None:
             return {"applied": None, "cursor": proj.history.get("cursor", -1)}
-        step(tree, entry["patch"], reverse=not redo, session=proj.session)
+        step(tree, proj.patch_of(entry), reverse=not redo, session=proj.session)
         proj.history["cursor"] += 1 if redo else -1
         return {"applied": entry["id"], "command": entry["command"],
                 "cursor": proj.history["cursor"]}
