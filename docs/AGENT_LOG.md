@@ -1866,3 +1866,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas: a stylesheet rule beats a `fill="…"` attribute, and `!important` beats the style attribute; the engine follows both. For a `<use>`, the engine reads only its `style` attribute (`lib/elements/clone.py resolve_clone`), not `fill="…"`. The engine skips `<defs>`, `<mask>` and `<clipPath>` but walks into `<symbol>`.
 - Follow-up tasks added to ROADMAP: AU-4a
 - Needs Ruky to test on a machine?: no
+
+### M-5a — Undo on big designs
+- Date / agent: 2026-12-27 / Claude Code (project thread "Review main branch code quality")
+- Branch / PR: `claude/project-thread-xy0qcd` / PR #95 (merged)
+- Status: done
+- What changed: undo works on a design of any size, and one command is one undo. XML over 16 KB is kept in `.undo/<project file>/` next to the project (`history_files.py`) instead of being dropped above 256 KB; steps saved during one command are joined (`history.one_command`, `join_patches`).
+- How it was verified: `tests/test_undo_any_size.py`
+- Lessons / gotchas for future agents: move `.undo/` along with the project file, or the big steps can't be undone.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no
