@@ -1,6 +1,6 @@
 import { CMD, type Bounds, type ObjectStat, type Project, type StitchObject, type StitchPlan } from '../model/types';
 import { areasOf, dist, geometryBounds, norm, sub, type P } from './geom';
-import { travelContext, travelPath, travelStraight, type TravelContext } from './travel';
+import { staysUnder, topCover, travelContext, travelPath, travelStraight, type TravelContext } from './travel';
 import { removeHiddenStitches } from './hidden';
 import { generateObject, resolveParams, type Piece } from './objects';
 import { keptStitches } from './kept';
@@ -191,10 +191,18 @@ export function generatePlan(project: Project): StitchPlan {
     const isRaw = obj.geometry.kind === 'stitches' || !!kept;
     // Hops between this object's own parts can travel inside it instead of jumping.
     let ctx: TravelContext | null | undefined;
-    const travel = (from: P, to: P): P[] | null => {
+    let covered: ReturnType<typeof topCover> | undefined;
+    const travel = (from: P, to: P, next: number): P[] | null => {
       if (isRaw || obj.type === 'run' || obj.type === 'applique') return null;
       if (ctx === undefined) ctx = travelContext(areasOf(obj.geometry));
-      return travelPath(ctx, from, to);
+      const route = travelPath(ctx, from, to);
+      // On top of finished stitching it would show as a line across it: cut the thread instead.
+      // A hop too short to cut stays stitched, because a loose thread there shows no less.
+      // Open patterns cover nothing, so there it would only add cuts.
+      const open = obj.type === 'tatami' && r.fillPattern !== 'rows';
+      if (!route || open || dist(from, to) <= trimAbove) return route;
+      covered ??= topCover(pieces);
+      return staysUnder(from, route, (p) => covered!(p, next)) ? route : null;
     };
     // Into a branched object: travel under this object and the rest of its branch (sewn later).
     const branchRoute = (from: P, to: P): P[] | null => {
@@ -219,7 +227,7 @@ export function generatePlan(project: Project): StitchPlan {
         const d = dist(b.pos, target);
         const needTrim = pendingTrim || d > trimAbove;
         const route =
-          !pendingTrim && d > TRAVEL_STITCH_MAX ? (firstGroup ? branchRoute(b.pos, target) : travel(b.pos, target)) : null;
+          !pendingTrim && d > TRAVEL_STITCH_MAX ? (firstGroup ? branchRoute(b.pos, target) : travel(b.pos, target, pi)) : null;
         if (d <= TRAVEL_STITCH_MAX && !pendingTrim && !isRaw) {
           trimmed = false;
         } else if (route) {
@@ -240,7 +248,7 @@ export function generatePlan(project: Project): StitchPlan {
       const willTrim =
         nextIsStop ||
         (lastGroup && r.trimAfter) ||
-        (!!nextPiece && dist(pts[pts.length - 1], nextPiece.pts[0]) > trimAbove && !travel(pts[pts.length - 1], nextPiece.pts[0]));
+        (!!nextPiece && dist(pts[pts.length - 1], nextPiece.pts[0]) > trimAbove && !travel(pts[pts.length - 1], nextPiece.pts[0], pieces.indexOf(nextPiece as Piece)));
       if (!isRaw) {
         if (r.tieIn && trimmed) pts = tieIn(pts);
         if (r.tieOff && (willTrim || lastGroup)) pts = tieOff(pts);

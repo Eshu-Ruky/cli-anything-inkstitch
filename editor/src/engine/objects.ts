@@ -168,6 +168,7 @@ export function generateObject(obj: StitchObject, fabricId: string, startNear: P
             })
           : obj.type === 'tatami'
           ? fillAreas(areas, {
+              top: true,
               randomShift: r.randomShift,
               texture: r.texture,
               textureSize: r.textureSize,
@@ -229,6 +230,7 @@ export function generateObject(obj: StitchObject, fabricId: string, startNear: P
         const angleDeg = -((axis + Math.PI / 2) * 180) / Math.PI;
         const under = bothUnderlays([area], { ...r, angleDeg }, cur);
         const top = fillAreas([area], {
+          top: true,
           angleDeg,
           spacing: r.density / 2,
           stitchLen: r.splitAbove,

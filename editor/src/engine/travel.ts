@@ -29,6 +29,44 @@ export function travelContext(areas: Area[]): TravelContext | null {
   };
 }
 
+/** Travel may lie on finished stitching for this much of its way (0.1 mm): it starts and ends at a row. */
+export const TRAVEL_SHOWS_MAX = 12;
+const COVER_CELL = 6;
+
+/**
+ * Where an object's top stitching goes, and when: `coveredFrom(p, i)` is true when piece i or a
+ * later one sews over p, so travel there on the way to piece i ends up underneath.
+ */
+export function topCover(pieces: ({ pts: P[]; underlay?: boolean } | { stop: true })[]): (p: P, i: number) => boolean {
+  const last = new Map<string, number>();
+  const cell = (v: number) => Math.round(v / COVER_CELL);
+  pieces.forEach((piece, i) => {
+    if (!('pts' in piece) || piece.underlay) return;
+    for (let k = 1; k < piece.pts.length; k++) {
+      const [a, b] = [piece.pts[k - 1], piece.pts[k]];
+      const n = Math.max(1, Math.ceil(dist(a, b) / (COVER_CELL / 2)));
+      for (let j = 0; j <= n; j++) {
+        const [x, y] = lerp(a, b, j / n);
+        last.set(`${cell(x)},${cell(y)}`, i);
+      }
+    }
+  });
+  return ([x, y], i) => (last.get(`${cell(x)},${cell(y)}`) ?? -1) >= i;
+}
+
+/** True when a route from `from` stays under stitching still to come, but for its very ends. */
+export function staysUnder(from: P, route: P[], covered: (p: P) => boolean): boolean {
+  let shows = 0;
+  let a = from;
+  for (const b of route) {
+    const n = Math.max(1, Math.ceil(dist(a, b) / 3));
+    for (let i = 1; i <= n; i++) if (!covered(lerp(a, b, i / n))) shows += dist(a, b) / n;
+    if (shows > TRAVEL_SHOWS_MAX) return false;
+    a = b;
+  }
+  return true;
+}
+
 const inside = (ctx: TravelContext, p: P) => ctx.grown.some((a) => pointInArea(p, a));
 
 function straightInside(ctx: TravelContext, a: P, b: P): boolean {
@@ -91,7 +129,7 @@ export function travelPath(ctx: TravelContext | null, from: P, to: P): P[] | nul
 }
 
 /** Ramer–Douglas–Peucker: drop points within `eps` of the line (keeps the route's real turns only). */
-function rdp(pts: P[], eps: number): P[] {
+export function rdp(pts: P[], eps: number): P[] {
   if (pts.length < 3) return pts;
   const [a, b] = [pts[0], pts[pts.length - 1]];
   const L = dist(a, b) || 1;

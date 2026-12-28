@@ -1,4 +1,6 @@
 import type { FillTexture } from '../model/types';
+import { runStitches } from './run';
+import { rdp, staysUnder } from './travel';
 import { dist, lerp, pointInArea, rotate, type Area, type P } from './geom';
 
 export interface FillOptions {
@@ -14,6 +16,8 @@ export interface FillOptions {
   mode?: 'tatami' | 'satin';
   /** Satin mode: split stitches wider than this. */
   splitAbove?: number;
+  /** These rows are the finished surface: moving between their sections must not cross rows already sewn. */
+  top?: boolean;
   startNear?: P | null;
   /** Random (but repeatable) stitch offsets per row instead of the regular brick pattern. */
   randomShift?: boolean;
@@ -136,10 +140,11 @@ export function guideAngle(guide: P[]): number {
   return (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI;
 }
 
-/** Add points along each edge so a warped outline keeps its shape (0.1 mm). */
-function densify(ring: P[], step: number): P[] {
+/** Add points along each edge so a warped outline keeps its shape (0.1 mm). An `open` line has no edge from its end back to its start. */
+function densify(ring: P[], step: number, open = false): P[] {
   const out: P[] = [];
   for (let i = 0; i < ring.length; i++) {
+    if (open && i === ring.length - 1) return [...out, ring[i]];
     const p = ring[i];
     const q = ring[(i + 1) % ring.length];
     out.push(p);
@@ -148,6 +153,9 @@ function densify(ring: P[], step: number): P[] {
   }
   return out;
 }
+
+/** Longest way taken under rows still to come (0.1 mm). */
+const UNDER_MAX = 1500;
 
 interface Seg {
   row: number;
@@ -236,7 +244,7 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
     holes: a.holes.map(ring),
   }));
   // Carved lines in row space: each row is forced to put a needle point where it crosses them.
-  const carve = (opts.carve ?? []).filter((l) => l.length >= 2).map((l) => densify(l, 10).map(toFill));
+  const carve = (opts.carve ?? []).filter((l) => l.length >= 2).map((l) => densify(l, 10, true).map(toFill));
   const carveXs = (y: number, lo: number, hi: number): number[] => {
     const xs: number[] = [];
     for (const l of carve)
@@ -252,6 +260,10 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
   const rows = rowSegments(rot, opts.spacing, opts.pullComp ?? 0, 10, mode === 'tatami' ? opts.fadeTo ?? 0 : 0, !!opts.fadeReverse);
   const all: Seg[] = rows.flat();
   if (all.length === 0) return [];
+
+  // Row heights in order (an empty row takes its neighbour's, so the list stays sorted).
+  const rowY: number[] = [];
+  for (const row of rows) rowY.push(row[0]?.y ?? rowY[rowY.length - 1] ?? all[0].y);
 
   let cur: P = opts.startNear ? toFill(opts.startNear) : [all[0].x0, all[0].y];
   const groups: P[][] = [];
@@ -272,6 +284,19 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
     return best;
   };
 
+  // A point some row still to come passes over.
+  const unsewn = ([x, y]: P): boolean => {
+    let lo = 0;
+    let hi = rows.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (rowY[mid] < y) lo = mid + 1;
+      else hi = mid;
+    }
+    const near = lo > 0 && y - rowY[lo - 1] < rowY[lo] - y ? lo - 1 : lo;
+    return rows[near].some((s) => !s.used && x >= s.x0 && x <= s.x1);
+  };
+
   const overlapping = (s: Seg, rowIdx: number): Seg | null => {
     const row = rows[rowIdx];
     if (!row) return null;
@@ -288,21 +313,115 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
     return best;
   };
 
+  // The unsewn sections of a neighbouring row that touch s.
+  const touching = (s: Seg, step: number): Seg[] => (rows[s.row + step] ?? []).filter((c) => !c.used && c.x1 >= s.x0 && c.x0 <= s.x1);
+
+  // From s, on through unsewn sections in one direction, to where they end.
+  const farEnd = (s: Seg, step: number): Seg => {
+    for (let next = touching(s, step)[0]; next; next = touching(s, step)[0]) s = next;
+    return s;
+  };
+
+  /**
+   * The way from the needle to a section, under rows still to come: a list of points, or null.
+   * `froms` are the unsewn sections beside the needle.
+   */
+  const wayUnder = (froms: Seg[], target: Seg): P[] | null => {
+    const back = new Map<Seg, Seg | null>(froms.map((s) => [s, null]));
+    const queue = [...froms];
+    for (let i = 0; i < queue.length && !back.has(target); i++)
+      for (const step of [1, -1])
+        for (const c of touching(queue[i], step))
+          if (!back.has(c)) {
+            back.set(c, queue[i]);
+            queue.push(c);
+          }
+    if (!back.has(target)) return null;
+    const path: Seg[] = [];
+    for (let s: Seg | null = target; s; s = back.get(s) ?? null) path.unshift(s);
+    const pts: P[] = [cur];
+    let x = cur[0];
+    for (const s of path) {
+      const m = Math.min(5, (s.x1 - s.x0) / 2);
+      x = Math.max(s.x0 + m, Math.min(s.x1 - m, x));
+      pts.push([x, s.y]);
+    }
+    const end: P = Math.abs(x - target.x0) <= Math.abs(x - target.x1) ? [target.x0, target.y] : [target.x1, target.y];
+    if (length(pts) > UNDER_MAX) return null;
+    // Corners can leave points very close together, and very short stitches break thread.
+    const way: P[] = [];
+    let last = cur;
+    for (const p of runStitches(rdp([...pts, end], 2), false, Math.min(L, 30)).slice(1, -1))
+      if (dist(last, p) >= 12 && dist(p, end) >= 12) {
+        way.push(p);
+        last = p;
+      }
+    return [...way, end];
+  };
+
+  // The unsewn sections that hang together with s.
+  const branch = (s: Seg): Set<Seg> => {
+    const seen = new Set([s]);
+    for (const q of seen) for (const step of [1, -1]) for (const c of touching(q, step)) seen.add(c);
+    return seen;
+  };
+
+  /**
+   * Where the rows fork or join, the order decides whether the thread must later cross finished
+   * rows. So a side branch is sewn first, from its far end back to the fork: the needle goes there
+   * under rows still to come. Returns the section to go to, or null to carry on.
+   */
+  const sideBranch = (s: Seg, step: number): Seg | null => {
+    const ahead = touching(s, step);
+    if (ahead.length === 0) return null;
+    // A join: another branch runs into the next row from this side.
+    for (const a of ahead) {
+      const beside = touching(a, -step);
+      if (beside.length) return farEnd(beside[0], -step);
+    }
+    // A fork into branches that do not meet again: the smaller ones first.
+    if (ahead.length > 1) {
+      const parts = ahead.map(branch);
+      const small = parts.reduce((a, b) => (b.size < a.size ? b : a));
+      if (ahead.some((a) => !small.has(a))) return farEnd(ahead[parts.indexOf(small)], step);
+    }
+    return null;
+  };
+
+  let goTo: { seg: Seg; dir: number } | null = null;
+  if (opts.top) {
+    const first = nearestUnused();
+    if (touching(first, 1).length && touching(first, -1).length) {
+      // Starting halfway would leave the other half behind finished rows: go to the end first.
+      const seg = farEnd(first, -1);
+      const from: P = dist(cur, [first.x0, first.y]) <= dist(cur, [first.x1, first.y]) ? [first.x0, first.y] : [first.x1, first.y];
+      cur = from;
+      const way = wayUnder([first], seg);
+      if (way) {
+        group.push(from, ...way);
+        cur = way[way.length - 1];
+        goTo = { seg, dir: 1 };
+      }
+    }
+  }
+
   while (remaining > 0) {
-    let seg = nearestUnused();
+    let seg = goTo?.seg ?? nearestUnused();
     // Travel to the new chain: stitch along the way if the path stays inside, else jump.
     const start: P = dist(cur, [seg.x0, seg.y]) <= dist(cur, [seg.x1, seg.y]) ? [seg.x0, seg.y] : [seg.x1, seg.y];
-    if (group.length > 0) {
-      if (travelInside(cur, start, rot)) {
+    if (group.length > 0 && !goTo) {
+      if (travelInside(cur, start, rot) && (!opts.top || dist(cur, start) <= 15 || staysUnder(cur, [start], unsewn))) {
         group.push(...travelPoints(cur, start, Math.min(L, 30)));
       } else {
         groups.push(group);
         group = [];
       }
     }
-    const dir = overlapping(seg, seg.row + 1) ? 1 : -1;
+    const dir: number = goTo?.dir ?? (overlapping(seg, seg.row + 1) ? 1 : -1);
+    goTo = null;
     const chain: { seg: Seg; from: number; to: number }[] = [];
     let atX = start[0];
+    let chainEnd: P[] = [];
     for (;;) {
       seg.used = true;
       remaining--;
@@ -312,6 +431,31 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
       chain.push({ seg, from, to });
       cur = [to, seg.y];
       atX = to;
+      if (opts.top) {
+        const side = sideBranch(seg, dir);
+        let way = side && wayUnder(touching(seg, dir), side);
+        if (side && way) {
+          // The row may have ended on the far side, and going back along it would show beside the
+          // next row. Then leave this row for later, and go from the near side.
+          if (chain.length > 1) {
+            seg.used = false;
+            const end = cur;
+            cur = [chain[chain.length - 2].to, chain[chain.length - 2].seg.y];
+            const nearer = wayUnder([seg], side);
+            if (nearer && length([cur, ...nearer]) < 0.8 * length([end, ...way])) {
+              way = nearer;
+              chain.pop();
+              remaining++;
+            } else {
+              seg.used = true;
+              cur = end;
+            }
+          }
+          chainEnd = way;
+          goTo = { seg: side, dir: touching(side, dir).length ? dir : -dir };
+          break;
+        }
+      }
       const next = overlapping(seg, seg.row + dir);
       if (!next) break;
       seg = next;
@@ -331,6 +475,10 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
         const forced = carve.length ? carveXs(c.seg.y, Math.min(c.from, c.to), Math.max(c.from, c.to)) : [];
         group.push(...rowStitches(c.from, c.to, c.seg.y, c.seg.row, L, opts.randomShift, tex, forced));
       }
+    }
+    if (chainEnd.length) {
+      group.push(...chainEnd);
+      cur = chainEnd[chainEnd.length - 1];
     }
   }
   if (group.length) groups.push(group);
@@ -442,6 +590,12 @@ export function splitStitch(a: P, b: P, maxLen: number, index: number): P[] {
   else for (let j = 1; j < n; j++) out.push(lerp(a, b, j / n));
   out.push(b);
   return out;
+}
+
+function length(pts: P[]): number {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1], pts[i]);
+  return len;
 }
 
 function travelInside(a: P, b: P, areas: Area[]): boolean {

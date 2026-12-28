@@ -23,9 +23,10 @@ from lxml import etree
 from cli_anything_inkstitch.embroidery.machine_import import _d_px, _fmt, check_param_names
 from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, NSMAP, SVG_NS, qname
 from cli_anything_inkstitch.svg.commands import attach_command
+from cli_anything_inkstitch.svg.units import PIXELS_PER_MM
 
 FORMATS = ("tatami-project", "stitchbuddy-project")   # the second is its name before a rename
-PX = 96 / 25.4
+PX = PIXELS_PER_MM
 
 # command codes in the editor's stitch lists
 STITCH, JUMP, TRIM, STOP = 0, 1, 2, 4

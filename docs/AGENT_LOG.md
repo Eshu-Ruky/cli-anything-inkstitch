@@ -1982,7 +1982,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### ED-1a — The engine stitches designs from the browser editor
 - Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
-- Branch / PR: `claude/project-thread-b7b2k3` / PR #108
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
 - Status: done
 - What changed: `document import-design` (embroidery/design_import.py, commands/design_import.py).
 - How it was verified: tests/test_design_import.py sews designs and measures angle, spacing, width, thread length, colours and trims; docs/evidence/ED-1a has one design with every supported kind, looked at whole.
@@ -1992,9 +1992,18 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### ED-1b — The browser editor lives here
 - Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
-- Branch / PR: `claude/project-thread-b7b2k3` / PR #108
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
 - Status: done
 - What changed: `editor/` is a copy of My-Digitize-Studio's `studio/` at c8e624a (first commit unchanged). Then: site names and wording moved into a per-site file (`src/brand.ts`), `editor install`, the design sent on save (`src/export/engineDesign.ts`), a CI job.
 - How it was verified: its 515 unit tests passed on the unchanged copy, and its 98 browser tests after the site settings were split out. The 14 templates were sewn through `document import-design` and looked at.
 - Lessons / gotchas for future agents: the built copy has `/__EDITOR_BASE__/` where a site's address goes; `editor install` fills it in, so never serve `editor_app/` directly.
+- Needs Ruky to test on a machine?: no
+
+### ED-1c — Two faults in the editor's stitch engine
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
+- Status: done
+- What changed: `editor/src/engine/fill.ts` (`sideBranch`, `wayUnder`), `plan.ts` (hops between parts), `render/stitchRender.ts` (`layDents`).
+- How it was verified: `visibleTravel.test.ts` measures travel that shows, with a line sewn on top as its control; the old engine fails 6 of its cases. Swoosh, E and seven letters looked at, plus carved and textured fills in three thread colours. All unit tests and 98 browser tests pass.
+- Lessons / gotchas for future agents: refusing visible travel alone doubled the thread cuts on some templates. The order of the rows is the real fix: side parts first, then the body over the travel.
 - Needs Ruky to test on a machine?: no

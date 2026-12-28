@@ -38,7 +38,7 @@ const cache = new WeakMap<StitchPlan, Uint8Array>();
 
 /** Travel runs: 5+ running stitches in a row, each 0.8-3 mm, never turning back. Rows of a
  * fill or satin turn back at every row and use longer stitches, so they never qualify. */
-function travelRuns(xs: ArrayLike<number>, ys: ArrayLike<number>, cmds: ArrayLike<number>): Uint8Array {
+export function travelRuns(xs: ArrayLike<number>, ys: ArrayLike<number>, cmds: ArrayLike<number>): Uint8Array {
   const n = cmds.length;
   const run = new Uint8Array(n);
   let start = -1;

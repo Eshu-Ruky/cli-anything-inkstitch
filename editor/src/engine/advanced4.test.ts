@@ -35,6 +35,18 @@ describe('advanced part 4', () => {
     expect(onLine(rows)).toBeGreaterThan(onLine(plain) * 2);
   });
 
+  it('carving follows the drawn line only, not a line back from its end to its start', () => {
+    const area = { outer: sq(0, 0, 300), holes: [] };
+    // A corner: down the left side, then across. Closed up, it would also cut the diagonal.
+    const carve: [number, number][] = [[60, 40], [60, 260], [260, 260]];
+    const rows = fillAreas([area], { angleDeg: 0, spacing: 4, stitchLen: 40, carve: [carve] }).flat();
+    const plain = fillAreas([area], { angleDeg: 0, spacing: 4, stitchLen: 40 }).flat();
+    const near = (pts: [number, number][], x: (y: number) => number) => pts.filter((p) => p[1] > 60 && p[1] < 240 && Math.abs(p[0] - x(p[1])) < 1).length;
+    expect(near(rows, () => 60)).toBeGreaterThan(40);
+    const diagonal = (y: number) => 60 + ((y - 40) / 220) * 200;
+    expect(near(rows, diagonal)).toBeLessThanOrEqual(near(plain, diagonal) + 2);
+  });
+
   it('satin end spacing opens the column up towards its end', () => {
     const col = (densityEnd?: number) =>
       obj('s', { kind: 'satin', railA: { kind: 'polyline', points: [[0, 0], [600, 0]] }, railB: { kind: 'polyline', points: [[0, 40], [600, 40]] }, rungs: 'auto' }, {

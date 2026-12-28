@@ -57,6 +57,10 @@ interface BlockPaths {
   shown: Path2D;
   jumps: Path2D;
   points: Path2D;
+  /** Across the thread at each needle point along a row: the thread dips into the fabric there. */
+  dents: Path2D;
+  /** The dents that line up from row to row: carved lines and textures, which read as grooves. */
+  grooves: Path2D;
   start: number;
   end: number;
 }
@@ -80,6 +84,42 @@ export function blockStarts(plan: StitchPlan): number[] {
 
 /** Stitches shorter than this (0.1 mm) sink into the fabric, so the realistic view leaves them out. */
 const SUNK_STITCH = 6;
+/** Half the width of the thread (0.1 mm), across which a needle point's dent is drawn. */
+const DENT = 2.2;
+/** How far along the row the next row's needle point may lie and still read as one line (0.1 mm). */
+const GROOVE_REACH = 10;
+
+/**
+ * Sort dents into lone ones and grooves. A needle point with another just beside it in the next
+ * row is part of a line; ordinary rows are staggered so that this does not happen.
+ */
+function layDents(marks: number[], dents: Path2D, grooves: Path2D) {
+  const cell = (x: number, y: number) => Math.round(x / GROOVE_REACH) * 65536 + Math.round(y / GROOVE_REACH);
+  const at = new Map<number, number[]>();
+  for (let i = 0; i < marks.length; i += 4) {
+    const k = cell(marks[i], marks[i + 1]);
+    const list = at.get(k);
+    if (list) list.push(i);
+    else at.set(k, [i]);
+  }
+  const linesUp = (i: number): boolean => {
+    const [x, y, ax, ay] = [marks[i], marks[i + 1], marks[i + 2], marks[i + 3]];
+    for (let cx = -1; cx <= 1; cx++)
+      for (let cy = -1; cy <= 1; cy++)
+        for (const j of at.get(cell(x + cx * GROOVE_REACH, y + cy * GROOVE_REACH)) ?? []) {
+          const [dx, dy] = [marks[j] - x, marks[j + 1] - y];
+          const across = Math.abs(dx * ax + dy * ay);
+          const along = Math.abs(dx * ay - dy * ax);
+          if (across > 2 && across < 6 && along < GROOVE_REACH) return true;
+        }
+    return false;
+  };
+  for (let i = 0; i < marks.length; i += 4) {
+    const path = linesUp(i) ? grooves : dents;
+    path.moveTo(marks[i] - marks[i + 2] * DENT, marks[i + 1] - marks[i + 3] * DENT);
+    path.lineTo(marks[i] + marks[i + 2] * DENT, marks[i + 1] + marks[i + 3] * DENT);
+  }
+}
 
 function buildRange(plan: StitchPlan, start: number, end: number, hex: string, hidden?: Set<number>, only?: Set<number>, under?: Uint8Array): BlockPaths {
   const buckets = Array.from({ length: BUCKETS }, () => new Path2D());
@@ -87,6 +127,9 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, h
   const shown = new Path2D();
   const jumps = new Path2D();
   const points = new Path2D();
+  const dents = new Path2D();
+  const grooves = new Path2D();
+  const marks: number[] = []; // x, y, across x, across y of each dent
   const { xs, ys, cmds, obj } = plan;
   for (let i = Math.max(1, start); i < end; i++) {
     const c = cmds[i];
@@ -111,12 +154,22 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, h
       const k = Math.min(BUCKETS - 1, Math.floor((Math.abs(Math.cos(a - LIGHT)) * BUCKETS)));
       buckets[k].moveTo(x0, y0);
       buckets[k].lineTo(x1, y1);
+      // A needle point with the row going straight on.
+      if (i + 1 < end && cmds[i + 1] === CMD.STITCH && !(under && under[i + 1])) {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const [nx, ny] = [xs[i + 1] - x1, ys[i + 1] - y1];
+        const next = Math.hypot(nx, ny);
+        if (next >= SUNK_STITCH && ((x1 - x0) * nx + (y1 - y0) * ny) / (len * next) > 0.97) {
+          marks.push(x1, y1, -(y1 - y0) / len, (x1 - x0) / len);
+        }
+      }
     } else if (c === CMD.JUMP) {
       jumps.moveTo(x0, y0);
       jumps.lineTo(x1, y1);
     }
   }
-  return { hex, buckets, all, shown, jumps, points, start, end };
+  layDents(marks, dents, grooves);
+  return { hex, buckets, all, shown, jumps, points, dents, grooves, start, end };
 }
 
 /**
@@ -178,6 +231,15 @@ export function drawBlocks(ctx: Ctx2D, blocks: BlockPaths[], style: StitchStyle,
     ctx.lineWidth = w * 0.3;
     for (let k = BUCKETS / 2; k < BUCKETS; k++) ctx.stroke(b.buckets[k]);
     ctx.restore();
+    // Dents are shaded; on dark thread a shadow would not show, so the light catches them instead.
+    const [r, g, bl] = hexToRgb(b.hex);
+    const dark = 0.2126 * r + 0.7152 * g + 0.0722 * bl < 60;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.09)';
+    ctx.stroke(b.dents);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.3)' : 'rgba(0,0,0,.34)';
+    ctx.stroke(b.grooves);
   }
 }
 
