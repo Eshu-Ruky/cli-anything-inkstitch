@@ -17,6 +17,14 @@ export interface SiteProfile {
   logo?: string;
   /** Colours and other design tokens, e.g. {"--sb-accent": "#D14000"} (styles/tokens.css lists them). */
   theme?: Record<string, string>;
+  /** The site's API address. Without it the editor asks the site (`/studio-config`). */
+  api?: string;
+  /** false = the site's engine takes no artwork, so pictures open in the editor's own tracer. */
+  upload?: boolean;
+  /** 'here' = saving gives the file in the editor instead of going on to a page of the site. */
+  download?: 'page' | 'here';
+  /** Put a design on the site's product: the button's words and the places (see host.ts). */
+  place?: { label: string; spots: { id: string; label: string }[] };
   /** What saving costs and where a design goes, in the site's words. */
   notes?: { home?: string; saving?: string; tour?: string; tourChip?: string; about?: string };
 }

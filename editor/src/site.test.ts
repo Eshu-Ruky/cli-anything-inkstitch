@@ -24,7 +24,7 @@ describe('site link', () => {
     const calls = fakeFetch({ '/studio-config': { apiUrl: 'https://api.test/' }, '/api/studio/export': { job_id: 'j1' } });
     const { exportToSite } = await import('./site');
     const next = await exportToSite(new Uint8Array([1, 2, 3]), null, 'Badge', 'DST');
-    expect(next).toBe('/preview/j1');
+    expect(next).toEqual({ page: '/preview/j1' });
     const post = calls.find((c) => c.url === 'https://api.test/api/studio/export')!;
     const form = post.init!.body as FormData;
     expect((form.get('design') as File).name).toBe('design.vp3');

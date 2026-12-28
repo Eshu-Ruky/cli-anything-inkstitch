@@ -8,9 +8,9 @@ import type { FillPattern } from '../model/types';
 
 export type { FillPattern };
 /** Open patterns are lattices; the others cover the shape densely. */
-export const OPEN_PATTERNS: FillPattern[] = ['net', 'zigzag-net', 'cross', 'lines', 'motif', 'stipple', 'echo', 'x-stitch', 'tartan'];
+export const OPEN_PATTERNS: FillPattern[] = ['net', 'zigzag-net', 'cross', 'lines', 'motif', 'stipple', 'echo', 'x-stitch', 'tartan', 'hexagon'];
 /** Patterns that have a direction (the angle control applies). */
-export const ANGLED_PATTERNS: FillPattern[] = ['rows', 'net', 'zigzag-net', 'cross', 'lines', 'motif', 'tartan'];
+export const ANGLED_PATTERNS: FillPattern[] = ['rows', 'net', 'zigzag-net', 'cross', 'lines', 'motif', 'tartan', 'hexagon'];
 
 export interface PatternOptions {
   pattern: Exclude<FillPattern, 'rows'>;
@@ -77,6 +77,34 @@ export function tartanLines(cx: number, cy: number, r: number, spacing: number, 
   return all.filter((_, i) => SETT.includes((((i - n + shift) % 12) + 12) % 12));
 }
 
+/**
+ * Honeycomb, `size` across the flats of a cell. Each line is one row's zigzag with the upright
+ * wall below every low corner sewn down and back, so a row is one continuous line and no wall
+ * needs a jump.
+ */
+export function honeycomb(cx: number, cy: number, r: number, size: number, angleDeg: number): P[][] {
+  const t = (angleDeg * Math.PI) / 180;
+  const side = size / Math.sqrt(3);
+  const pitch = side * 1.5;
+  const rows = Math.ceil(r / pitch) + 1;
+  const cols = Math.ceil(r / size) + 1;
+  const out: P[][] = [];
+  for (let j = -rows; j <= rows; j++) {
+    const y = j * pitch;
+    const shift = j % 2 ? size / 2 : 0;
+    const line: P[] = [];
+    for (let i = -cols; i <= cols; i++) {
+      const x = i * size + shift;
+      line.push([x, y], [x + size / 2, y + side / 2], [x + size / 2, y + side * 1.5], [x + size / 2, y + side / 2]);
+    }
+    out.push(line.map((p) => {
+      const q = rotate(p, -t);
+      return [q[0] + cx, q[1] + cy] as P;
+    }));
+  }
+  return out;
+}
+
 /** The pattern's lines over the shape's bounding circle (unclipped). */
 export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 'spacing' | 'angleDeg' | 'motif' | 'motifSize' | 'seed' | 'ownMotif'>): P[][] {
   const b = bboxOf(areas);
@@ -131,6 +159,8 @@ export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 
       return parallel(b.cx, b.cy, b.r, s, o.angleDeg);
     case 'tartan':
       return [...tartanLines(b.cx, b.cy, b.r, s, o.angleDeg, o.seed ?? 1), ...tartanLines(b.cx, b.cy, b.r, s, o.angleDeg + 90, o.seed ?? 1)];
+    case 'hexagon':
+      return honeycomb(b.cx, b.cy, b.r, s, o.angleDeg);
     case 'stipple':
       return stippleLines(areas, s, o.seed ?? 1);
     case 'echo':

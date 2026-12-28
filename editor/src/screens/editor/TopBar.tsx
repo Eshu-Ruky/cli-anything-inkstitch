@@ -4,6 +4,7 @@ import { Icon, Logo } from "../../components/Icon";
 import { IconButton, SegmentedControl } from "../../components/ui";
 import { useEditor, type ViewMode } from "../../store/editor";
 import { BRAND_NAME } from "../../brand";
+import { PlaceButton } from "./PlaceButton";
 import { downloadPicture, downloadTemplate, downloadWorksheet } from "./printActions";
 
 interface Props {
@@ -233,6 +234,7 @@ export function TopBar({
           <Icon name={sim.active ? "pause" : "play"} small />
           {sim.active ? "Simulating" : "Simulate"}
         </button>
+        <PlaceButton />
         <button className="btn pri" disabled={!hasStitches} onClick={onExport}>
           <Icon name="export" small />
           Export

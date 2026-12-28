@@ -13,6 +13,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
+/** What a site that saves in the editor answers. */
+const FILE = { 'content-disposition': 'attachment; filename="design.zip"', 'content-type': 'application/zip' };
+
 const [folder, base = '/studio/', out] = process.argv.slice(2);
 if (!folder || !base.startsWith('/') || !base.endsWith('/')) {
   console.error('usage: node site-check.mjs <folder> </base/> [out folder]');
@@ -21,22 +24,23 @@ if (!folder || !base.startsWith('/') || !base.endsWith('/')) {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 /** What the editor posted: file or field name to its bytes. */
-async function readForm(req) {
-  const chunks = [];
-  for await (const c of req) chunks.push(c);
-  const form = await new Response(Buffer.concat(chunks), { headers: { 'Content-Type': req.headers['content-type'] } }).formData();
+async function readForm(body, type) {
+  const form = await new Response(body, { headers: { 'Content-Type': type } }).formData();
   const got = {};
   for (const [k, v] of form) got[k] = typeof v === 'string' ? v : Buffer.from(await v.arrayBuffer());
   return got;
 }
 
+const here = /"download": "here"/.test(await readFile(join(folder, 'site.js'), 'utf8'));
 let saved = null;
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   try {
     if (path === '/studio-config') return res.setHeader('Content-Type', 'application/json').end('{"apiUrl":"","everythingFree":true}');
     if (path === '/api/studio/export') {
-      saved = await readForm(req);
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      saved = await readForm(Buffer.concat(chunks), req.headers['content-type']);
       return res.setHeader('Content-Type', 'application/json').end('{"job_id":"check"}');
     }
     if (path.startsWith('/preview/')) return res.setHeader('Content-Type', 'text/html').end('<h1>Preview</h1>');
@@ -60,7 +64,12 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => r.url().startsWith(origin) && r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   // Nothing outside the site is needed to draw and save.
-  await page.route((u) => u.origin !== origin && u.protocol.startsWith('http'), (r) => r.abort());
+  await page.route((u) => u.origin !== origin && u.protocol.startsWith('http'), async (r) => {
+    if (new URL(r.request().url()).pathname !== '/api/studio/export') return r.abort();
+    saved = await readForm(r.request().postDataBuffer(), r.request().headers()['content-type']);
+    const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-disposition' };
+    return r.fulfill(here ? { headers: { ...cors, ...FILE }, body: 'PK' } : { headers: cors, json: { job_id: 'check' } });
+  });
 
   await page.goto(`${origin}${base}#/new`);
   await page.getByRole('button', { name: /^Skip/ }).click(); // the first visit's tour
@@ -76,7 +85,8 @@ try {
   await page.locator('.statusbar', { hasText: /[1-9][\d,]* stitches/ }).waitFor();
   await page.getByRole('button', { name: 'Export' }).click();
   await page.getByRole('dialog', { name: 'Export design' }).getByRole('button', { name: /^(Continue to d|D)ownload/ }).click();
-  await page.waitForURL(/\/preview\/check$/);
+  if (here) await page.getByText('Downloaded design.zip').waitFor();
+  else await page.waitForURL(/\/preview\/check$/);
 } catch (e) {
   errors.push(e.message.split('\n').slice(0, 3).join(' '));
 } finally {

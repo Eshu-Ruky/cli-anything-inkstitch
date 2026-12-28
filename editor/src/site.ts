@@ -12,6 +12,7 @@
  * guest token, which ties these jobs to the customer when they sign in.
  */
 
+import { SITE } from './brand';
 import type { EngineDesign } from './export/engineDesign';
 
 const SESSION_KEY = 'dm_session_token';
@@ -24,6 +25,7 @@ let config: Promise<SiteConfig> | null = null;
  * everythingFree is the site's testing switch (shared/pricing.json): every export is free.
  */
 export function siteConfig(): Promise<SiteConfig> {
+  if (SITE.api) return Promise.resolve({ apiUrl: SITE.api.replace(/\/$/, ''), everythingFree: false });
   config ??= fetch('/studio-config', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
     .then((c: { apiUrl?: string; everythingFree?: boolean }) => ({
@@ -131,8 +133,11 @@ export interface SiteExportExtras {
 const designBlob = (d: EngineDesign) => new Blob([JSON.stringify(d)], { type: 'application/json' });
 const stitchBlob = (b: Uint8Array) => new Blob([b as BlobPart], { type: 'application/octet-stream' });
 
-/** Hand the design to the site for saving: returns the preview page to go to. */
-export async function exportToSite(vp3: Uint8Array, picture: Blob | null, name: string, format: string, extras: SiteExportExtras = {}): Promise<string> {
+/** What a site answers: a page to go on to, or the finished file itself. */
+export type Saved = { page: string } | { file: Blob; fileName: string };
+
+/** Hand the design to the site for saving. */
+export async function exportToSite(vp3: Uint8Array, picture: Blob | null, name: string, format: string, extras: SiteExportExtras = {}): Promise<Saved> {
   const form = new FormData();
   // VP3 carries the real thread colours (the studio's PES keeps only Brother chart colours).
   form.set('design', stitchBlob(vp3), 'design.vp3');
@@ -152,6 +157,8 @@ export async function exportToSite(vp3: Uint8Array, picture: Blob | null, name: 
   form.set('output_format', format.toLowerCase());
   form.set('session_token', sessionToken());
   const res = await call('/api/studio/export', { method: 'POST', body: form });
+  const fileName = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1];
+  if (fileName) return { file: await res.blob(), fileName };
   const { job_id } = (await res.json()) as { job_id: string };
-  return `/preview/${encodeURIComponent(job_id)}`;
+  return { page: `/preview/${encodeURIComponent(job_id)}` };
 }

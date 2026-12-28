@@ -1,6 +1,6 @@
 import { hexToRgb, rgbToHex } from '../model/project';
 import { underneathStitches } from './underneath';
-import { CMD, type Project, type StitchObject, type StitchPlan } from '../model/types';
+import { CMD, type Project, type StitchObject, type StitchPlan, type ThreadFinish } from '../model/types';
 import { areasOf } from '../engine/geom';
 import { getFabric, type FabricPreset } from '../presets';
 
@@ -48,8 +48,19 @@ function sheen(hex: string, f: number): string {
   return shade(hex, 1 + (f - 1) * (0.35 + 0.65 * lum));
 }
 
+/**
+ * Each finish in the realistic view: the spread between threads turned from and to the light,
+ * the strength and width of the highlight, and (metallic) the length of its glints.
+ */
+const FINISH: Record<ThreadFinish, { dark: number; spread: number; shine: number; core: number; glint?: number[] }> = {
+  rayon: { dark: 0.78, spread: 0.42, shine: 0.28, core: 0.3 },
+  matte: { dark: 0.9, spread: 0.12, shine: 0.05, core: 0.3 },
+  metallic: { dark: 0.6, spread: 0.5, shine: 0.85, core: 0.4, glint: [3, 14] },
+};
+
 interface BlockPaths {
   hex: string;
+  finish: ThreadFinish;
   /** Per sheen bucket. */
   buckets: Path2D[];
   all: Path2D;
@@ -73,6 +84,11 @@ export interface PathCache {
 /** Thread color of each color block. */
 export function blockColors(project: Project, plan: StitchPlan): string[] {
   return plan.colorBlocks.map((id) => project.threads.find((t) => t.id === id)?.hex ?? '#888888');
+}
+
+/** Thread finish of each color block. */
+function blockFinishes(project: Project, plan: StitchPlan): ThreadFinish[] {
+  return plan.colorBlocks.map((id) => project.threads.find((t) => t.id === id)?.finish ?? 'rayon');
 }
 
 /** Command index where each color block starts. */
@@ -121,7 +137,7 @@ function layDents(marks: number[], dents: Path2D, grooves: Path2D) {
   }
 }
 
-function buildRange(plan: StitchPlan, start: number, end: number, hex: string, hidden?: Set<number>, only?: Set<number>, under?: Uint8Array): BlockPaths {
+function buildRange(plan: StitchPlan, start: number, end: number, hex: string, finish: ThreadFinish, hidden?: Set<number>, only?: Set<number>, under?: Uint8Array): BlockPaths {
   const buckets = Array.from({ length: BUCKETS }, () => new Path2D());
   const all = new Path2D();
   const shown = new Path2D();
@@ -169,7 +185,7 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, h
     }
   }
   layDents(marks, dents, grooves);
-  return { hex, buckets, all, shown, jumps, points, dents, grooves, start, end };
+  return { hex, finish, buckets, all, shown, jumps, points, dents, grooves, start, end };
 }
 
 /**
@@ -179,9 +195,10 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, h
  */
 export function buildPathCache(project: Project, plan: StitchPlan, hidden?: Set<number>, only?: Set<number>, hideUnderneath = false): PathCache {
   const colors = blockColors(project, plan);
+  const finishes = blockFinishes(project, plan);
   const starts = blockStarts(plan);
   const under = hideUnderneath ? underneathStitches(plan) : undefined;
-  const blocks = starts.map((s, i) => buildRange(plan, s, i + 1 < starts.length ? starts[i + 1] : plan.cmds.length, colors[i] ?? '#888888', hidden, only, under));
+  const blocks = starts.map((s, i) => buildRange(plan, s, i + 1 < starts.length ? starts[i + 1] : plan.cmds.length, colors[i] ?? '#888888', finishes[i] ?? 'rayon', hidden, only, under));
   return { plan, blocks };
 }
 
@@ -213,6 +230,7 @@ export function drawBlocks(ctx: Ctx2D, blocks: BlockPaths[], style: StitchStyle,
   // Realistic: ~0.4 mm thread with a soft shadow, sheen and a highlight core.
   const w = 4.2;
   for (const b of blocks) {
+    const f = FINISH[b.finish] ?? FINISH.rayon;
     ctx.save();
     ctx.translate(0.6, 1);
     ctx.strokeStyle = 'rgba(0,0,0,.28)';
@@ -220,15 +238,16 @@ export function drawBlocks(ctx: Ctx2D, blocks: BlockPaths[], style: StitchStyle,
     ctx.stroke(b.shown);
     ctx.restore();
     for (let k = 0; k < BUCKETS; k++) {
-      ctx.strokeStyle = sheen(b.hex, 0.78 + (k / (BUCKETS - 1)) * 0.42);
+      ctx.strokeStyle = sheen(b.hex, f.dark + (k / (BUCKETS - 1)) * f.spread);
       ctx.lineWidth = w;
       ctx.stroke(b.buckets[k]);
     }
     ctx.save();
     ctx.translate(-0.4, -0.5);
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = f.shine;
     ctx.strokeStyle = sheen(b.hex, 1.55);
-    ctx.lineWidth = w * 0.3;
+    ctx.lineWidth = w * f.core;
+    if (f.glint) ctx.setLineDash(f.glint);
     for (let k = BUCKETS / 2; k < BUCKETS; k++) ctx.stroke(b.buckets[k]);
     ctx.restore();
     // Dents are shaded; on dark thread a shadow would not show, so the light catches them instead.
@@ -249,7 +268,7 @@ export function partialBlocks(project: Project, cache: PathCache, n: number): Bl
   for (const b of cache.blocks) {
     if (b.end <= n) out.push(b);
     else if (b.start < n) {
-      out.push(buildRange(cache.plan, b.start, n, b.hex));
+      out.push(buildRange(cache.plan, b.start, n, b.hex, b.finish));
       break;
     } else break;
   }

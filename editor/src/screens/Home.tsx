@@ -164,7 +164,8 @@ export function Home() {
     const f = await pickArtwork();
     if (!f) return;
     const kind = artworkKind(f.name, f.type);
-    if (kind === 'raster') setEngineFile(f);
+    if (SITE.upload === false) void open(async () => projectFromFile(f));
+    else if (kind === 'raster') setEngineFile(f);
     else if (kind === 'svg') {
       // An SVG that only wraps a picture goes to the engine as that picture.
       try {

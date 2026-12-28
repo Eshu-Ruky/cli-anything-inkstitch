@@ -42,6 +42,10 @@ the editor is updated. Every key is optional (`src/brand.ts`):
 | `title`, `description` | the page's title and description |
 | `logo` | SVG markup, or an `.svg` file next to the JSON; also the tab icon |
 | `theme` | design tokens from `src/styles/tokens.css`, e.g. `{"--sb-accent": "#D14000"}` |
+| `api` | the site's API address; without it the editor asks `/studio-config` |
+| `upload` | `false` when the site's engine takes no artwork: pictures open in the editor's own tracer |
+| `download` | `"here"` when saving gives the file in the editor, not on a page of the site |
+| `place` | the product a design can be put on: `{"label": "Put on cap", "spots": [{"id": "front", "label": "Front"}]}` |
 | `notes` | `home`, `saving`, `tour`, `tourChip`, `about`: what saving costs and where a design goes |
 
 Before a new version goes live, check the installed copy in a real browser. It
@@ -52,6 +56,15 @@ gets the saved design, to sew with the site's own code:
 node scripts/site-check.mjs web/public/studio /studio/ /tmp/saved
 ```
 
-The site answers `/studio-config` with `{"apiUrl": ..., "everythingFree": ...}`.
+The site answers `/studio-config` with `{"apiUrl": ..., "everythingFree": ...}`
+(or gives `api`). Saving posts the design to `/api/studio/export` there, which
+answers `{"job_id": ...}` for its page `/preview/<job_id>`, or the file itself with
+a `Content-Disposition` file name.
+
+A page of the site can hold the editor in an `<iframe>`, send it a design,
+picture, SVG or lettering, and get the sewn design back for a place on its
+product. `src/host.ts` describes the messages; only pages on the same address
+are listened to.
+
 Designs are kept in the visitor's browser under the site's own address, so each
 site has to serve the editor itself.

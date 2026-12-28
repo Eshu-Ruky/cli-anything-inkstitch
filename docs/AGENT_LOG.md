@@ -2007,3 +2007,14 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - How it was verified: `visibleTravel.test.ts` measures travel that shows, with a line sewn on top as its control; the old engine fails 6 of its cases. Swoosh, E and seven letters looked at, plus carved and textured fills in three thread colours. All unit tests and 98 browser tests pass.
 - Lessons / gotchas for future agents: refusing visible travel alone doubled the thread cuts on some templates. The order of the rows is the real fix: side parts first, then the body over the travel.
 - Needs Ruky to test on a machine?: no
+
+---
+
+### ED-1e — Model Studio's features in the shared editor
+- Status: done (PR #109)
+- Files changed: editor/src/engine/{patterns,runStyles,satin,objects}.ts, editor/src/model/{arrange,fit,types}.ts, editor/src/render/stitchRender.ts, editor/src/host.ts, editor/src/site.ts, editor/src/screens/editor/PlaceButton.tsx, editor/scripts/site-check.mjs, editor_install.py, tests/fixtures/editor/patch-stitches.tatami.json
+- What was done: honeycomb fill, 2 and 3 strand rope lines, merrow patch edge and thread finishes, written for this editor (Model Studio's versions drew every honeycomb cell and rope strand as its own thread, with a trim between). The engine has no equal for these three stitches, so `document import-design` sews the editor's own. Pages can hold the editor and place a design on their product.
+- How it was verified: editor/src/engine/patchStitches.test.ts, editor/src/host.test.ts and tests/e2e/host.spec.ts in a real browser; the CLI sews tests/fixtures/editor/patch-stitches.tatami.json to the size drawn; the whole design looked at in docs/evidence/ED-1e.
+- Decisions and deviations from the plan: the first merrow edge put 9 needle holes in one spot inside sharp corners (the editor's own needle-break check caught it), so bites there stop at different depths and are not bound. Finish only changes the picture, not the stitches.
+- Follow-up tasks added to ROADMAP: none
+

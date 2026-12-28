@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { generatePlan } from '../engine/plan';
 import { LETTERING_FONTS, loadFont } from '../importers/lettering';
+import { patchEdge } from '../model/arrange';
 import { createProject } from '../model/project';
 import { createFromTemplate, TEMPLATES } from '../model/templates';
 import { CMD, type ObjectParams, type Project, type StitchObject, type StitchType } from '../model/types';
@@ -63,6 +64,17 @@ describe('design files for the engine', () => {
       ['tatami', square(-100, -200, 300)],
     );
     await expect(steady(p)).toMatchFileSnapshot(file('own-stitches'));
+  });
+  it('patch stitches: merrow edge, honeycomb, rope', async () => {
+    const line = (y: number) => ({ kind: 'polyline' as const, points: [[-500, y], [500, y]] as [number, number][] });
+    const p = project(
+      ['tatami', square(-500, -600, 300)],
+      ['tatami', square(-100, -600, 300), { fillPattern: 'hexagon' }],
+      ['run', line(100), { runStyle: 'rope2' }],
+      ['run', line(200), { runStyle: 'rope3', styleWidth: 30 }],
+    );
+    p.objects.splice(1, 0, ...patchEdge([p.objects[0]], 35, 't'));
+    await expect(steady(p)).toMatchFileSnapshot(file('patch-stitches'));
   });
 });
 

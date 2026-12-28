@@ -21,7 +21,8 @@ MANIFEST = ".editor-files.json"      # what the last install wrote, so an update
 _BASE = b"/__EDITOR_BASE__/"
 _TEXT = {".html", ".js", ".css", ".json", ".svg"}
 # src/brand.ts SiteProfile, plus the page head's title and description
-SITE_KEYS = {"name", "product", "url", "logo", "theme", "notes", "title", "description"}
+SITE_KEYS = {"name", "product", "url", "logo", "theme", "notes", "title", "description",
+             "api", "upload", "download", "place"}
 NOTE_KEYS = {"home", "saving", "tour", "tourChip", "about"}
 
 
@@ -43,6 +44,12 @@ def read_site(path: Path) -> dict:
     bad = [k for k in site.get("theme") or {} if not k.startswith("--")]
     if bad:
         raise EditorError(f"{path}: theme names start with --: {', '.join(bad)}")
+    place = site.get("place")
+    if place is not None and not (isinstance(place, dict) and place.get("label") and place.get("spots")
+                                  and all(isinstance(s, dict) and s.get("id") and s.get("label") for s in place["spots"])):
+        raise EditorError(f'{path}: place needs a label and spots, each with an id and a label')
+    if site.get("download", "page") not in ("page", "here"):
+        raise EditorError(f'{path}: download is "page" or "here"')
     logo = site.get("logo")
     if logo and not logo.lstrip().startswith("<"):
         file = path.parent / logo

@@ -66,3 +66,15 @@ def test_refuses_a_folder_it_did_not_write_and_a_misspelt_setting(tmp_path):
     assert "did not write" in install("--out", out, ok=False)
     assert "unknown setting(s) colour" in install("--out", tmp_path / "b", "--site", site(tmp_path, colour="red"), ok=False)
     assert not (tmp_path / "b").exists()
+
+
+def test_a_site_with_a_product_and_its_own_api(tmp_path):
+    spots = [{"id": "front", "label": "Front"}]
+    out = tmp_path / "a"
+    install("--out", out, "--site", site(tmp_path, api="https://api.site.test", upload=False, download="here",
+                                         place={"label": "Put on cap", "spots": spots}))
+    text = (out / "site.js").read_text(encoding="utf-8")
+    assert json.loads(text.removeprefix("EDITOR_SITE = ").rstrip(";\n"))["place"]["spots"] == spots
+    for bad in ({"place": {"label": "Put on cap"}}, {"place": {"label": "x", "spots": [{"id": "front"}]}}, {"download": "zip"}):
+        said = install("--out", tmp_path / "b", "--site", site(tmp_path, **bad), ok=False)
+        assert next(iter(bad)) in said

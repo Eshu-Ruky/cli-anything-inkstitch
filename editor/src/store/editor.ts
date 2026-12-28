@@ -3,7 +3,7 @@ import { motifFromLine } from '../engine/motifs';
 import { create } from 'zustand';
 import { envelopeObject, fillHoles, globeObject, slantObject } from '../model/envelope';
 import { asCopied, type SavedStyle } from '../model/savedStyles';
-import { alignObjects, backgroundObject, circleCopies, distributeObjects, echoObject, flipObject, gridCopies, mirrorCopies, regionToLines, type AlignTo, type BackgroundKind, type FlipAxis, type MirrorKind } from '../model/arrange';
+import { alignObjects, backgroundObject, circleCopies, distributeObjects, echoObject, flipObject, gridCopies, mirrorCopies, patchEdge, regionToLines, type AlignTo, type BackgroundKind, type FlipAxis, type MirrorKind } from '../model/arrange';
 import { booleanAreas, offsetAreas, type BoolOp } from '../engine/clip';
 import { knifeObject, knifeTouches } from '../model/knife';
 import { shadowOf, type ShadowDirection } from '../model/shadow';
@@ -217,6 +217,8 @@ export interface EditorState {
   addColourBlend(id: string): void;
   copyInGrid(rows: number, cols: number, gapX: number, gapY: number): void;
   addEcho(count: number, spacing: number): void;
+  /** A merrow edge around the selection, sewn after it. */
+  addPatchEdge(width: number): void;
   regionToLine(id: string, spacing: number): void;
   /** Turn raw stitches (opened stitch files) into editable objects. */
   makeEditable(): void;
@@ -755,6 +757,19 @@ export const useEditor = create<EditorState>((set, get) => {
         return { ...p, objects };
       }, { dirty: [echo.id] });
       set({ selection: [echo.id] });
+    },
+
+    addPatchEdge(width) {
+      const objs = selectedObjects(get());
+      const edges = patchEdge(objs, width, get().ensureActiveThread());
+      if (!edges.length) return;
+      const last = Math.max(...objs.map((o) => get().project!.objects.indexOf(o)));
+      get().update((p) => {
+        const objects = [...p.objects];
+        objects.splice(last + 1, 0, ...edges);
+        return { ...p, objects };
+      }, { dirty: edges.map((o) => o.id) });
+      set({ selection: edges.map((o) => o.id) });
     },
 
     makeEditable() {

@@ -182,6 +182,37 @@ export function couchStitches(points: P[], closed: boolean, len: number, width: 
   return out;
 }
 
+/**
+ * Rope: two or three strands that wind round each other along the line, `width` across. One
+ * thread sews all of them: round a closed line again for each strand, or there and back on an
+ * open one. The twists fit the line a whole number of times, so the strands meet at the ends.
+ */
+export function ropeStitches(points: P[], closed: boolean, len: number, width: number, strands: 2 | 3, startNear: P | null): P[] {
+  const fine = samples(points, closed, 2, startNear);
+  if (fine.length < 2) return fine;
+  const S = [0];
+  for (let i = 1; i < fine.length; i++) S.push(S[i - 1] + dist(fine[i - 1], fine[i]));
+  const total = S[S.length - 1];
+  const twists = Math.max(1, Math.round(total / Math.max(16, width * 2.6)));
+  const perTwist = Math.max(6, Math.ceil(total / twists / Math.max(8, len)));
+  const n = twists * perTwist;
+  const out: P[] = [];
+  for (let k = 0; k < strands; k++) {
+    const strand: P[] = [];
+    let i = 1;
+    for (let j = 0; j <= n; j++) {
+      const d = (total * j) / n;
+      while (i < S.length - 1 && S[i] < d) i++;
+      const p = lerp(fine[i - 1], fine[i], Math.max(0, Math.min(1, (d - S[i - 1]) / (S[i] - S[i - 1] || 1))));
+      // Across the line, from points a little apart so a corner turns smoothly.
+      const across = perp(fine[Math.max(0, i - 3)], fine[Math.min(fine.length - 1, i + 2)]);
+      strand.push(add(p, scale(across, (width / 2) * Math.sin(2 * Math.PI * (j / perTwist + k / strands)))));
+    }
+    out.push(...(!closed && k % 2 ? strand.reverse() : strand));
+  }
+  return out;
+}
+
 export interface RunStyleOptions {
   style: RunStyle;
   stitchLength: number;
@@ -213,6 +244,9 @@ export function styledRun(points: P[], closed: boolean, o: RunStyleOptions, star
       return backStitches(points, closed, o.stitchLength, startNear);
     case 'couch':
       return couchStitches(points, closed, o.stitchLength, o.width, startNear);
+    case 'rope2':
+    case 'rope3':
+      return ropeStitches(points, closed, o.stitchLength, o.width, o.style === 'rope2' ? 2 : 3, startNear);
     case 'hand':
       return handStitches(points, closed, o.stitchLength, startNear);
     case 'triple':

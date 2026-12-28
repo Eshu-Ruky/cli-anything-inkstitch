@@ -285,8 +285,7 @@ export function AboutPage() {
       <section className="info-section">
         <h2>Where your designs live</h2>
         <p>
-          Designs you make here are saved in this browser, and the editor's stitches are made on your device. Artwork you import goes to our digitizing engine,
-          which sends the stitches back to edit here. {SITE.notes?.about ?? `When you save a machine file, the design goes to ${BRAND_NAME}, where you download it.`}
+          Designs you make here are saved in this browser, and the editor's stitches are made on your device. {SITE.upload === false ? 'So is artwork you import.' : 'Artwork you import goes to our digitizing engine, which sends the stitches back to edit here.'} {SITE.notes?.about ?? `When you save a machine file, the design goes to ${BRAND_NAME}, where you download it.`}
         </p>
       </section>
       <section className="info-section">

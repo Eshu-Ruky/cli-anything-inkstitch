@@ -1,8 +1,8 @@
 import { booleanAreas, normalizeAreas, offsetAreas, strokeAreas } from '../engine/clip';
-import { areasOf, pathsOf, type Area } from '../engine/geom';
+import { areasOf, offsetPolyline, pathsOf, resampleByParam, type Area } from '../engine/geom';
 import { newId } from './project';
 import { mapGeometry, normAngle, objectsBounds, rotateObject, translateObject } from './transform';
-import type { Bounds, Pt, Ring, StitchObject } from './types';
+import type { Bounds, Pt, RailGeometry, Ring, StitchObject } from './types';
 
 export type FlipAxis = 'horizontal' | 'vertical';
 export type AlignTo = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -217,6 +217,37 @@ export function echoObject(objs: StitchObject[], count: number, spacing: number,
     params: { stitchLength: 25 },
     advanced: {},
   };
+}
+
+/**
+ * A merrow edge for a patch: a stitched band around the outside of the objects, `width` wide,
+ * half on them and half past their edge, as an overlocked patch border sits.
+ */
+export function patchEdge(objs: StitchObject[], width: number, thread: string): StitchObject[] {
+  const solid = normalizeAreas(objs.flatMap(footprint), 'nonzero').map((a) => ({ outer: a.outer, holes: [] }));
+  // Round every corner to the band's own half width, so its inside rail never folds over.
+  const h = width / 2;
+  const smooth = offsetAreas(offsetAreas(solid, -h), 2 * h);
+  return offsetAreas(smooth, -h).flatMap((a) => {
+    const n = Math.max(12, Math.round(ringLen(a.outer) / 10));
+    const centre = resampleByParam(a.outer, true, n);
+    // Rails with a point for every point of the centre line, so the bites stay square to it.
+    const rail = (d: number): RailGeometry => {
+      const pts = toPts(offsetPolyline(centre, d, true));
+      return { kind: 'polyline', points: [...pts, pts[0]] };
+    };
+    return [{
+      id: newId('o'),
+      name: 'Patch edge',
+      type: 'satin' as const,
+      thread,
+      visible: true,
+      locked: false,
+      geometry: { kind: 'satin' as const, railA: rail(h), railB: rail(-h), rungs: 'auto' as const },
+      params: { satinStyle: 'merrow' as const },
+      advanced: {},
+    }];
+  });
 }
 
 export type BackgroundKind = 'stipple' | 'echo' | 'cross' | 'lines';

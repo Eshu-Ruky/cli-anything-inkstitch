@@ -95,6 +95,7 @@ export function ArrangePanel({ readOnly }: { readOnly: boolean }) {
   const [gap, setGap] = useState(50);
   const [echoes, setEchoes] = useState(3);
   const [echoGap, setEchoGap] = useState(40);
+  const [edge, setEdge] = useState(35);
   const [bgKind, setBgKind] = useState<BackgroundKind>('stipple');
   const [bgMargin, setBgMargin] = useState(30);
   const [more, setMore] = useState(false);
@@ -145,7 +146,7 @@ export function ArrangePanel({ readOnly }: { readOnly: boolean }) {
           <Icon name={more ? 'chevron-down' : 'chevron-right'} small />
           <span>
             <span className="d-title">Copies and backgrounds</span>
-            {!more && <span className="d-sub">Mirror, around a circle, in a grid, echo lines, quilted background</span>}
+            {!more && <span className="d-sub">Mirror, around a circle, in a grid, echo lines, patch edge, quilted background</span>}
           </span>
         </button>
         {more && (
@@ -195,6 +196,14 @@ export function ArrangePanel({ readOnly }: { readOnly: boolean }) {
           <NumberInput label="Echo lines" value={echoes} decimals={0} min={1} max={30} unit="×" onChange={(v) => setEchoes(Math.round(v))} />
           <NumberInput label="Echo spacing" value={toDisplay(echoGap, units)} decimals={dec} min={toDisplay(10, units)} max={toDisplay(300, units)} unit={units} onChange={(v) => setEchoGap(fromDisplay(v, units))} />
           <IconButton icon="echo" label="Add echo lines" onClick={() => s.addEcho(echoes, echoGap)} />
+        </div>
+        <div className="copy-row">
+          <span className="prop-label">Edge</span>
+          <NumberInput label="Patch edge width" value={toDisplay(edge, units)} decimals={dec} min={toDisplay(20, units)} max={toDisplay(80, units)} unit={units} onChange={(v) => setEdge(fromDisplay(v, units))} />
+          <span />
+          <button type="button" className="btn small" title="A merrow (overlocked) edge around the outside of the selection" onClick={() => s.addPatchEdge(edge)}>
+            Patch edge
+          </button>
         </div>
         <div className="copy-row">
           <span className="prop-label">Fill</span>

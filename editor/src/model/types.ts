@@ -23,12 +23,12 @@ export type Geometry =
   /** Raw stitches from an opened stitch file: flat [x, y, cmd, x, y, cmd, …]. */
   | { kind: 'stitches'; data: number[] };
 
-export type FillPattern = 'rows' | 'radial' | 'spiral' | 'circles' | 'net' | 'zigzag-net' | 'cross' | 'lines' | 'motif' | 'stipple' | 'echo' | 'x-stitch' | 'tartan';
+export type FillPattern = 'rows' | 'radial' | 'spiral' | 'circles' | 'net' | 'zigzag-net' | 'cross' | 'lines' | 'motif' | 'stipple' | 'echo' | 'x-stitch' | 'tartan' | 'hexagon';
 
 /** Tatami textures: needle points shifted row by row so they line up into a pattern (program split). */
 export type FillTexture = 'none' | 'zigzag' | 'swell' | 'steps' | 'herringbone' | 'diamond' | 'basket' | 'scales';
 
-export type RunStyle = 'single' | 'triple' | 'back' | 'hand' | 'stem' | 'chain' | 'candlewick' | 'e' | 'v' | 'motif' | 'couch';
+export type RunStyle = 'single' | 'triple' | 'back' | 'hand' | 'stem' | 'chain' | 'candlewick' | 'e' | 'v' | 'motif' | 'couch' | 'rope2' | 'rope3';
 
 export type StitchType = 'run' | 'satin' | 'tatami' | 'contour' | 'applique' | 'stitches';
 
@@ -94,7 +94,7 @@ export interface ObjectParams {
   repeats?: number;
   /** Decorative run style (default: single, or triple when repeats = 3). */
   runStyle?: RunStyle;
-  /** Width of stem, chain and E/V stitches, and candlewick knot size (0.1 mm). */
+  /** Width of stem, chain, rope and E/V stitches, and candlewick knot size (0.1 mm). */
   styleWidth?: number;
   /** Candlewick knot spacing (0.1 mm). */
   knotSpacing?: number;
@@ -116,9 +116,10 @@ export interface ObjectParams {
   pathRepeat?: 'none' | 'backtrack' | 'repeat';
   /**
    * How satin columns are sewn: plain, open zigzag, S-stitch (each pass curves like an S),
-   * swirl (stitches lean back and forth along the column) or fur (one ragged edge).
+   * swirl (stitches lean back and forth along the column), fur (one ragged edge) or merrow
+   * (slanted bites bound along the inside, like the overlocked edge of a patch).
    */
-  satinStyle?: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur';
+  satinStyle?: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur' | 'merrow';
   /** Satin spacing follows the column's width: closer where narrow, more open where wide. */
   autoSpacing?: boolean;
   /**
@@ -248,11 +249,15 @@ export interface KeptStitches {
   advanced?: AdvancedParams;
 }
 
+/** How a thread shines in the realistic view. Rayon (the default) is bright, matte is flat, metallic glitters. */
+export type ThreadFinish = 'rayon' | 'matte' | 'metallic';
+
 export interface Thread {
   id: string;
   name: string;
   hex: string;
   chartCode: string | null;
+  finish?: ThreadFinish;
 }
 
 export interface Backdrop {

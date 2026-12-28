@@ -77,6 +77,8 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   const machine = getMachine(project.machine.brand);
   const chart = THREAD_CHARTS.find((c) => c.id === project.threadChart)?.name ?? 'Madeira';
   const blocks = colorBlockStats(project, plan);
+  // A site without a preview page gives the file right here.
+  const go = SITE.download === 'here' ? 'Download' : 'Continue to download';
   const size = `${fmtLen(w, units)} × ${fmtLen(h, units)} ${units}`;
 
   // Saving a machine file is paid, the first one free (Ruky, 2026-12-21): the design goes
@@ -112,7 +114,12 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         if (svg) downloadBytes(svg, `${base}-applique-cut.svg`, 'image/svg+xml');
       }
       if (json) await saveDesign(project);
-      window.location.assign(next);
+      if ('page' in next) window.location.assign(next.page);
+      else {
+        downloadBytes(new Uint8Array(await next.file.arrayBuffer()), next.fileName, next.file.type || 'application/octet-stream');
+        toast(`Downloaded ${next.fileName}`);
+        onClose();
+      }
     } catch (e) {
       toast(`Could not continue: ${e instanceof Error ? e.message : String(e)}`, 'error');
       setSending(false);
@@ -133,7 +140,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
           </button>
           <button className="btn page pri" onClick={download} disabled={!plan.stitchCount || sending}>
             <Icon name="export" small />
-            {sending ? 'Saving your design…' : team ? `Continue to download ${teamNames.length} ${format} names` : splitting ? `Continue to download ${split!.sections.length} ${format} hoopings` : `Continue to download ${format}`}
+            {sending ? (SITE.download === 'here' ? 'Making your file…' : 'Saving your design…') : team ? `${go} ${teamNames.length} ${format} names` : splitting ? `${go} ${split!.sections.length} ${format} hoopings` : `${go} ${format}`}
           </button>
         </>
       }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton, Select, toast } from '../../components/ui';
 import { colorName, normalizeHex } from '../../model/project';
-import type { Thread, ThreadChart } from '../../model/types';
+import type { Thread, ThreadChart, ThreadFinish } from '../../model/types';
 import { THREAD_CHARTS } from '../../presets';
 import { searchSwatches, swatchesFor } from '../../presets/threadPalettes';
 import { hasMyThread, importMyThreads, loadMyThreads, toggleMyThread, type MyThread } from '../../model/myThreads';
@@ -214,6 +214,19 @@ function ThreadEditor({
           value={thread.chartCode ?? ''}
           onChange={(e) => s.updateThread(thread.id, { chartCode: e.target.value.trim() || null })}
           onKeyDown={(e) => e.stopPropagation()}
+        />
+      </label>
+      <label className="te-row">
+        <span>Finish</span>
+        <Select<ThreadFinish>
+          label="Thread finish"
+          value={thread.finish ?? 'rayon'}
+          options={[
+            { value: 'rayon', label: 'Rayon (shiny)' },
+            { value: 'matte', label: 'Matte' },
+            { value: 'metallic', label: 'Metallic' },
+          ]}
+          onChange={(v) => s.updateThread(thread.id, { finish: v === 'rayon' ? undefined : v })}
         />
       </label>
       {removing ? (

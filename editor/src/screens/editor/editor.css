@@ -497,3 +497,7 @@
 .ex-team { display: grid; gap: 8px; margin-top: 12px; }
 .ex-team .disclosure { padding-top: 10px; }
 .team-names { width: 100%; resize: vertical; padding: 8px 10px; border-radius: var(--sb-r-md, 8px); border: 1px solid var(--sb-border-subtle); background: var(--sb-bg-card); color: var(--sb-text); font: inherit; }
+
+/* Put on the site's product (PlaceButton) */
+.place-pop { right: 0; top: 38px; width: 300px; padding: 14px; display: grid; gap: 8px; }
+.place-pop .btn.pri { margin-top: 6px; justify-content: center; }

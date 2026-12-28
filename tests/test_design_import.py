@@ -258,11 +258,12 @@ class TestFromTheEditor:
         assert report["unsupported"] == []
         assert len(report["objects"]) == sum(o["visible"] for o in d["objects"])
         own = [o["why"] for o in report["objects"] if o["as"] == "editor stitches"]
-        assert own == (["motif fill", "diamond texture", "appliqué", "chain line stitch"]
-                       if path.name.startswith("own-stitches") else [])
+        assert own == {"own-stitches": ["motif fill", "diamond texture", "appliqué", "chain line stitch"],
+                       "patch-stitches": ["merrow satin", "hexagon fill", "rope2 line stitch", "rope3 line stitch"],
+                       }.get(path.name.split(".")[0], [])
 
     @needs_binary
-    @pytest.mark.parametrize("name", ["heart", "own-stitches"])
+    @pytest.mark.parametrize("name", ["heart", "own-stitches", "patch-stitches"])
     def test_it_sews_the_same_size_as_in_the_editor(self, tmp_path, name):
         path = next(p for p in FROM_EDITOR if p.name.startswith(name))
         d = json.loads(path.read_text(encoding="utf-8"))

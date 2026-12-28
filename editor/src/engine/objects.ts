@@ -58,7 +58,7 @@ export interface ResolvedParams {
   minStitch: number;
   pathRepeat: 'none' | 'backtrack' | 'repeat';
   partOrder: 'nearest' | 'ltr' | 'rtl' | 'center';
-  satinStyle: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur';
+  satinStyle: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur' | 'merrow';
   autoSpacing: boolean;
   /** Satin spacing at the far end (0.1 mm); 0 = same as density. */
   densityEnd: number;
@@ -82,7 +82,7 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
   return {
     angleDeg: p.angleDeg ?? 45,
     fillPattern: p.fillPattern ?? 'rows',
-    patternSpacing: p.patternSpacing ?? (p.fillPattern === 'motif' ? 10 : p.fillPattern === 'stipple' ? 40 : p.fillPattern === 'x-stitch' ? 25 : 30),
+    patternSpacing: p.patternSpacing ?? (p.fillPattern === 'motif' ? 10 : p.fillPattern === 'stipple' ? 40 : p.fillPattern === 'x-stitch' ? 25 : p.fillPattern === 'hexagon' ? 50 : 30),
     motif: p.motif ?? 'wave',
     motifSize: p.motifSize ?? 60,
     ownMotif: p.ownMotif,

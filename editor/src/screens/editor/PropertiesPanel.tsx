@@ -194,6 +194,7 @@ const FILL_PATTERNS: { value: FillPattern; label: string }[] = [
   { value: 'echo', label: 'Echo' },
   { value: 'x-stitch', label: 'Cross stitch' },
   { value: 'tartan', label: 'Tartan (plaid stripes)' },
+  { value: 'hexagon', label: 'Honeycomb' },
 ];
 
 const RUN_STYLES: { value: RunStyle; label: string }[] = [
@@ -208,6 +209,8 @@ const RUN_STYLES: { value: RunStyle; label: string }[] = [
   { value: 'v', label: 'V stitch' },
   { value: 'motif', label: 'Motif' },
   { value: 'couch', label: 'Couching (over a cord)' },
+  { value: 'rope2', label: 'Rope, 2 strands' },
+  { value: 'rope3', label: 'Rope, 3 strands' },
 ];
 
 type SatinStyle = NonNullable<StitchObject['params']['satinStyle']>;
@@ -633,6 +636,7 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
                 { value: 's', label: 'S-stitch (rope)' },
                 { value: 'swirl', label: 'Swirl' },
                 { value: 'fur', label: 'Fur (ragged edge)' },
+                { value: 'merrow', label: 'Merrow (patch edge)' },
               ]}
             />
           </div>

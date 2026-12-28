@@ -137,7 +137,7 @@ export interface SatinOptions {
   shortStitches: boolean;
   splitAbove: number;
   /** Plain satin, or a decorative style (see ObjectParams.satinStyle). */
-  style?: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur';
+  style?: 'plain' | 'zigzag' | 's' | 'swirl' | 'fur' | 'merrow';
   seed?: number;
   /** Spacing follows the width: about 15 % closer below 2 mm, up to 25 % more open at 6 mm and wider. */
   autoSpacing?: boolean;
@@ -169,6 +169,7 @@ export function satinStitches(c: Column, o: SatinOptions): P[] {
   const sm = sampler(c);
   if (sm.total < 1) return [];
   const style = o.style ?? 'plain';
+  if (style === 'merrow') return merrowStitches(c, sm, o);
   // Open zigzag: stitches about as far apart as the column is wide, at roughly 45°.
   const widthHere = dist(sm.at(sm.total / 2).a, sm.at(sm.total / 2).b);
   const step = style === 'zigzag' ? Math.max(Math.max(1, o.density) / 2, widthHere / 2) : Math.max(1, o.density) / 2;
@@ -222,6 +223,35 @@ export function satinStitches(c: Column, o: SatinOptions): P[] {
   if (style === 's') return sStitch(pts);
   const out: P[] = [pts[0]];
   for (let i = 1; i < pts.length; i++) out.push(...splitStitch(pts[i - 1], pts[i], o.splitAbove, i));
+  return out;
+}
+
+/**
+ * Merrow edge, as on an overlocked patch: every bite leans forward to the outside, then binds
+ * back a third of the way in, so the edge fans and the inside reads as a bound seam.
+ */
+function merrowStitches(c: Column, sm: Sampler, o: SatinOptions): P[] {
+  const loop = dist(c.a[0], c.a[c.a.length - 1]) < 5 && dist(c.b[0], c.b[c.b.length - 1]) < 5;
+  const size = (r: P[]) => (loop ? Math.abs(signedArea(r)) : polylineLength(r));
+  const aOut = size(c.a) > size(c.b);
+  const n = Math.max(2, Math.round(sm.total / Math.max(1, o.density)));
+  /** A point across the column: 0 = inside edge, 1 = outside edge. */
+  const at = (k: number, t: number): P => {
+    const s = sm.at(Math.min(sm.total, (sm.total * k) / n));
+    return aOut ? lerp(s.b, s.a, t) : lerp(s.a, s.b, t);
+  };
+  const w = columnWidth(c) || 1;
+  const grow = o.pullComp / 2 / w;
+  const out: P[] = [at(0, -grow)];
+  for (let k = 0; k < n; k++) {
+    const from = out[out.length - 1];
+    out.push(...splitStitch(from, at(k + 0.75, 1 + grow), o.splitAbove, k * 2 + 1));
+    // Round a corner the inside edge hardly moves: there the bites stop at different depths and
+    // are not bound, so the needle does not keep landing in one spot.
+    const tight = dist(at(k, 0), at(k + 1, 0)) < Math.max(1, o.density) * 0.6;
+    if (!tight) out.push(...splitStitch(out[out.length - 1], at(k + 0.4, 0.33), o.splitAbove, k * 2 + 2));
+    out.push(at(k + 1, tight ? [0.45, 0.2, 0.6, 0][k % 4] : -grow));
+  }
   return out;
 }
 
