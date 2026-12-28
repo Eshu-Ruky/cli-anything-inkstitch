@@ -178,6 +178,12 @@ class TestTrapunto:
         assert "cover the fabric" in r["elements"][0]["warning"]
         assert _elem(svg, "u").get(INK + "underpath") is None
 
+    def test_says_when_pull_compensation_makes_it_slow(self, tmp_path):
+        slow = self.BODY.replace("<path ", '<path inkstitch:pull_compensation_mm="0.2 0" ')
+        proj, _svg = _project(tmp_path, slow + slow.replace("0.2 0", "0").replace('id="u"', 'id="v"'))
+        rows = _cli("tools", "trapunto", "--project", proj, "--ids", "u,v", "--dry-run")["elements"]
+        assert ["note" in r for r in rows] == [True, False]
+
     @needs_engine
     def test_travel_leaves_the_inside_of_the_fill(self, tmp_path):
         """Thread inside the fill that is not a row: plenty as the engine sews an

@@ -180,6 +180,16 @@ class TestNothingSilent:
         assert below() == 2                      # a hole under a dense fill
         assert below(trapunto=True) == below(fillPattern="ripple") == 1
 
+    def test_trapunto_leaves_out_pull_compensation(self):
+        """With it the engine takes 30 s for a 30 mm square: its edge gets thousands of points."""
+        def fill(**kw):
+            els, report = built(obj("f", "tatami", box(0, 0, 200, 200), **kw))
+            return els["f"].get(INK + "pull_compensation_mm"), report["adjusted"]
+        assert fill() == ("0.15", [])
+        assert fill(params={"trapunto": True}) == (None, [])
+        none, told = fill(params={"trapunto": True}, advanced={"pullComp": 5})
+        assert none is None and "without pull compensation" in told[0]["what"]
+
     def test_unedited_imported_part_keeps_its_stitches(self):
         o = obj("k", "tatami", box(0, 0, 200, 200))
         kept = {"data": self.SEWN, "type": "tatami", "geometry": o["geometry"], "params": {}}

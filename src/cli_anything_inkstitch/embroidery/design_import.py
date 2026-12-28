@@ -354,10 +354,13 @@ def _fill_params(s, kind) -> dict:
            "fill_underlay": _bool(s["under"])}
     if kind != "contour_fill":
         out["angle"] = _fmt(s["angle"])
-        out["pull_compensation_mm"] = _fmt(s["pull"] / 20)
         if s["trapunto"]:
-            # FillStitch.underpath: travel goes round the edge, as `tools trapunto` sets it
+            # FillStitch.underpath: travel goes round the edge, as `tools trapunto` sets it. Without
+            # pull compensation: lib/stitches/tatami_fill.py adjust_shape_for_pull_compensation gives
+            # the edge so many points that this travel took 30 s for a 30 mm square (2 s without).
             out["underpath"] = "false"
+        else:
+            out["pull_compensation_mm"] = _fmt(s["pull"] / 20)
     if s["under"]:
         known = [FILL_UNDERLAY[u] for u in sorted(s["under"]) if u in FILL_UNDERLAY]
         if not known:
@@ -601,6 +604,9 @@ def build(design: dict) -> tuple[etree._ElementTree, dict]:
                     report["puff"].append(eid)
             state["pos"] = None
 
+        if made and raw is None and s["trapunto"] and adv.get("pullComp", "inherit") not in ("inherit", 0):
+            report["adjusted"].append({"id": obj.get("id"), "name": name,
+                                       "what": "open rows are sewn without pull compensation"})
         if not made:
             report["adjusted"].append({"id": obj.get("id"), "name": name, "what": "nothing to sew in it"})
             continue

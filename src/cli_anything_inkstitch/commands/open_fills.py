@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 import click
 from lxml import etree
@@ -101,6 +102,12 @@ def trapunto(ctx, project_path, ids_csv, row_spacing_mm, keep_underlay, off, dry
             if not off and spacing < OPEN_ROW_MM:
                 row["warning"] = (f"rows {spacing:g} mm apart cover the fabric, so there is nothing "
                                   "to see between them; give --row-spacing-mm 1.5 or more")
+            pull = f"{get_inkstitch(elem, 'pull_compensation_mm') or ''} {get_inkstitch(elem, 'pull_compensation_percent') or ''}"
+            if not off and re.search(r"[1-9]", pull):
+                # adjust_shape_for_pull_compensation (lib/stitches/tatami_fill.py) redraws the edge
+                # with very many points, all of them in the travel graph
+                row["note"] = ("pull compensation makes the engine very slow on this fill (30 s for a "
+                               "30 mm square, 2 s without); set pull_compensation_mm to 0")
             rows.append(row)
             if dry_run:
                 continue
