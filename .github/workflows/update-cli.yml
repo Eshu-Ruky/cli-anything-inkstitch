@@ -1,0 +1,113 @@
+# Called by other projects to keep their pinned CLI commit up to date (ROADMAP U-1).
+# It never runs in this repository by itself. Setup: docs/auto-update/README.md
+name: Update CLI (called by other projects)
+
+on:
+  workflow_call:
+    inputs:
+      pin-file:
+        description: File in the project that holds the full CLI commit
+        type: string
+        required: true
+      test-command:
+        description: Installs the pinned CLI and runs the project's sample tests
+        type: string
+        required: true
+      sample-files:
+        description: Files the test command makes that you want to look at (path or glob)
+        type: string
+        default: ""
+      go-live:
+        description: Merge the update by itself once the tests pass
+        type: boolean
+        default: false
+      deploy-workflow:
+        description: With go-live, a workflow file to start after the merge (e.g. deploy.yml)
+        type: string
+        default: ""
+
+concurrency:
+  group: cli-update-${{ github.repository }}
+
+env:
+  PIN_FILE: ${{ inputs.pin-file }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - &updater
+        name: Get the updater
+        uses: actions/checkout@v4
+        with:
+          repository: Eshu-Ruky/cli-anything-inkstitch
+          path: .cli-updater
+          sparse-checkout: scripts
+          persist-credentials: false
+      - id: check
+        run: python3 .cli-updater/scripts/cli_update.py check --pin-file "$PIN_FILE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # The new CLI and everything it installs run here, so this job can only read.
+  test:
+    needs: check
+    if: needs.check.outputs.commit != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CLI_COMMIT: ${{ needs.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - *updater
+      - name: Pin the new CLI
+        run: |
+          python3 .cli-updater/scripts/cli_update.py apply --pin-file "$PIN_FILE" --commit "$CLI_COMMIT"
+          rm -rf .cli-updater
+      - name: Run the project's sample tests
+        run: bash -eo pipefail -c "$TEST_COMMAND"
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+      - name: Keep the samples
+        if: always() && inputs.sample-files != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-samples
+          path: ${{ inputs.sample-files }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+  propose:
+    needs: [check, test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - *updater
+      - name: Open the update pull request
+        run: |
+          python3 .cli-updater/scripts/cli_update.py propose --pin-file "$PIN_FILE" --commit "$CLI_COMMIT" \
+            --deploy-workflow "$DEPLOY_WORKFLOW" ${GO_LIVE:+--go-live}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI_COMMIT: ${{ needs.check.outputs.commit }}
+          DEPLOY_WORKFLOW: ${{ inputs.deploy-workflow }}
+          GO_LIVE: ${{ inputs.go-live && 'yes' || '' }}
+
+  failed:
+    needs: [check, test]
+    if: failure() && needs.test.result == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - *updater
+      - name: Open an issue
+        run: python3 .cli-updater/scripts/cli_update.py failed --commit "$CLI_COMMIT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI_COMMIT: ${{ needs.check.outputs.commit }}
