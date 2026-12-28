@@ -2018,3 +2018,10 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Decisions and deviations from the plan: the first merrow edge put 9 needle holes in one spot inside sharp corners (the editor's own needle-break check caught it), so bites there stop at different depths and are not bound. Finish only changes the picture, not the stitches.
 - Follow-up tasks added to ROADMAP: none
 
+### ED-1f — Shared editor fixes for Model Studio
+- Status: done on the CLI's side (PR #110); Model Studio's switch is a pull request in its own repository
+- Files changed: editor/src/{host,App}.ts*, editor/src/model/project.ts, editor/src/importers/{lettering,fontCatalog}.ts, editor/src/screens/editor/AutoDigitizeDialog.tsx, editor/src/components/tour/
+- What was done: a page can ask for a machine file of a design it holds, give a design its own id, and send lettering as text only. A traced SVG gets one thread for all shades of a colour. A picture opens in the tracer at the width the page asks for.
+- Faults found by trying it on Model Studio, all of them on Digitize Studio too unless noted: Oswald and Plus Jakarta Sans from Google Fonts did not open (opentype.js throws on their ligature rules); Alfa Slab One did not open (its newest Fontsource package has no WOFF; every package has TTF); opening a project file lost its hidden-stitches, basting, trim and turned-hoop settings; inside a page (Model Studio only) the editor stopped listening for a moment at every screen change.
+- How it was verified: editor/src/host.test.ts, lettering.test.ts, tests/e2e/host.spec.ts in a real browser; logos, a name and an old draft put on Model Studio's cap page and looked at.
+- Follow-up tasks added to ROADMAP: none
