@@ -20,7 +20,7 @@ import { importSvg } from './importers/svg';
 import { fitGeometry } from './model/fit';
 import { createProject, ensureThread, newId, normalizeHex, parseProjectJson } from './model/project';
 import { objectsBounds } from './model/transform';
-import { CMD, type FileFormat, type Project, type StitchPlan } from './model/types';
+import { CMD, type FileFormat, type Project, type StitchObject, type StitchPlan, type Thread } from './model/types';
 import { HOOPS } from './presets';
 import { designImage } from './render/stitchRender';
 
@@ -83,9 +83,10 @@ export function places(site: SiteProfile = SITE, win: Window = window): NonNulla
 const send = (message: Record<string, unknown>) => window.parent.postMessage(message, window.location.origin);
 
 /** First choices for a design the page opened, by design id. */
-const wishes = new Map<string, { place?: string; look?: Look }>();
+type Wish = { place?: string; look?: Look; widthMm?: number };
+const wishes = new Map<string, Wish>();
 export const wishFor = (id: string | undefined) => (id ? wishes.get(id) : undefined);
-export const setWish = (id: string | undefined, w: { place?: string; look?: Look }) => void (id && wishes.set(id, w));
+export const setWish = (id: string | undefined, w: Wish) => void (id && wishes.set(id, w));
 
 /** The runs of a plan by colour, in mm from the point (x0, y0). Moves without thread split them. */
 export function threadRuns(project: Project, plan: StitchPlan, x0: number, y0: number): Placed['stitches'] {
@@ -135,6 +136,28 @@ export function placeDesign(project: Project, plan: StitchPlan, place: string, l
   send({ editor: 'place', ...placed });
 }
 
+/**
+ * A picture traced to SVG has shades of each of its colours, and every one would be a thread to
+ * change to. Shades nobody can tell apart on a cap become the thread of the largest shape.
+ */
+export function fewerThreads(threads: Thread[], objects: StitchObject[]): { threads: Thread[]; objects: StitchObject[] } {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const near = (a: Thread, b: Thread) => Math.hypot(...rgb(a.hex).map((v, i) => v - rgb(b.hex)[i])) < 36;
+  const size = new Map<string, number>();
+  for (const o of objects) {
+    const b = objectsBounds([o]);
+    if (b) size.set(o.thread, (size.get(o.thread) ?? 0) + (b.maxX - b.minX) * (b.maxY - b.minY));
+  }
+  const kept: Thread[] = [];
+  const to = new Map<string, string>();
+  for (const t of [...threads].sort((a, b) => (size.get(b.id) ?? 0) - (size.get(a.id) ?? 0))) {
+    const like = kept.find((k) => near(k, t));
+    if (!like) kept.push(t);
+    to.set(t.id, (like ?? t).id);
+  }
+  return { threads: threads.filter((t) => kept.includes(t)), objects: objects.map((o) => ({ ...o, thread: to.get(o.thread) ?? o.thread })) };
+}
+
 /** A project sent by the page, with its lettering set where only the text came. */
 async function openProject(json: unknown, id?: string): Promise<Project> {
   const p = parseProjectJson(JSON.stringify(json));
@@ -179,7 +202,8 @@ export async function designFor(req: OpenRequest): Promise<{ project: Project; t
   const base = { ...createProject({ name: req.name?.trim() || 'Untitled design', machine: 'commercial', hoop, fabric: 'cap-structured' }), id: req.id ?? newId('p') };
   if (req.svg) {
     const res = importSvg(req.svg, { hoop, threads: [], fit: 0.9 });
-    return { project: { ...base, threads: res.threads, objects: fitGeometry(res.objects, width, hoop.height * 0.95) } };
+    const { threads, objects } = fewerThreads(res.threads, res.objects);
+    return { project: { ...base, threads, objects: fitGeometry(objects, width, hoop.height * 0.95) } };
   }
   if (req.text?.content.trim()) {
     const { defaultTextSpec, layoutText, loadSpecFont, makeTextObject } = await import('./importers/lettering');
@@ -222,7 +246,7 @@ export function listenToHost(open: (d: { project: Project; traceSource?: string 
     const req = e.data as OpenRequest;
     void designFor(req)
       .then(async (d) => {
-        setWish(d.project.id, { place: req.place, look: req.look });
+        setWish(d.project.id, { place: req.place, look: req.look, widthMm: req.widthMm });
         const id = await open(d);
         send({ editor: 'opened', ref: req.ref, id });
       })

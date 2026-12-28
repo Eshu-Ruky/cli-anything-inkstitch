@@ -1,7 +1,7 @@
 /**
  * Lettering fonts: the bundled built-ins (work offline) plus every Google Font.
- * Google font ids are `gf:<fontsource id>`. Outlines come from Fontsource's WOFF files on jsDelivr
- * (opentype.js reads WOFF); picker previews come from the Google Fonts css2 API with `text=`.
+ * Google font ids are `gf:<fontsource id>`. Outlines come from Fontsource's TTF files (newer packages have no WOFF) on jsDelivr
+ * (it can't read WOFF2); picker previews come from the Google Fonts css2 API with `text=`.
  */
 
 export type FontCategory = 'builtin' | 'mine' | 'sans' | 'serif' | 'display' | 'script' | 'mono';
@@ -85,11 +85,11 @@ export function nearestWeight(weights: number[], want = 700): number {
   return weights.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) || (Math.abs(w - want) === Math.abs(best - want) && w > best) ? w : best));
 }
 
-/** Font file with glyph outlines (WOFF for Google Fonts, TTF for built-ins). */
+/** Font file with glyph outlines (TTF). */
 export function fontFileUrl(id: string, weight?: number): string {
   if (isGoogleFont(id)) {
     const slug = id.slice(3);
-    return `https://cdn.jsdelivr.net/fontsource/fonts/${encodeURIComponent(slug)}@latest/latin-${weight ?? 400}-normal.woff`;
+    return `https://cdn.jsdelivr.net/fontsource/fonts/${encodeURIComponent(slug)}@latest/latin-${weight ?? 400}-normal.ttf`;
   }
   const b = BUILTIN_FONTS.find((f) => f.id === id) ?? BUILTIN_FONTS[0];
   return `${import.meta.env.BASE_URL}lettering/${b.file}`;

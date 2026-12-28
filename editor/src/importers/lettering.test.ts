@@ -16,6 +16,14 @@ const diskFetch = async (url: string) => {
 };
 
 describe('lettering', () => {
+  it('sets a font whose ligature rules the reader does not know letter by letter', async () => {
+    const font = await loadFont('geist', diskFetch);
+    const spec = defaultTextSpec(0, 0, 'RUKY');
+    const usual = layoutText(font, spec);
+    const odd = Object.assign(Object.create(font), { stringToGlyphs: () => { throw new Error('substFormat: 2 is not yet supported'); } });
+    expect(layoutText(odd, spec)).toEqual(usual);
+  });
+
   it('lays out several lines below the first, as far apart as the line spacing', async () => {
     const font = await loadFont('geist', diskFetch);
     const one = geometryBounds(layoutText(font, { ...defaultTextSpec(0, 0, 'HELLO'), height: 100 }))!;

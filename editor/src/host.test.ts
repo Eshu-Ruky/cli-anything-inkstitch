@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generatePlan } from './engine/plan';
-import { designFor, listenToHost, places, threadRuns } from './host';
+import { designFor, fewerThreads, listenToHost, places, threadRuns } from './host';
 import { objectsBounds } from './model/transform';
 import type { Project } from './model/types';
 
@@ -86,6 +86,14 @@ describe('designs a page asks for', () => {
     const sent = { ...project, trimAbove: 50, removeHidden: true, hoopTurned: true, basting: true };
     expect((await designFor({ project: sent })).project).toMatchObject({ id: 'cap-1', trimAbove: 50, removeHidden: true, hoopTurned: true, basting: true });
     expect((await designFor({ project: sent, id: 'cap-2' })).project.id).toBe('cap-2');
+  });
+
+  it('sews the shades of a traced picture with one thread', async () => {
+    const shades = SVG.replace('</svg>', '<rect x="20" y="12" width="9" height="9" fill="#c0303a"/><rect x="40" y="12" width="9" height="9" fill="#102030"/></svg>');
+    const { project } = await designFor({ svg: shades });
+    expect(project.threads.map((t) => t.hex)).toEqual(['#C8282E', '#102030']);
+    expect(project.objects.map((o) => o.thread)).toEqual([project.threads[0].id, project.threads[0].id, project.threads[1].id]);
+    expect(fewerThreads(project.threads, project.objects)).toEqual({ threads: project.threads, objects: project.objects });
   });
 
   it('sets lettering that comes with its text only', async () => {

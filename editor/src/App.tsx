@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { HashRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { Toasts, TooltipLayer } from './components/ui';
 import { FirstRunTour } from './components/tour/Tour';
@@ -13,7 +13,10 @@ const Editor = lazy(() => import('./screens/editor/Editor').then((m) => ({ defau
 
 /** Opens the designs a page around the editor sends (host.ts). */
 function HostLink() {
-  const navigate = useNavigate();
+  // It changes with every screen; listening again each time would miss what the page sends then.
+  const go = useNavigate();
+  const navigate = useRef(go);
+  navigate.current = go;
   useEffect(
     () => {
       if (window.parent === window) return;
@@ -26,7 +29,7 @@ function HostLink() {
           // A picture that was never traced left an empty design: ask to trace it again.
           const keep = saved && !(d.traceSource && !saved.objects.length);
           const id = (keep ? saved.id : null) ?? (await persistOpened(d));
-          navigate(`/design/${id}`);
+          navigate.current(`/design/${id}`);
           return id;
         });
       });
@@ -35,7 +38,7 @@ function HostLink() {
         stop();
       };
     },
-    [navigate],
+    [],
   );
   return null;
 }
