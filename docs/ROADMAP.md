@@ -299,7 +299,7 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
   - [x] **ED-1c** Faults in the editor's own stitch engine (PR #109). Travel no longer crosses finished rows: side parts of a shape are sewn first, from their far ends, and the needle gets there under rows still to come (`engine/fill.ts`), so a swoosh sews without a line on its heel and without a cut. Carved lines and textures show in the realistic view; a carved line no longer closes itself back to its start.
   - [ ] **ED-1d** Digitize Studio uses the shared editor and saves through the CLI (My-Digitize-Studio PR #62, merges after #109). *Needs: ED-1a, ED-1b*
   - [x] **ED-1e** Model Studio's own features in the shared editor (PR #109): merrow patch edge (satin style, and Arrange > Patch edge round any shape), honeycomb fill, rope lines of 2 or 3 strands, rayon, matte and metallic thread. A page of the site can hold the editor, open a design in it and get the sewn one back for a place on its product (`editor/src/host.ts`), shown only where the site's profile lists places. docs/evidence/ED-1e.
-  - [ ] **ED-1f** Model Studio uses the shared editor. *Needs: ED-1d, ED-1e*
+  - [ ] **ED-1f** Model Studio uses the shared editor (PR #110 has what it needed here). *Needs: ED-1e*
 
 ## Stitch features the browser studio lists (G)
 

@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generatePlan } from './engine/plan';
-import { designFor, listenToHost, places, threadRuns } from './host';
+import { designFor, fewerThreads, listenToHost, places, threadRuns } from './host';
 import { objectsBounds } from './model/transform';
 import type { Project } from './model/types';
 
@@ -56,7 +57,55 @@ describe('inside a page of the site', () => {
   });
 });
 
+describe('machine files for a page', () => {
+  it('sends the design to the site and hands the file to the page', async () => {
+    const f = framed();
+    const asked: { url: string; form: FormData }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: { body: FormData }) => {
+      if (String(url).includes('studio-config')) return { ok: true, json: async () => ({ apiUrl: 'https://api.test' }) };
+      asked.push({ url, form: init.body });
+      return { ok: true, headers: new Headers({ 'content-disposition': 'attachment; filename="crest.dst"' }), blob: async () => new Blob(['x']) };
+    });
+    listenToHost(async (d) => d.project.id!, f.win);
+    const { project } = await designFor({ svg: SVG, name: 'Crest' });
+    f.say({ editor: 'save', ref: 's', project, format: 'DST', name: 'Crest' });
+    await vi.waitFor(() => expect(f.sent).toHaveLength(2));
+    expect(f.sent[1]).toMatchObject({ editor: 'saved', ref: 's', fileName: 'crest.dst' });
+    expect(asked[0].url).toMatch(/\/api\/studio\/export$/);
+    expect(asked[0].form.get('output_format')).toBe('dst');
+    expect(asked[0].form.get('project')).toBeTruthy();
+    f.say({ editor: 'save', ref: 'e', project: { ...project, objects: [] }, format: 'DST' });
+    await vi.waitFor(() => expect(f.sent[2]).toMatchObject({ editor: 'save-failed', ref: 'e', message: 'There is nothing sewn in this design.' }));
+  });
+});
+
 describe('designs a page asks for', () => {
+  it('uses the id it is given, and keeps every setting of a project', async () => {
+    const { project } = await designFor({ svg: SVG, id: 'cap-1' });
+    expect(project.id).toBe('cap-1');
+    const sent = { ...project, trimAbove: 50, removeHidden: true, hoopTurned: true, basting: true };
+    expect((await designFor({ project: sent })).project).toMatchObject({ id: 'cap-1', trimAbove: 50, removeHidden: true, hoopTurned: true, basting: true });
+    expect((await designFor({ project: sent, id: 'cap-2' })).project.id).toBe('cap-2');
+  });
+
+  it('sews the shades of a traced picture with one thread', async () => {
+    const shades = SVG.replace('</svg>', '<rect x="20" y="12" width="9" height="9" fill="#c0303a"/><rect x="40" y="12" width="9" height="9" fill="#102030"/></svg>');
+    const { project } = await designFor({ svg: shades });
+    expect(project.threads.map((t) => t.hex)).toEqual(['#C8282E', '#102030']);
+    expect(project.objects.map((o) => o.thread)).toEqual([project.threads[0].id, project.threads[0].id, project.threads[1].id]);
+    expect(fewerThreads(project.threads, project.objects)).toEqual({ threads: project.threads, objects: project.objects });
+  });
+
+  it('sets lettering that comes with its text only', async () => {
+    const { project } = await designFor({ svg: SVG });
+    vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(`public${url}`)));
+    const text = { content: 'HI', font: 'geist', height: 150, spacing: 0, arc: 0, x: 0, y: 0 };
+    const o = { ...project.objects[0], id: 't', type: 'satin', text, geometry: undefined };
+    const made = (await designFor({ project: { ...project, objects: [o] } })).project;
+    expect(size(made)[1]).toBeGreaterThan(130);
+    expect(size(made)[1]).toBeLessThan(170);
+  });
+
   it('an SVG comes out as wide as asked, centered, in a cap frame', async () => {
     const { project } = await designFor({ svg: SVG, widthMm: 70, name: 'Crest' });
     const [w, h, x, y] = size(project);

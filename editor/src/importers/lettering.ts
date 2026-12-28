@@ -1,4 +1,4 @@
-import { parse, type Font } from 'opentype.js';
+import { parse, type Font, type Glyph } from 'opentype.js';
 import { normalizeAreas, offsetAreas } from '../engine/clip';
 import type { P } from '../engine/geom';
 import { newId } from '../model/project';
@@ -25,7 +25,7 @@ export const LETTERING_FONTS: LetteringFont[] = BUILTIN_FONTS.map((f) => ({
 const cache = new Map<string, Promise<Font>>();
 
 /**
- * Load a lettering font's outlines: a bundled TTF, or a Google Font (`gf:<id>`) as WOFF from
+ * Load a lettering font's outlines: a bundled TTF, or a Google Font (`gf:<id>`) as TTF from
  * Fontsource. Unknown ids fall back to the first built-in. Works under any Pages base path.
  */
 export function loadFont(id: string, fetcher: (url: string) => Promise<ArrayBuffer> = defaultFetch, weight?: number): Promise<Font> {
@@ -94,7 +94,7 @@ export function layoutText(font: Font, spec: TextSpec): Geometry {
   const scale = fontSize / font.unitsPerEm;
   // Horizontal layout of each line with kerning and extra spacing.
   const laid = lines.map((line) => {
-    const glyphs = font.stringToGlyphs(line);
+    const glyphs = glyphsOf(font, line);
     const xs: number[] = [];
     let x = 0;
     for (let i = 0; i < glyphs.length; i++) {
@@ -156,6 +156,18 @@ function letterMap(a: LetterAdjust, cx: number, cy: number): (p: P) => P {
     const uy = (y - cy) * k;
     return [cx + ux * c - uy * s + dx, cy + ux * s + uy * c + dy];
   };
+}
+
+/**
+ * The letters of a line, with the font's ligatures. Some fonts (Oswald, Plus Jakarta Sans) have
+ * substitution rules opentype.js can't read and throws on: their letters are set one by one.
+ */
+function glyphsOf(font: Font, line: string): Glyph[] {
+  try {
+    return font.stringToGlyphs(line);
+  } catch {
+    return [...line].map((c) => font.charToGlyph(c));
+  }
 }
 
 type PathCommand = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };

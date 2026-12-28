@@ -55,7 +55,7 @@ describe('font catalog', () => {
   });
 
   it('builds outline and preview URLs', () => {
-    expect(fontFileUrl('gf:open-sans', 700)).toBe('https://cdn.jsdelivr.net/fontsource/fonts/open-sans@latest/latin-700-normal.woff');
+    expect(fontFileUrl('gf:open-sans', 700)).toBe('https://cdn.jsdelivr.net/fontsource/fonts/open-sans@latest/latin-700-normal.ttf');
     expect(fontFileUrl('pacifico')).toMatch(/lettering\/pacifico\.ttf$/);
     const url = previewCssUrl({ id: 'gf:open-sans', family: 'Open Sans', category: 'sans', weights: [300, 400, 700] });
     expect(url).toBe('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400&text=Open%20Sans&display=swap');
@@ -68,7 +68,7 @@ describe('font catalog', () => {
     expect(fontDisplayName('gf:lobster', parseCatalog(rows))).toBe('Lobster');
   });
 
-  it('loads Google Font outlines from the WOFF URL with the chosen weight', async () => {
+  it('loads Google Font outlines from the TTF URL with the chosen weight', async () => {
     const urls: string[] = [];
     const ttf = readFileSync(resolve(__dirname, '../../public/lettering/oswald.ttf'));
     const font = await loadFont('gf:test-font', async (u) => {
@@ -76,6 +76,6 @@ describe('font catalog', () => {
       return ttf.buffer.slice(ttf.byteOffset, ttf.byteOffset + ttf.byteLength) as ArrayBuffer;
     }, 700);
     expect(font.unitsPerEm).toBeGreaterThan(0);
-    expect(urls).toEqual(['https://cdn.jsdelivr.net/fontsource/fonts/test-font@latest/latin-700-normal.woff']);
+    expect(urls).toEqual(['https://cdn.jsdelivr.net/fontsource/fonts/test-font@latest/latin-700-normal.ttf']);
   });
 });

@@ -42,6 +42,26 @@ test('a page opens its artwork here and gets the sewn design back for the place 
   await expect.poll(last).toMatchObject({ editor: 'opened', ref: 'b', id: placed.project.id });
 });
 
+test('a picture opens in the tracer as wide as the page asks, and again if it was not traced', async ({ page }) => {
+  const { editor, open, last } = await inHostPage(page);
+  const picture = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#c8282e';
+    g.fillRect(20, 20, 360, 160);
+    return c.toDataURL();
+  });
+  const dialog = editor.getByRole('dialog', { name: 'Trace image' });
+  for (const ref of ['a', 'b']) {
+    await open({ ref, id: 'cap-pic', name: 'Logo', picture, widthMm: 70 });
+    await expect.poll(last).toMatchObject({ editor: 'opened', ref, id: 'cap-pic' });
+    await expect(dialog.getByLabel('Longest side in millimetres')).toHaveValue('70');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await open({ ref: 'x', name: 'Other', svg: LOGO_SVG });
+    await expect.poll(last).toMatchObject({ editor: 'opened', ref: 'x' });
+  }
+});
+
 test('a page can start the editor with lettering', async ({ page }) => {
   const { editor, open, last } = await inHostPage(page);
   await open({ ref: 't', name: 'Name', text: { content: 'DALLAS', color: '#ff5500' }, widthMm: 90 });

@@ -12,7 +12,7 @@ const img = (file: string) => `${import.meta.env.BASE_URL}tour/${file}`;
 
 /** First-run tour: shows once per browser (and again from Help). Skippable at any step. */
 export function FirstRunTour() {
-  const [open, setOpen] = useState(() => !tourSeen());
+  const [open, setOpen] = useState(() => !tourSeen() && window.parent === window); // a page opens its own designs here: don't cover them
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener(TOUR_EVENT, show);

@@ -7,6 +7,7 @@ import type { FlashShape } from '../../importers/photoLine';
 import { imageToRaster, pickFile, readAsDataUrl } from '../../importers/files';
 import { TraceClient } from '../../importers/traceClient';
 import { rgbToHex } from '../../model/project';
+import { wishFor } from '../../host';
 import { useEditor } from '../../store/editor';
 import { backdropFromImage } from '../actions';
 
@@ -65,6 +66,12 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
         setHistory([]);
         // Start with as many colors as the picture really has (a flat logo gets all of its own).
         setColors(suggestColorCount(r));
+        // A page that opened the picture here says how wide it is on the product.
+        const width = wishFor(project.id)?.widthMm;
+        if (width) {
+          const k = Math.min(width / r.width, (project.hoop.width / 10) * 0.95 / r.width, (project.hoop.height / 10) * 0.95 / r.height);
+          setSizeMm(Math.max(10, Math.round(k * Math.max(r.width, r.height))));
+        }
       })
       .catch(() => {
         toast('Could not read that image.', 'error');
@@ -73,7 +80,7 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
     return () => {
       alive = false;
     };
-  }, [source]);
+  }, [source, project.id, project.hoop.width, project.hoop.height]);
 
   // Clean-up made parts transparent: the background colour is still left out as for any picture.
   const cleanedUp = useMemo(() => history.length > 0 && !hasTransparency(history[0]), [history]);
