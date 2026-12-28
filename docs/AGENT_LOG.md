@@ -1982,7 +1982,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### G-1 to G-7 — Studio stitch features, CLI half
 - Date / agent: 2026-12-28 / Claude Code
-- Branch / PR: `claude/project-thread-tpi0w3` / PR pending
+- Branch / PR: `claude/project-thread-tpi0w3` / PR #108
 - Status: done (CLI half; the editor half is G-8)
 - What changed: `preview realistic --raised`, `cap-mockup` shades puff; `tools trapunto`, `ripple-fill`, `cutwork`; `knots run|fill|place`; `multihoop positions`; `photo sfumato`. `multihoop` no longer warns that every PES is outside the field (PES drops the origin; now `origin_kept: false` and judged by size).
 - How it was verified: `tests/test_studio_gaps.py`, `tests/test_sfumato.py` (differential, on the engine), pictures in `docs/evidence/G`.
