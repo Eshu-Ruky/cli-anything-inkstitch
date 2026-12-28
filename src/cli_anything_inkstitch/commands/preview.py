@@ -338,7 +338,7 @@ def stats(ctx, project_path, ids, spm, knockout, overlay):
 # logic (page colour, matting, cap model) is embroidery/mockup.py.
 
 def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None,
-                          knock: bool = True) -> bytes:
+                          knock: bool = True, recolour=None) -> bytes:
     """Run png_realistic on a temporary copy of the project SVG whose
     sodipodi:namedview/@pagecolor is `pagecolor` (None: the document's own).
 
@@ -352,6 +352,8 @@ def _engine_realistic_png(ctx, proj, ids, dpi: int, pagecolor: str | None,
         src = Path(svg).read_bytes()
     if pagecolor is not None:
         src = set_pagecolor(src, pagecolor)
+    if recolour is not None:
+        src = recolour(src)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / Path(proj.svg_path).name
         tmp.write_bytes(src)
@@ -372,6 +374,43 @@ def _context_color(proj, *keys) -> str | None:
     return None
 
 
+def _puff_mask(ctx, proj, ids, dpi: int, knock: bool, size):
+    """(mask of the puff parts for a render of `size`, or None; why not).
+    One more engine render, of the same plan (embroidery/puff_relief.py)."""
+    from cli_anything_inkstitch.embroidery import puff_relief as pr
+    want = pr.puff_ids(proj.session)
+    found: list[str] = []
+
+    def recolour(src):
+        out, hit = pr.paint_mask(src, want)
+        found.extend(hit)
+        return out
+    if not want:
+        return None, "the project has no 3D puff (tools puff records it)"
+    png = _engine_realistic_png(ctx, proj, ids, dpi, pr.OUTSIDE, knock, recolour)
+    if not found:
+        return None, "the puff parts tools puff recorded are not in the design"
+    mask = pr.mask_from_render(png, size)
+    if mask is None:
+        return None, "the puff mask came out a different size from the picture"
+    if not mask.getbbox():
+        return None, "none of the puff parts are in this picture"
+    return mask, None
+
+
+def _page_color(tree, color: str | None) -> str:
+    """The colour the render's background has: `color`, else the document's
+    page colour, white without one (lib/utils/svg_data.py get_pagecolor)."""
+    from cli_anything_inkstitch.embroidery.mockup import SODIPODI_NS, MockupError, norm_color
+    if color:
+        return color
+    nv = tree.getroot().find(f"{{{SODIPODI_NS}}}namedview")
+    try:
+        return norm_color(nv.get("pagecolor") if nv is not None else "")
+    except MockupError:
+        return "#FFFFFF"
+
+
 def _norm(value: str, what: str) -> str:
     from cli_anything_inkstitch.embroidery.mockup import MockupError, norm_color
     try:
@@ -389,13 +428,19 @@ def _norm(value: str, what: str) -> str:
 @click.option("--fabric-color", default=None,
               help="Background fabric colour #RRGGBB. Default: context garment_color, "
                    "else the document's page colour (white).")
+@click.option("--raised/--flat", "raised", default=False, show_default=True,
+              help="Shade the 3D puff parts so they look raised: light and shade on their "
+                   "edges and a shadow on the fabric. The picture gets a margin for it.")
 @knockout_options
 @click.pass_context
-def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color, knockout, overlay):
+def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color, raised, knockout, overlay):
     """The engine's realistic thread render as a PNG, on the fabric colour.
 
     Same picture as `export zip --png-realistic`: thread palette applied,
-    cropped to the design."""
+    cropped to the design. --raised shades what `tools puff` put over foam."""
+    import io
+
+    from PIL import Image
     out = require_absolute(out, "out")
     if dpi < 10 or dpi > 1200:
         raise UserError("--dpi must be between 10 and 1200")
@@ -403,15 +448,28 @@ def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color, knockout, over
         require_ids(tree, ids)
         color = fabric_color or _context_color(proj, "garment_color", "fabric_color")
         color = _norm(color, "fabric colour") if color else None
-        png = _engine_realistic_png(ctx, proj, ids, dpi, color, wanted(knockout, overlay))
+        knock = wanted(knockout, overlay)
+        png = _engine_realistic_png(ctx, proj, ids, dpi, color, knock)
+        img = Image.open(io.BytesIO(png))
+        w, h = size = img.size
+        extra = {}
+        if raised:
+            mask, why = _puff_mask(ctx, proj, ids, dpi, knock, size)
+            extra = {"raised": mask is not None}
+            if mask is None:
+                extra["warning"] = f"not shaded: {why}"
+            else:
+                from cli_anything_inkstitch.embroidery.puff_relief import add_relief
+                shaded, pad = add_relief(img, mask, dpi / 25.4, fabric=_page_color(tree, color))
+                buf = io.BytesIO()
+                shaded.save(buf, format="PNG")
+                png, size = buf.getvalue(), shaded.size
+                extra["margin_px"] = pad
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_bytes(png)
-    from PIL import Image
-    import io
-    w, h = Image.open(io.BytesIO(png)).size
-    emit(ctx, {"preview": out, "bytes": len(png), "dpi": dpi, "size_px": [w, h],
+    emit(ctx, {"preview": out, "bytes": len(png), "dpi": dpi, "size_px": list(size),
                "design_mm": [round(w * 25.4 / dpi, 1), round(h * 25.4 / dpi, 1)],
-               "fabric_color": color, "engine": "png_realistic"})
+               "fabric_color": color, "engine": "png_realistic", **extra})
 
 
 @preview.command("cap-mockup")
@@ -434,10 +492,13 @@ def realistic_cmd(ctx, project_path, out, ids, dpi, fabric_color, knockout, over
               help="Mockup image scale.")
 @click.option("--elevation", type=float, default=12.0, show_default=True,
               help="View angle above the cap, degrees (0 = straight on).")
+@click.option("--raised/--flat", "raised", default=True, show_default=True,
+              help="Shade 3D puff parts so they look raised (one more engine render; "
+                   "designs without puff are not affected).")
 @knockout_options
 @click.pass_context
 def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_mm,
-                   show_limits, dpi, px_per_mm, elevation, knockout, overlay):
+                   show_limits, dpi, px_per_mm, elevation, raised, knockout, overlay):
     """The design on a cap front: the engine's realistic render wrapped onto
     the crown by arc length, as a cap frame sews it.
 
@@ -447,6 +508,7 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
     from cli_anything_inkstitch import cap as cap_mod
     from cli_anything_inkstitch.artifact.gate import _finding
     from cli_anything_inkstitch.embroidery.mockup import matte, render_cap_mockup
+    from cli_anything_inkstitch.embroidery.puff_relief import add_relief, puff_ids
     out = require_absolute(out, "out")
     if not 0 <= elevation <= 30:
         raise UserError("--elevation must be between 0 and 30 degrees")
@@ -469,7 +531,12 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
         knock = wanted(knockout, overlay)
         on_black = _engine_realistic_png(ctx, proj, ids, dpi, "#000000", knock)
         on_white = _engine_realistic_png(ctx, proj, ids, dpi, "#FFFFFF", knock)
-    design = matte(on_black, on_white)
+        design = matte(on_black, on_white)
+        pad, mask = 0, None
+        if raised and puff_ids(proj.session):
+            mask, _why = _puff_mask(ctx, proj, ids, dpi, knock, design.size)
+            if mask is not None:
+                design, pad = add_relief(design, mask, dpi / 25.4)
     lim_ctx = {**context, "cap_style": style}
     lim = cap_mod.limits(lim_ctx)
     if show_limits is None:
@@ -479,7 +546,7 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
         box = (lim["max_width_mm"] or cap_mod.MAX_WIDTH_MM["standard"], lim["max_height_mm"])
     img, info = render_cap_mockup(design, dpi, style=style, cap_color=color,
                                   bill_gap_mm=bill_gap_mm, px_per_mm=px_per_mm,
-                                  elevation_deg=elevation, limit_box_mm=box)
+                                  elevation_deg=elevation, limit_box_mm=box, pad_px=pad)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     img.save(out)
     w_mm, h_mm = info["design_mm"]
@@ -487,6 +554,7 @@ def cap_mockup_cmd(ctx, project_path, out, ids, cap_style, cap_color, bill_gap_m
     if style != "beanie":
         gap_ctx["cap_bill_gap_mm"] = info["bottom_above_seam_mm"]
     emit(ctx, {"mockup": out, "cap_style": style, "cap_color": color, **info,
+               "raised": mask is not None,
                "findings": cap_mod.findings(w_mm, h_mm, gap_ctx, _finding),
                "engine": "png_realistic (x2: black and white page colour, matted)"})
 

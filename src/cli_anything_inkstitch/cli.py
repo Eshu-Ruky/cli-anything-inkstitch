@@ -153,6 +153,11 @@ _tools.tools.add_command(_raised.raise_lettering, "raise-lettering")
 from cli_anything_inkstitch.commands import texture as _texture  # noqa: E402
 _tools.tools.add_command(_texture.carve, "carve")
 _tools.tools.add_command(_texture.hand_stitch, "hand-stitch")
+from cli_anything_inkstitch.commands import open_fills as _open_fills  # noqa: E402
+_tools.tools.add_command(_open_fills.trapunto, "trapunto")
+_tools.tools.add_command(_open_fills.ripple_fill, "ripple-fill")
+from cli_anything_inkstitch.commands import cutwork as _cutwork  # noqa: E402
+_tools.tools.add_command(_cutwork.cutwork, "cutwork")
 from cli_anything_inkstitch.commands import applique as _applique  # noqa: E402
 root.add_command(_applique.applique, "applique")
 from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402
@@ -162,6 +167,8 @@ _document.document.add_command(_machine_import.import_machine, "import-machine")
 from cli_anything_inkstitch.commands import motif as _motif  # noqa: E402
 root.add_command(_motif.motif, "motif")
 root.add_command(_motif.fishbone, "fishbone")
+from cli_anything_inkstitch.commands import knots as _knots  # noqa: E402
+root.add_command(_knots.knots, "knots")
 from cli_anything_inkstitch.commands import photo as _photo  # noqa: E402
 root.add_command(_photo.photo, "photo")
 from cli_anything_inkstitch.commands import artwork as _artwork  # noqa: E402

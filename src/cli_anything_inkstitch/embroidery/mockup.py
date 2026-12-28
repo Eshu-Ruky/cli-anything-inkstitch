@@ -256,11 +256,12 @@ def _bilinear(img, u, v):
 def render_cap_mockup(design, design_dpi: float, *, style: str = "structured",
                       cap_color: str = "#D8D2C4", bill_gap_mm: float | None = None,
                       px_per_mm: float = 4.0, elevation_deg: float = DEFAULT_ELEVATION_DEG,
-                      limit_box_mm: tuple[float, float] | None = None,
+                      limit_box_mm: tuple[float, float] | None = None, pad_px: int = 0,
                       background: str = "#F4F4F2"):
     """Compose the cap mockup. `design` is an RGBA PIL image rendered at
     `design_dpi`; its bottom edge sits `bill_gap_mm` above the bill seam
-    (beanie: centred on the cuff), centred on the front seam.
+    (beanie: centred on the cuff), centred on the front seam. `pad_px` of
+    margin round the design (room for a cast shadow) is not part of its size.
 
     Returns (PIL RGB image, info dict)."""
     import numpy as np
@@ -275,7 +276,7 @@ def render_cap_mockup(design, design_dpi: float, *, style: str = "structured",
     d = np.asarray(design.convert("RGBA"), dtype=np.float64) / 255.0
     dh_px, dw_px = d.shape[:2]
     mm_per_dpx = 25.4 / design_dpi
-    dw_mm, dh_mm = dw_px * mm_per_dpx, dh_px * mm_per_dpx
+    dw_mm, dh_mm = (dw_px - 2 * pad_px) * mm_per_dpx, (dh_px - 2 * pad_px) * mm_per_dpx
     if model.has_bill:
         gap = DEFAULT_BILL_GAP_MM if bill_gap_mm is None else float(bill_gap_mm)
     else:
@@ -335,8 +336,8 @@ def render_cap_mockup(design, design_dpi: float, *, style: str = "structured",
     crown *= (1 - seam_dark)[..., None]
 
     # the design, sampled by arc length
-    u = (s + dw_mm / 2) / mm_per_dpx
-    v = (dh_mm - (t - gap)) / mm_per_dpx
+    u = (s + dw_mm / 2) / mm_per_dpx + pad_px
+    v = (dh_mm - (t - gap)) / mm_per_dpx + pad_px
     smp = _bilinear(d, u - 0.5, v - 0.5)
     alpha = smp[..., 3:4] * on[..., None]
     rgb = smp[..., :3] * 255.0 / np.maximum(smp[..., 3:4], 1e-3)

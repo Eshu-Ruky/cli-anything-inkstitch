@@ -144,6 +144,7 @@ src/cli_anything_inkstitch/
         tools_lineart.py    #   digitize-lineart
         validate.py
         artwork.py          # check / fix / batch: the stitches against the original artwork
+        open_fills.py       # tools trapunto / ripple-fill; cutwork.py: tools cutwork; knots.py: knots group
         learn.py            # mistakes / propose / approve / list / rollback
         preview.py
         export.py
@@ -178,6 +179,7 @@ src/cli_anything_inkstitch/
         pucker.py           # pull / pucker risk rules
         learned.py          # mistakes log, proposals, data/learned_defaults.json
         puff_fill.py        # tools puff --fills: a filled shape as fill + satin border + satin rays
+        puff_relief.py      # the raised look of puff in previews (G-1); knots.py: French knots (G-4)
         thread_weight.py    # thread weight per colour + needle size (T-1), spacing to match; sources in its docstring
         coverage.py         # thread coverage of the art (preview density)
         machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds
@@ -195,7 +197,7 @@ src/cli_anything_inkstitch/
         attrs.py            # engine_bool: booleans as get_boolean_param reads them
     trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
                             # glyph_svg/glyph_route, thin_parts (feet of light serifs), satinize, rungs,
-                            # image_import, photo_stitch, engrave, lineart); raster.py open_image is
+                            # image_import, photo_stitch, engrave, sfumato, lineart); raster.py open_image is
                             # THE picture opener (EXIF turn, plain error for a wrong file)
     planner/                # satin column planning for lettering (columns + its split-outs caps/
                             # checks/builtin_tables, autostrokes, art_columns); self-contained

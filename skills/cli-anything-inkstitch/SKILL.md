@@ -261,7 +261,8 @@ columns), `suggest-rungs` then `fill-to-satin` (human-reviewed rungs),
 bottom-up centre-out, `--branch` hidden travel instead of trims),
 `optimize-trims` (`--lettering` joins close letters), `letter-spacing`,
 `auto-overlap`, `auto-knockout`, `laydown` (knockdown for pile and stretch
-fabric), `puff`, `puff-check`, `raise-lettering`, `carve`, `hand-stitch`, `cleanup`,
+fabric), `puff`, `puff-check`, `raise-lettering`, `carve`, `hand-stitch`,
+`trapunto` (open fills, travel on the edge), `ripple-fill`, `cutwork`, `cleanup`,
 `break-apart`, `review` (problem list with a numbered picture),
 `density-map`, `digitize-lineart` (line-art raster to verified running
 stitch). Every `auto-satin` run (text-to-satin's routing too) repairs the
@@ -283,8 +284,8 @@ fix, repeat until 8 or 4 tries; `needs_review` says why), `batch FOLDER`
 `list`, `rollback ID`: defaults learned from what `artwork fix` caught.
 
 **preview**: `stitch-sim` (needle path of a DST/PES as PNG; no project or
-binary), `generate` (plan SVG, `--raster`), `realistic`, `cap-mockup`,
-`density` (low/high coverage map), `stats`, `rasterize`.
+binary), `generate` (plan SVG, `--raster`), `realistic`
+(`--raised` for 3D puff), `cap-mockup`, `density` (low/high coverage map), `stats`, `rasterize`.
 
 **export**: `file` (`--format`, `--out`, `--id`), `zip` (`--formats`,
 `--threadlist`, `--png-realistic`), `worksheet` (one-page operator PDF),
@@ -311,9 +312,9 @@ context): `brand` `create`, `list`, `show`, `apply`; thread schemes per design:
 **artifact**: `open`, `poll`, `reply`, `ask`, `status`, `gate`, `end`,
 `stop`.
 
-**multihoop** `split` · **applique** `convert|remove` · **gradient**
-`set|info|clear|blocks` · **motif** `list|run|fill` · **fishbone** `apply` ·
-**photo** `stitch|paint` · **regress** `run|compare|versus`.
+**multihoop** `split|positions` · **applique** `convert|remove` · **gradient**
+`set|info|clear|blocks` · **motif** `list|run|fill` · **knots** `run|fill|place` · **fishbone** `apply` ·
+**photo** `stitch|paint|engrave|sfumato` · **regress** `run|compare|versus`.
 
 **doctor** (`--smoke`): engine, schema, engine debug files, Inkscape and
 `mcp` checks with a fix for each; run it first on a new machine.

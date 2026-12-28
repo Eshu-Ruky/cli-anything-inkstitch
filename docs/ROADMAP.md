@@ -293,3 +293,18 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
 ## Other projects that use this CLI
 
 - [x] **U-1** Update Ruky's other projects automatically when the CLI is updated (asked for by Ruky, 2026-12-27). Each project takes the CLI from GitHub and stays on the version it installed. All of them are on GitHub; where they are hosted differs. Options, none chosen yet: (a) the pattern My-Digitize-Studio already uses, a pinned CLI commit (`api/cli-version.txt`) that an hourly workflow moves to CLI main after sample tests; (b) tagged CLI versions plus an update pull request in each project, by Renovate or a GitHub Action. To settle first: the list of projects, and whether an update goes live by itself or waits for Ruky to merge. No public package: this stays private use. Done (PRs #105 and #106, plus Model-studio PRs 19 to 21). A project calls the reusable workflow `update-cli.yml`: it finds a newer CLI commit whose own CI passed, runs the project's sample tests on it in a read-only job, and opens one update pull request, or one issue when the tests fail. With the `go-live` switch (off by default) a passing update is saved straight to the project's main branch, with no pull request, and a version that was undone does not come back by itself. Guide: docs/auto-update/README.md. Chosen over Renovate, which would open a pull request for every CLI commit and does not check the CLI's own CI. The first full run on GitHub passed on 2026-12-28: it tested CLI 2c43003 with four sample designs, saved the new version to Model Studio's main branch, and Google Cloud Run deployed it. It checks daily, with go-live on (Ruky's choice). Digitize Studio keeps its own updater.
+
+## Stitch features the browser studio lists (G)
+
+Passed on from Digitize Studio (Ruky, 2026-12-28: "All seven"). Each has a CLI half, built here, and an editor half, which waits for the merged editor. The PR is held until that merge is done (Ruky, 2026-12-28). Pictures: `docs/evidence/G`. Simulated only, not sewn.
+
+- [x] **G-1** Raised look for 3D puff in `preview realistic --raised` and `preview cap-mockup` (CLI half).
+- [x] **G-2** Trapunto: `tools trapunto` (CLI half).
+- [x] **G-3** Ripple on filled shapes with a movable centre: `tools ripple-fill` (CLI half).
+- [x] **G-4** French knots, single, along a line or scattered: `knots` (CLI half).
+- [x] **G-5** Hoops with fixed positions: `multihoop positions` (CLI half). Offsets are worked out from the hoop's sizes; no maker's table was found, so check them on the hoop.
+- [x] **G-6** Cutwork: `tools cutwork` (CLI half).
+- [x] **G-7** Sfumato: `photo sfumato` (CLI half).
+- [ ] **G-8** The editor halves of G-1 to G-7. *Needs: the editor merge (ED-1)*
+
+Left out: sequins (only DST carries them through our file library), beads, chenille and Wi-Fi sending, which need machine hardware.

@@ -117,13 +117,44 @@ def axis_tiles(lo: float, hi: float, size: float, min_overlap: float) -> list[tu
 
 def layout_frames(bbox, field_w: float, field_h: float, min_overlap: float) -> list[Frame]:
     """Frames in sewing order: rows top to bottom, each row left to right."""
-    cols = axis_tiles(bbox[0], bbox[2], field_w, min_overlap)
-    rows = axis_tiles(bbox[1], bbox[3], field_h, min_overlap)
+    return frames_from_tiles(axis_tiles(bbox[0], bbox[2], field_w, min_overlap),
+                             axis_tiles(bbox[1], bbox[3], field_h, min_overlap))
+
+
+def frames_from_tiles(cols, rows) -> list[Frame]:
     frames = []
     for r, (y0, y1) in enumerate(rows):
         for c, (x0, x1) in enumerate(cols):
             frames.append(Frame(len(frames) + 1, r, c, x0, y0, x1, y1))
     return frames
+
+
+def even_offsets(total: float, size: float, count: int) -> list[float]:
+    """Centres of ``count`` positions of a field ``size`` long in a hoop
+    ``total`` long, from the hoop's centre: the first and last reach its two
+    ends, the others are spread evenly between them."""
+    if count < 2 or total <= size:
+        return [0.0]
+    half = (total - size) / 2
+    return [-half + 2 * half * k / (count - 1) for k in range(count)]
+
+
+def pick_positions(offsets, size: float, length: float, min_overlap: float) -> list[int]:
+    """The fewest positions (indexes into the rising ``offsets``) that reach
+    all of a design ``length`` long, centred in the hoop, with neighbours
+    overlapping by ``min_overlap``. Empty when even all of them do not."""
+    tol = 1e-6 * max(size, 1.0)
+    for n in range(1, len(offsets) + 1):
+        good = [c for c in itertools.combinations(range(len(offsets)), n)
+                if offsets[c[0]] - size / 2 <= -length / 2 + tol
+                and offsets[c[-1]] + size / 2 >= length / 2 - tol
+                and all(size - (offsets[b] - offsets[a]) >= min_overlap - tol
+                        for a, b in itertools.pairwise(c))]
+        if good:
+            # the most overlap leaves the seam the most room to dodge objects
+            return list(min(good, key=lambda c: (offsets[c[-1]] - offsets[c[0]],
+                                                 abs(offsets[c[-1]] + offsets[c[0]]))))
+    return []
 
 
 def choose_seams(tiles, extents, keep_clear: float, samples: int = 81) -> list[float]:
@@ -632,14 +663,37 @@ def hoop_tree(work, frame: Frame, marks: list[dict], *, mark_color: str, mm_per_
     return tree
 
 
+def design_box(tree) -> tuple[float, tuple]:
+    """(mm per root user unit, the design's box in root user units)."""
+    from cli_anything_inkstitch.svg.units import mm_per_user_unit
+    box = ids_box(tree)
+    if box is None:
+        raise ValueError("the design has no stitchable elements")
+    return mm_per_user_unit(tree.getroot()), box
+
+
+def ids_box(tree, ids=None):
+    """The box round these elements (None: all) in root user units, or None."""
+    boxes = [b for b in (root_bbox(e) for e in design_elements(tree)
+                         if ids is None or e.get("id") in ids) if b is not None]
+    if not boxes:
+        return None
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
 # -- the whole split ---------------------------------------------------------------
 
 def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float = 20.0,
           seam_overlap_mm: float = 1.0, mark_mm: float = 6.0, session: dict | None = None,
           cut: bool = True, fill_seam_overlap_mm: float | None = 2.0,
           seam_stagger_mm: float = 3.0, stagger_band_mm: float = 2.0,
-          parallel_band_mm: float = 10.0) -> dict:
+          parallel_band_mm: float = 10.0, tiles=None) -> dict:
     """Plan the hoopings and cut the work tree in place.
+
+    ``tiles`` = (cols, rows), each a list of (lo, hi) in root user units:
+    frames at these places instead of the fewest that cover the design (a
+    hoop with fixed positions, G-5). ``mark_mm`` 0: no alignment marks.
 
     Returns {"frames", "seams", "marks", "cut", "unplaced", "mm_per_uu",
     "fill_seams"}. ``cut=False`` plans only (nothing is cut; elements
@@ -672,12 +726,11 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
     # how far a cut piece reaches past its seam: half the overlap, plus half
     # the stagger for a fill
     reach_max = max(sov, fov) / 2 + amp / 2
-    if ov < mark_mm / uu + 2 / uu:
+    if mark_mm > 0 and ov < mark_mm / uu + 2 / uu:
         raise ValueError(f"hoop overlap {min_overlap_mm:g} mm leaves no room for "
                          f"{mark_mm:g} mm alignment marks; use at least {mark_mm + 2:g} mm")
-    cols = axis_tiles(dbb[0], dbb[2], fw, ov)
-    rows = axis_tiles(dbb[1], dbb[3], fh, ov)
-    frames = layout_frames(dbb, fw, fh, ov)
+    cols, rows = tiles or (axis_tiles(dbb[0], dbb[2], fw, ov), axis_tiles(dbb[1], dbb[3], fh, ov))
+    frames = frames_from_tiles(cols, rows)
     xseams = choose_seams(cols, [(b[0], b[2]) for b in boxes.values()], reach_max + 1e-6)
     yseams = choose_seams(rows, [(b[1], b[3]) for b in boxes.values()], reach_max + 1e-6)
 
@@ -763,7 +816,8 @@ def split(tree, *, field_w_mm: float, field_h_mm: float, min_overlap_mm: float =
         obstacles = unary_union(shapes) if shapes else None
     except Exception:  # noqa: BLE001 -- avoidance is a nicety, never a blocker
         obstacles = None
-    marks = place_marks(frames, obstacles, mark_mm=mark_mm, mm_per_uu=uu) if len(frames) > 1 else []
+    marks = (place_marks(frames, obstacles, mark_mm=mark_mm, mm_per_uu=uu)
+             if len(frames) > 1 and mark_mm > 0 else [])
     return {"frames": frames, "seams": {"x": xseams, "y": yseams}, "marks": marks,
             "cut": cut_report, "needs_cut": needs_cut, "unplaced": unplaced,
             "mm_per_uu": uu, "design_bbox": dbb, "fill_seams": fill_seams}

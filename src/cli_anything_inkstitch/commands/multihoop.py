@@ -115,84 +115,221 @@ def split_cmd(ctx, project_path, out_dir, hoop, margin_mm, overlap_mm, seam_over
                             parallel_band_mm=parallel_band_mm)
         except ValueError as e:
             raise UserError(str(e)) from e
-        uu = plan["mm_per_uu"]
-        frames = plan["frames"]
-        c1 = frames[0].center
-        dbb = plan["design_bbox"]
+        _finish(ctx, proj, work, plan, hoop_name=hoop_name, fw=fw, fh=fh, out_dir=out_dir,
+                fmts=fmts, dry_run=dry_run, mark_color=mark_color,
+                knock=wanted(knockout, overlay))
 
-        def mm(v):
-            return round(v * uu, 2)
 
-        rows = []
-        for f in frames:
-            cx, cy = f.center
-            rows.append({
-                "hoop": f.index, "row": f.row + 1, "col": f.col + 1,
-                "frame_mm": [mm(f.x0), mm(f.y0), mm(f.x1), mm(f.y1)],
-                "move_mm": [mm(cx - c1[0]), mm(cy - c1[1])],
-                "elements": list(f.ids),
-                "marks_first": [m["id"] for m in plan["marks"] if m["pair"][1] == f.index],
-                "marks_last": [m["id"] for m in plan["marks"] if m["pair"][0] == f.index],
-            })
-        marks = []
-        for m in plan["marks"]:
-            a = frames[m["pair"][0] - 1].center
-            b = frames[m["pair"][1] - 1].center
-            marks.append({"id": m["id"], "hoops": list(m["pair"]),
-                          "design_mm": [mm(m["x"]), mm(m["y"])],
-                          # where the mark sews in each hooping's file (origin = hoop centre)
-                          "in_hoop_mm": {str(m["pair"][0]): [mm(m["x"] - a[0]), mm(m["y"] - a[1])],
-                                         str(m["pair"][1]): [mm(m["x"] - b[0]), mm(m["y"] - b[1])]},
-                          "clear_of_stitching": m["clear_of_stitching"]})
-        warnings = []
-        if len(frames) == 1:
-            warnings.append(f"the design fits one {hoop_name} hooping; nothing to split")
-        if plan["unplaced"]:
-            warnings.append("these objects fit no hooping and could not be cut: "
-                            + ", ".join(plan["unplaced"]))
-        if any(not m["clear_of_stitching"] for m in plan["marks"]):
-            warnings.append("some alignment marks land on stitching (no bare fabric in the "
-                            "overlap); widen --overlap-mm or remove them by hand")
-        result = {
-            "hoop": hoop_name, "field_mm": [fw, fh],
-            "design_mm": [mm(dbb[2] - dbb[0]), mm(dbb[3] - dbb[1])],
-            "hoopings": len(frames),
-            "seams_mm": {"x": [mm(s) for s in plan["seams"]["x"]],
-                         "y": [mm(s) for s in plan["seams"]["y"]]},
-            "hoops": rows, "marks": marks,
-            "cut": plan["cut"], "fill_seams": plan["fill_seams"],
-            "needs_cut": plan["needs_cut"], "unplaced": plan["unplaced"],
-            "warnings": warnings, "dry_run": dry_run,
-        }
-        if dry_run:
-            emit(ctx, result)
-            return
-        if plan["unplaced"]:
-            raise UserError(warnings[-1] if len(warnings) == 1 else "; ".join(warnings))
+def _finish(ctx, proj, work, plan, *, hoop_name, fw, fh, out_dir, fmts, dry_run,
+            mark_color="#ff00ff", knock=True, positions=None) -> None:
+    """Report the hoopings and, unless dry_run, write their files. `positions`
+    (one name per frame, plus what to add to the result) for a hoop that
+    moves instead of the fabric."""
+    from cli_anything_inkstitch.embroidery import multihoop as mh
+    uu = plan["mm_per_uu"]
+    frames = plan["frames"]
+    c1 = frames[0].center
+    dbb = plan["design_bbox"]
 
-        from cli_anything_inkstitch.svg.document import write_svg_atomic
-        out = Path(out_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        binary = None
-        if fmts:
-            from cli_anything_inkstitch.binary import require
-            binary = require(ctx.obj.get("binary_override"), proj.session)
-        for f, row in zip(frames, rows):
-            ht = mh.hoop_tree(work, f, plan["marks"], mark_color=mark_color, mm_per_uu=uu)
-            svg_path = out / f"hoop_{f.index}.svg"
-            write_svg_atomic(ht, svg_path)
-            row["svg"] = str(svg_path)
-            row["files"] = []
-            for fmt in fmts:
-                row["files"].append(_export(binary, str(svg_path), fmt, fw, fh,
-                                            session=proj.session if wanted(knockout, overlay) else None))
-        bad = [f"hoop {r['hoop']} .{x['format']}" for r in rows for x in r["files"]
-               if not x["fits_field"]]
-        if bad:
-            result["warnings"].append("stitches outside the sewing field: " + ", ".join(bad))
-        (out / "hoops.json").write_text(json.dumps(result, indent=2))
-        result["plan"] = str(out / "hoops.json")
+    def mm(v):
+        return round(v * uu, 2)
+
+    rows = []
+    for f in frames:
+        cx, cy = f.center
+        rows.append({
+            "hoop": f.index, "row": f.row + 1, "col": f.col + 1,
+            "frame_mm": [mm(f.x0), mm(f.y0), mm(f.x1), mm(f.y1)],
+            "move_mm": [mm(cx - c1[0]), mm(cy - c1[1])],
+            "elements": list(f.ids),
+            "marks_first": [m["id"] for m in plan["marks"] if m["pair"][1] == f.index],
+            "marks_last": [m["id"] for m in plan["marks"] if m["pair"][0] == f.index],
+        })
+    marks = []
+    for m in plan["marks"]:
+        a = frames[m["pair"][0] - 1].center
+        b = frames[m["pair"][1] - 1].center
+        marks.append({"id": m["id"], "hoops": list(m["pair"]),
+                      "design_mm": [mm(m["x"]), mm(m["y"])],
+                      # where the mark sews in each hooping's file (origin = hoop centre)
+                      "in_hoop_mm": {str(m["pair"][0]): [mm(m["x"] - a[0]), mm(m["y"] - a[1])],
+                                     str(m["pair"][1]): [mm(m["x"] - b[0]), mm(m["y"] - b[1])]},
+                      "clear_of_stitching": m["clear_of_stitching"]})
+    warnings = []
+    if len(frames) == 1 and positions is None:
+        warnings.append(f"the design fits one {hoop_name} hooping; nothing to split")
+    if plan["unplaced"]:
+        warnings.append("these objects fit no hooping and could not be cut: "
+                        + ", ".join(plan["unplaced"]))
+    if any(not m["clear_of_stitching"] for m in plan["marks"]):
+        warnings.append("some alignment marks land on stitching (no bare fabric in the "
+                        "overlap); widen --overlap-mm or remove them by hand")
+    result = {
+        "hoop": hoop_name, "field_mm": [fw, fh],
+        "design_mm": [mm(dbb[2] - dbb[0]), mm(dbb[3] - dbb[1])],
+        "hoopings": len(frames),
+        "seams_mm": {"x": [mm(s) for s in plan["seams"]["x"]],
+                     "y": [mm(s) for s in plan["seams"]["y"]]},
+        "hoops": rows, "marks": marks,
+        "cut": plan["cut"], "fill_seams": plan["fill_seams"],
+        "needs_cut": plan["needs_cut"], "unplaced": plan["unplaced"],
+        "warnings": warnings, "dry_run": dry_run,
+    }
+    if positions is not None:
+        for f, row, name in zip(frames, rows, positions["names"]):
+            row["position"] = name
+            # a machine that centres what it loads puts the middle of the
+            # stitches, not the file's origin, at the middle of the field
+            bb = mh.ids_box(work, f.ids)
+            row["stitches_from_center_mm"] = (
+                [mm((bb[0] + bb[2]) / 2 - f.center[0]), mm((bb[1] + bb[3]) / 2 - f.center[1])]
+                if bb else [0.0, 0.0])
+        result.update(positions["report"])
+    if dry_run:
         emit(ctx, result)
+        return
+    if plan["unplaced"]:
+        raise UserError(warnings[-1] if len(warnings) == 1 else "; ".join(warnings))
+
+    from cli_anything_inkstitch.svg.document import write_svg_atomic
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    binary = None
+    if fmts:
+        from cli_anything_inkstitch.binary import require
+        binary = require(ctx.obj.get("binary_override"), proj.session)
+    for f, row in zip(frames, rows):
+        ht = mh.hoop_tree(work, f, plan["marks"], mark_color=mark_color, mm_per_uu=uu)
+        svg_path = out / (f"position_{row['position']}.svg" if positions is not None
+                          else f"hoop_{f.index}.svg")
+        write_svg_atomic(ht, svg_path)
+        row["svg"] = str(svg_path)
+        row["files"] = []
+        for fmt in fmts:
+            row["files"].append(_export(binary, str(svg_path), fmt, fw, fh,
+                                        session=proj.session if knock else None))
+    bad = [f"hoop {r['hoop']} .{x['format']}" for r in rows for x in r["files"]
+           if not x["fits_field"]]
+    if bad:
+        result["warnings"].append("stitches outside the sewing field: " + ", ".join(bad))
+    (out / "hoops.json").write_text(json.dumps(result, indent=2))
+    result["plan"] = str(out / "hoops.json")
+    emit(ctx, result)
+
+
+def _size(text: str, what: str) -> tuple[float, float]:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*[xX]\s*(\d+(?:\.\d+)?)\s*", text)
+    if not m or not (float(m.group(1)) > 0 and float(m.group(2)) > 0):
+        raise UserError(f"{what} takes WxH in mm, e.g. 100x172")
+    return float(m.group(1)), float(m.group(2))
+
+
+@multihoop.command("positions")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--out-dir", "out_dir", type=click.Path(), default=None,
+              help="Folder for position_<a, b, c>.svg (+ machine files) and hoops.json. "
+                   "Required unless --dry-run.")
+@click.option("--hoop-size", required=True,
+              help="Everything the hoop can reach over all its positions, WxH mm "
+                   "(e.g. 100x172).")
+@click.option("--field", "hoop", default=None,
+              help="What the machine sews in one position: hoop preset or WxH mm "
+                   "(default: the project's hoop).")
+@click.option("--positions", "count", type=click.IntRange(2, 9), default=3, show_default=True,
+              help="How many positions the hoop has, spread evenly from one end to the other.")
+@click.option("--offsets", default=None,
+              help="Or say where they are: each position's centre from the hoop's centre, "
+                   "mm along its long side, e.g. -36,0,36.")
+@click.option("--margin-mm", type=click.FloatRange(min=0), default=0.0,
+              help="Keep this far inside the sewing field on every side.")
+@click.option("--seam-overlap-mm", type=click.FloatRange(min=0), default=0.6, show_default=True,
+              help="Overlap of the pieces of a cut object. The fabric stays in the hoop, so "
+                   "it needs less than multihoop split.")
+@click.option("--fill-seam-overlap-mm", type=click.FloatRange(min=0), default=1.5,
+              show_default=True, help="The same for tatami fills, whose rows pull in at the ends.")
+@click.option("--format", "fmts", multiple=True,
+              help="Also export each position in this machine format (repeatable).")
+@click.option("--dry-run", is_flag=True, help="Plan only: report the positions, cut nothing.")
+@knockout_options
+@click.pass_context
+def positions_cmd(ctx, project_path, out_dir, hoop_size, hoop, count, offsets, margin_mm,
+                  seam_overlap_mm, fill_seam_overlap_mm, fmts, dry_run, knockout="true",
+                  overlay=False):
+    """One file per position of a hoop that clips on at several places.
+
+    For long hoops with two or three sets of attachment points: the fabric
+    stays hooped and the hoop moves, so there are no alignment marks. The
+    design sits in the middle of the hoop; the fewest positions that reach all
+    of it are used, objects no single position can hold are cut in the overlap,
+    and each file's origin is the centre of its position. Position a is the
+    top (or left) one. A machine that centres every design it loads (PES files
+    do not hold the origin) needs each one moved by `stitches_from_center_mm`.
+    Check the offsets on your own hoop before sewing: they
+    are worked out from the sizes unless you give --offsets.
+    """
+    from cli_anything_inkstitch.embroidery import multihoop as mh
+    if not dry_run:
+        if not out_dir:
+            raise UserError("--out-dir is required (or --dry-run)")
+        out_dir = require_absolute(out_dir, "out-dir")
+    total = _size(hoop_size, "--hoop-size")
+    with open_project(ctx, project_path, require_svg=True) as (proj, tree):
+        full_w, full_h, name = _field(proj.session.get("hoop") or {}, hoop, 0.0)
+        field = (full_w - 2 * margin_mm, full_h - 2 * margin_mm)
+        if min(field) <= 0:
+            raise UserError("the sewing field is empty after --margin-mm")
+        if full_w > total[0] + 1e-6 or full_h > total[1] + 1e-6:
+            raise UserError(f"the {full_w:g} x {full_h:g} mm sewing field is larger than the "
+                            f"{total[0]:g} x {total[1]:g} mm hoop")
+        axis = 0 if total[0] / full_w >= total[1] / full_h else 1
+        full = (full_w, full_h)[axis]
+        if offsets:
+            try:
+                offs = sorted(float(o) for o in offsets.split(","))
+            except ValueError:
+                raise UserError("--offsets takes numbers in mm, e.g. -36,0,36") from None
+            reach = max(abs(o) for o in offs) + full / 2
+            if reach > total[axis] / 2 + 0.5:
+                raise UserError(f"--offsets reach {2 * reach:g} mm, past the {total[axis]:g} mm hoop")
+        else:
+            offs = mh.even_offsets(total[axis], full, count)
+        work = etree.ElementTree(etree.fromstring(etree.tostring(tree.getroot())))
+        try:
+            uu, bb = mh.design_box(work)
+        except ValueError as e:
+            raise UserError(str(e)) from e
+        size = ((bb[2] - bb[0]) * uu, (bb[3] - bb[1]) * uu)
+        # room for the overlapping pieces and the stagger of a fill's seam
+        stagger = 3.0
+        need = max(seam_overlap_mm, fill_seam_overlap_mm) + stagger + 1.0
+        used = mh.pick_positions(offs, field[axis], size[axis], need)
+        if size[1 - axis] > field[1 - axis] + 1e-6 or not used:
+            most = [0.0, 0.0]
+            most[axis] = offs[-1] - offs[0] + field[axis]
+            most[1 - axis] = field[1 - axis]
+            raise UserError(
+                f"the design is {size[0]:.1f} x {size[1]:.1f} mm; this hoop's positions reach "
+                f"{most[0]:g} x {most[1]:g} mm, with at least {need:g} mm shared between "
+                "neighbours. Make it smaller, turn it, or use multihoop split")
+        centre = ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)
+        half = (field[0] / 2 / uu, field[1] / 2 / uu)
+        tiles = [[(centre[0] - half[0], centre[0] + half[0])],
+                 [(centre[1] - half[1], centre[1] + half[1])]]
+        tiles[axis] = [(centre[axis] + offs[k] / uu - half[axis],
+                        centre[axis] + offs[k] / uu + half[axis]) for k in used]
+        plan = mh.split(work, field_w_mm=field[0], field_h_mm=field[1],
+                        seam_overlap_mm=seam_overlap_mm, mark_mm=0, session=proj.session,
+                        cut=not dry_run, fill_seam_overlap_mm=fill_seam_overlap_mm,
+                        seam_stagger_mm=stagger, tiles=tiles)
+        letters = "abcdefghi"
+        names = [letters[k] for k in used]
+        _finish(ctx, proj, work, plan, hoop_name=f"{total[0]:g}x{total[1]:g}", fw=field[0],
+                fh=field[1], out_dir=out_dir, fmts=fmts, dry_run=dry_run,
+                knock=wanted(knockout, overlay), positions={"names": names, "report": {
+                    "field": name, "hoop_size_mm": list(total), "along": "xy"[axis],
+                    "position_offsets_mm": {letters[k]: round(o, 2) for k, o in enumerate(offs)},
+                    "offsets_from": "--offsets" if offsets else "worked out from the sizes",
+                    "positions_used": names}})
 
 
 def _export(binary, svg_path: str, fmt: str, fw: float, fh: float, *,
@@ -239,9 +376,15 @@ def _export(binary, svg_path: str, fmt: str, fw: float, fh: float, *,
     bb = dec.get("bounding_box") or {}
     from cli_anything_inkstitch.embroidery.multihoop import FIT_TOL_MM
     tol = FIT_TOL_MM
-    fits = bool(bb) and (bb["min_x_mm"] >= -fw / 2 - tol and bb["max_x_mm"] <= fw / 2 + tol
-                         and bb["min_y_mm"] >= -fh / 2 - tol and bb["max_y_mm"] <= fh / 2 + tol)
+    # PES and its kind store the stitches from their own corner: the origin is
+    # not in what comes back, so only the size can be judged
+    kept = not (bb and abs(bb["min_x_mm"]) < 0.05 and abs(bb["min_y_mm"]) < 0.05)
+    if not kept:
+        fits = bb["width_mm"] <= fw + 2 * tol and bb["height_mm"] <= fh + 2 * tol
+    else:
+        fits = bool(bb) and (bb["min_x_mm"] >= -fw / 2 - tol and bb["max_x_mm"] <= fw / 2 + tol
+                             and bb["min_y_mm"] >= -fh / 2 - tol and bb["max_y_mm"] <= fh / 2 + tol)
     info.update({"stitches": dec["stitches"], "color_changes": dec["color_changes"],
                  "trims": dec["trims"], "bounding_box_mm": bb, "fits_field": fits,
-                 "decoded": True})
+                 "decoded": True, "origin_kept": kept})
     return info
