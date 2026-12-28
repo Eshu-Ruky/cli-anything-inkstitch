@@ -844,6 +844,66 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
         })
 
 
+@document.command("set-thread-weight")
+@click.argument("weight", type=click.Choice(["auto", "30", "40", "60"]), default="auto")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--dry-run", is_flag=True, help="Report, write nothing.")
+@click.pass_context
+def set_thread_weight(ctx, weight, project_path, dry_run):
+    """Pick the thread weight for each colour and space the stitches for it (T-1).
+
+    auto: 60 weight for a colour with lettering under 6 mm or fine detail, 40
+    weight for the rest. A number uses that weight for every colour. Satin
+    spacing and fill rows move with the weight; going back to 40 restores them.
+    `export worksheet` prints the weights and the needle size. Run it last,
+    after the size and the fabric are set, and again when either changes.
+    """
+    from lxml import etree
+    from cli_anything_inkstitch.embroidery import thread_weight as tw
+    from cli_anything_inkstitch.history import document_replace, make_entry, push
+    from cli_anything_inkstitch.svg.attrs import qname
+    from cli_anything_inkstitch.svg.elements import set_params_on
+
+    choice = weight if weight == "auto" else int(weight)
+    with open_project(ctx, project_path, mutate=not dry_run, require_svg=True) as (proj, tree):
+        root = tree.getroot()
+        before_xml = etree.tostring(root).decode()
+        old_plan = proj.session.get("thread_plan")
+        advice = tw.advise(tw.baked(tree), choice)
+        if not advice:
+            raise UserError("the design has no satin or fill to pick a thread weight for")
+        rows = tw.spacing_plan(root, advice, old_plan)
+        changed = {sid: {rows[sid]["attr"]: rows[sid]["new"]} for sid in tw.unplanned(rows)}
+        if not dry_run:
+            command = f"document set-thread-weight {weight}"
+            by_id = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str)}
+            for sid, params in changed.items():
+                for name, value in params.items():
+                    if value is None:
+                        by_id[sid].attrib.pop(qname(name), None)
+                    else:
+                        by_id[sid].set(qname(name), value)
+                proj.elements.setdefault(sid, {})["set_params"] = set_params_on(by_id[sid])
+            if changed:
+                push(proj.history, make_entry(command=command, patch=document_replace(
+                    before_xml, etree.tostring(root).decode())))
+            plan = {"choice": choice,
+                    "spacing": {sid: {"base": r["base"], "new": r["new"]}
+                                for sid, r in rows.items() if r["base"] != r["new"]}}
+            if plan != old_plan:
+                proj.session["thread_plan"] = plan
+                _record_session_change(proj, command, {"thread_plan": old_plan},
+                                       {"thread_plan": plan})
+        warnings = tw.warnings_for(advice)
+        stated = tw.stated_weight(proj.session)
+        if stated and any(r["weight"] != stated for r in advice.values()):
+            warnings.append(f"the context says the thread is {stated} weight "
+                            "(document set-context --thread)")
+        emit(ctx, {"choice": choice, "colors": advice,
+                   "needle": tw.needle_for(r["weight"] for r in advice.values()),
+                   "changed": changed, "warnings": warnings, "dry_run": dry_run})
+
+
 def _laydown_fabrics():
     from cli_anything_inkstitch.embroidery.laydown import PRESETS
     return PRESETS

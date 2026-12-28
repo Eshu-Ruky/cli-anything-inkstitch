@@ -204,6 +204,7 @@ document set-collapse-len   --project <abs>  --mm <f>            # default 3.0
 document set-min-stitch-len --project <abs>  --mm <f>            # default 0.1
 document json       --project <abs>                              # dump raw project JSON
 document set-fabric [FABRIC] --project <abs> [--from <fabric>] [--thread-weight 30|40|60|100] [--percent <f>] [--overwrite] [--dry-run] [--list]   # Auto Fabric: apply a fabric to every element (P7-1)
+document set-thread-weight [auto|30|40|60] --project <abs> [--dry-run]   # thread weight per colour, spacing to match, needle size (T-1)
 document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|towel|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 document import-machine --project <abs> --file <machine file> [--svg-out <abs>] [--exact] [--no-check] [--force]   # DST/PES/... back into editable satins, fills, runs; `check` = re-sew vs file (P8-10, see docs/evidence/P8-10)
 ```
@@ -522,6 +523,8 @@ export worksheet   --project <abs>  --out <abs.pdf>  [--format <fmt>] [--title <
 ```
 
 A one-page production worksheet PDF (reportlab). Two engine runs, nothing computed from the SVG: `inkstitch --extension=thread_list` (stdout is `lib/extensions/thread_list.py get_threadlist`: sewn size, plan stitch count, one numbered line per colour block `"<i> <name> #<number> - <manufacturer> (#<hex>)"` after `ThreadCatalog.match_and_apply_palette` against the `thread-palette` metadata; parsed by line shape because the labels are translated, and the literal `None` an unmatched thread prints is read as empty), and `inkstitch --extension=output --format=<fmt>` (checked as `export file` does, decoded with pyembroidery: stitches, trims, jumps, stops, and stitches per colour block). `<fmt>` defaults to `session.machine_target`. Per-thread stitches are attached only when the file's colour-block count equals the thread list's; otherwise a `notes` entry says so. Frame: `cap.limits(context)` when `cap_frame` is `standard`/`wide-angle`, else `session.hoop`; `frame.fits` compares the engine's size (either orientation for a hoop). Fabric rows: `context.fabric` (preset), `material`, `stretch`, `thread`, `hoop_tension`, `cap_style`; backing: `context.stabilizer`; absent ones land in `missing` and print as blank lines. An empty design (thread_list writes nothing) is a `UserError`. Payload as in SKILL.md.
+
+Thread weight (T-1, `embroidery/thread_weight.py`) is the one thing on the sheet that is read from the SVG: Ink/Stitch has no notion of it. `threads[].weight` and `thread_use` (`text`, `needle`, `density_planned`, `reasons`, `warnings`) follow `session.thread_plan` (`{choice, spacing: {id: {base, new}}}`, written by `document set-thread-weight`), else a weight in `context.thread`, else the automatic pick.
 
 ---
 

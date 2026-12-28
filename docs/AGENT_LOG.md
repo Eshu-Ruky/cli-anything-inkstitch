@@ -1906,3 +1906,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: judge a column by its body, not its narrowest sample, or a slanted tip leaves the whole stroke flat. With two rails and exactly two rungs the engine takes the two longest lines as rails (`lib/elements/satin_column.py rail_indices`), so a short piece can sew sideways.
 - Follow-up tasks added to ROADMAP: V-1g
 - Needs Ruky to test on a machine?: no
+
+### T-1 — Thread weight and needle size for each design
+- Date / agent: 2026-12-27 / Claude Code (project thread "Recommend thread weight for each design")
+- Branch / PR: `claude/project-thread-5adk60` / PR #99
+- Status: done
+- What changed: `document set-thread-weight [auto|30|40|60]` (`embroidery/thread_weight.py`); the worksheet has a thread weight and needle size box and a weight per thread. Its blank "Needle" column is now "Position". Nothing else changes a stitch: existing commands and their `--thread-weight` option work as before.
+- How it was verified: `tests/test_thread_weight.py`, with engine tests that the rows close up at 60 and return at 40; the reference designs and the A-1 river logo looked at. Full suite with the engine.
+- Lessons / gotchas for future agents: `params auto-spacing --thread-weight` opens narrow columns, so for small lettering in 60 weight it gives 0.41 mm, wider than the 0.35 mm Madeira and Amann ask for; `set-thread-weight` scales the spacing the design already has instead. The 5 mm height and the count of 3 that spot unmarked small text are our numbers, not a source's.
+- Follow-up tasks added to ROADMAP: T-1a
+- Needs Ruky to test on a machine?: no
