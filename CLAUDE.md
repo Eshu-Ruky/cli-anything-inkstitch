@@ -177,6 +177,7 @@ src/cli_anything_inkstitch/
         artwork_batch.py    # folder run + report.html
         pucker.py           # pull / pucker risk rules
         learned.py          # mistakes log, proposals, data/learned_defaults.json
+        puff_fill.py        # tools puff --fills: a filled shape as fill + satin border + satin rays
         thread_weight.py    # thread weight per colour + needle size (T-1), spacing to match; sources in its docstring
         coverage.py         # thread coverage of the art (preview density)
         machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds

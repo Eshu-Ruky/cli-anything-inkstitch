@@ -18,6 +18,8 @@ plausible stitch count):
    and a line sticking out of the letter (C059 Bold "A" 8 mm: 1.1 mm below the baseline; "f" 0.8 mm
    above the hook; Inter Bold "t" 15 mm: 0.9 mm right of the foot).
 
+3. **A short slanted piece is sewn crossed over**: see `_set_direction`.
+
 The repair keeps the engine's route (its order, directions, travel and cut positions) and rewrites
 only the pieces that came back wrong, from the source column itself: the same rails cut at the same
 places, the source rungs that cross both cut rails (as `_assign_rungs_to_split_rails` keeps them),
@@ -282,4 +284,25 @@ def repair_routed_satins(before_tree, after_tree, tol_uu: float) -> dict:
             continue
         p.elem.set("d", d)
         out["rebuilt" if p.broken else "extended"].append(p.elem.get("id"))
+    for p in pieces:
+        if p.elem.get("id") not in out["unrepaired"] and _set_direction(p):
+            out.setdefault("turned", []).append(p.elem.get("id"))
     return out
+
+
+def _set_direction(piece) -> bool:
+    """Say which way the piece's rails run where the engine would guess wrong.
+
+    Fault 3: a cut can leave a slanted piece wider than it is long (the foot of a V, 9 x 3 mm). The
+    engine's "automatic" test (`_get_rails_to_reverse`) is a near tie there, and samples the rails'
+    first points but not their last, so it can turn one rail round: every stitch of the piece then
+    crosses in the middle and its outer edge stays bare. The source column says which way is right."""
+    lines, ri = _rail_lines(piece.elem)
+    if lines is None or len(ri) != 2:
+        return False
+    a, b = (lines[i] for i in ri)
+    opposite = piece.forward[0] != piece.forward[1]
+    if _rails_opposite(piece.elem, a, b) == opposite:
+        return False
+    piece.elem.set("{http://inkstitch.org/namespace}reverse_rails", "second" if opposite else "none")
+    return True

@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from cli_anything_inkstitch.errors import UserError
@@ -309,9 +309,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     # independent of where it sits, so each character is planned once (AU-6).
     glyphs = {ch: native for ch, _moved, _box, native, _x in raw}
     plans = _plan_glyphs(glyphs, height_mm, spacing, ac, col, search_junctions)
-    for ch, planned in plans.items():
-        if isinstance(planned, str):
-            continue
+
+    def finish(ch, planned):
         native, nbox = glyphs[ch], _ink_box(glyphs[ch])
         if join_seams and planned.ok:
             planned = _join_text_seams(native, nbox, ch, height_mm, spacing, ac, col, planned) or planned
@@ -319,9 +318,17 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = drop_micro_columns(planned)
         if clamp_pinches and planned.ok:
             planned = clamp_letter_pinches(planned)
+        if planned.ok:
+            planned = trim_spiked_ends(planned)
         if ball_dots and planned.ok:
             planned = dot_ball_columns(planned)
-        plans[ch] = drop_slivers(planned)
+        return drop_slivers(planned)
+    for ch, planned in plans.items():
+        if isinstance(planned, str):
+            continue
+        plans[ch] = finish(ch, planned)
+    if search_junctions:
+        _recut_crossed(plans, glyphs, height_mm, spacing, ac, col, finish)
     out = []
     for sh, (ch, _moved, _box, _native, x) in zip(shells, raw):
         planned = plans[ch]
@@ -377,6 +384,37 @@ def _plan_glyphs(glyphs: dict, height_mm: float, spacing: float, ac, col, search
     for (_native, ch, *_rest), found in zip(failed, _in_processes(_search_glyph, failed)):
         plans[ch] = found or plans[ch]
     return plans
+
+
+RECUT_BARE_PCT = 0.5      # a re-cut letter may leave this much more of itself bare...
+RECUT_OVERLAP_SQ = 0.05   # ...and stack its columns this much more (both: regress/census.py's own tolerances)
+
+
+def _recut_crossed(plans: dict, glyphs: dict, height_mm: float, spacing: float, ac, col, finish) -> None:
+    """Re-plan, in place, the letters that pass although a column crosses over itself: flat_check looks
+    at neighbouring rungs only, so DejaVu Serif Bold "8" 25 mm passed with an upper bowl folded across
+    its own waist (100 crossings as sewn). The junction search's plan is taken when it sews fewer crossings (satin_sim, the engine's own zigzag) and leaves
+    at most RECUT_BARE_PCT more bare and RECUT_OVERLAP_SQ more stacked; else the letter stays as it was."""
+    from cli_anything_inkstitch.trace import satin_sim
+
+    def sewn(p):
+        return sum(satin_sim.column_crossings(c) for c in p.columns)
+    tasks = []
+    for ch, p in plans.items():
+        if isinstance(p, str) or not p.ok or plan_quality(p)["self_crossed"] <= SEARCH_SELF_CROSSED:
+            continue
+        native, options = glyphs[ch], []
+        _plan_glyph(native, _ink_box(native), ch, height_mm, spacing, ac, col, options_out=options)
+        if options:
+            tasks.append((native, ch, height_mm, spacing, options))
+    for (_native, ch, *_rest), found in zip(tasks, _in_processes(_search_glyph, tasks)):
+        new = found and finish(ch, found)
+        if not new or not new.ok or sewn(new) >= sewn(plans[ch]):
+            continue
+        q0, q1 = plan_quality(plans[ch]), plan_quality(new)
+        if q1["bare_pct"] <= q0["bare_pct"] + RECUT_BARE_PCT and \
+                q1["overlap_squares"] <= q0["overlap_squares"] + RECUT_OVERLAP_SQ + 1e-9:
+            plans[ch] = new
 
 
 def _search_glyph(native, char, height_mm, spacing, options) -> PlannedLetter | None:
@@ -673,6 +711,50 @@ def recut_pinched_end(pairs, keep_mm: float | None = None, bare=None) -> tuple[l
     if best_key[0] >= base[0]:
         return P, []
     return best, best_moved
+
+
+SPIKE_RATIO = 3.0                      # past this against the median width a rung missed its stroke (at 1.8,
+                                       # the search's limit, real flares in small serif letters went too)
+SPIKE_BARE_SHARE = 0.03                # bare fabric a trim may leave, in squares of the median width
+SPIKE_PAIRS = 2                        # ...and only the last one or two pairs of an end
+
+
+def trim_spiked_ends(planned: PlannedLetter) -> PlannedLetter:
+    """Drop an open column's end pairs that shoot far past its width where the other columns already
+    cover what they covered. A ray cast at a joint can miss the stroke and run on across the letter:
+    DejaVu Sans Bold "B" 25 mm ended its upper bowl on a 21.6 mm rung (the stroke is 5.9 mm wide) from
+    the lower bowl's right side to the stem's left, sewn as a wedge of long stitches over three other
+    columns. Kept only where that leaves next to no more fabric bare (a stroke that really flares at
+    its end is all its own area). Lists what went in check["spikes_trimmed"]."""
+    import statistics
+
+    from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, _bare, _outline
+
+    outline = _outline(planned.contours)
+    if outline is None:
+        return planned
+    cols, out = list(planned.columns), []
+    for i, c in enumerate(cols):
+        if c.closed or len(c.left) < 4:
+            continue
+        med = statistics.median(c.widths())
+        for end in (0, -1):
+            for n in range(SPIKE_PAIRS, 0, -1):
+                c = cols[i]
+                w = c.widths()
+                if len(w) - n < 3 or max(w[:n] if end == 0 else w[-n:]) <= SPIKE_RATIO * med \
+                        or (w[n - 1] if end == 0 else w[-n]) <= SPIKE_RATIO * med:
+                    continue
+                s = slice(n, None) if end == 0 else slice(None, -n)
+                trial = [*cols[:i], replace(c, left=c.left[s], right=c.right[s]), *cols[i + 1:]]
+                if _bare(outline, trial) <= _bare(outline, cols) + max(BARE_TOL_MM2,
+                                                                          SPIKE_BARE_SHARE * med * med):
+                    cols = trial
+                    out.append([i, "start" if end == 0 else "end", n])
+                    break
+    if not out:
+        return planned
+    return replace(planned, columns=cols, check={**planned.check, "spikes_trimmed": out})
 
 
 # Micro columns (P1-26e). At small sizes the planner cuts a slab foot serif into a piece a few tenths

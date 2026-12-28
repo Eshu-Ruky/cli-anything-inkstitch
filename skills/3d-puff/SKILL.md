@@ -41,7 +41,7 @@ re-run rebuilds caps, settings, order and stop, and changes nothing else).
 
 | What | Value | Source |
 |------|-------|--------|
-| Stitch type | satin columns only; fills are skipped | Hatch: satin has no stitches inside to flatten the foam |
+| Stitch type | satin columns; a filled shape is skipped unless `--fills` (below) | Hatch: satin has no stitches inside to flatten the foam |
 | Column width | 3-7 mm ideal; under 3 or over 7 warned; under 2 or over 20 refused; thin tips of slanted ends don't count | Wilcom: 3 mm minimum, 2 mm over-compresses, 10-12 mm max; Hatch: about 7 mm |
 | Spacing | 0.18 mm (Ink/Stitch peak to peak) | Wilcom 0.18, Hatch 0.16, both 0.45 x their default; Ink/Stitch's default is 0.4 |
 | Underlay | none, except one centre run at 4 mm stitches (the tack-down) | Hatch: underlay pushes the foam down; one centre run holds it |
@@ -49,7 +49,8 @@ re-run rebuilds caps, settings, order and stop, and changes nothing else).
 | Split | off | Hatch: auto split off; a split would perforate the foam mid-column |
 | Stitch shortening | only on tight curves (distance 2/3 of the spacing) | Wilcom: use with caution; the engine's 0.25 mm default insets every other stitch of a straight 0.18 mm column (measured) |
 | End caps | a small satin on each open end, stitches along the column, built square to the column's own centre line: full column width from the cap start (1.5 mm inside the end) to the end, feathered only past the end, out to 0.5 mm; never tapered inward | Wilcom: 0.5 mm past the end. Hatch feathers inward; Ruky's review of the first version (curved U legs pinched) overrides that: full width up to the end, feather only outside, same rule on curved stems |
-| Cap spacing and order | 0.28 mm, no feather, sewn before its column so the column's end covers the cap's inner part | Ruky's 2nd review: a standard tight cap (0.25-0.30 mm) tucked under the column tears cleanest; 0.18 mm and a feather over-perforated the end |
+| Cap spacing and order | 0.28 mm, no feather, sewn before its column so the column's end covers the cap's inner part | Ruky's 2nd review: a standard tight cap (0.25-0.30 mm) tucked under the column tears cleanest; 0.18 mm and a feather over-perforated the end. On a slanted end the spacing drops (never under 0.16 mm) so the holes along the edge stay 0.28 mm apart |
+| Covered tails | an end that runs on far across another puff column is cut back to 0.8 mm inside it; an end that sticks out of its join by 1 mm or more gets a cap on that part | two layers flatten the foam, and the hidden end cuts it in the middle of the other column (a B's bowl ran 17 mm on) |
 | Junctions | a bar that runs into a stem is extended 0.8 mm into it and sews before it | Ruky's 2nd review: foam compression and pull open a gap at T-junctions; the stem covers the overlap |
 | Over 10 mm | split, cuts moved 40 % every row | Wilcom: about 10-12 mm max; Ruky's 2nd review: split so the machine doesn't snag, never one straight cut through the foam |
 | Rungs | rebuilt every 1 mm square to the centre line (`--keep-rungs` keeps the drawn ones) | Ruky's review: the stitch angle must turn smoothly through an arch's crown, no left/right split |
@@ -69,7 +70,8 @@ starting point. Change it with `--cap-depth-mm`.
   depending on the thread weight (`--spacing-mm`).
 * **Open ends need caps.** Without one the foam pokes out of the column end.
   An end that runs into another puff column (a T's stem under its bar) needs
-  none, and neither does a closed ring (an O) or a pointed end.
+  none, and neither does a closed ring (an O) or a pointed end (under
+  0.8 mm wide).
 * **Avoid sharp corners and small counters.** Foam trapped in a small closed
   area (the eye of an e) does not tear out cleanly; open the letter or sew
   that part flat.
@@ -77,6 +79,32 @@ starting point. Change it with `--cap-depth-mm`.
   chosen size (Wilcom: the stroke width decides, not the letter height), set
   it with `tools text-to-satin`, then `tools raise-lettering --style puff`.
   Strokes that run into each other get no cap at the join.
+
+## Solid filled shapes: `--fills`
+
+A sun, a badge or a heart is wider than any satin. `tools puff --fills` turns
+each filled shape in `--ids` into three kinds of part, in this order: a **fill**
+(0.2 mm rows, 5 mm stitches, no underlay), **rays** (parts too thin or pointed
+for a border, such as a sun's rays, as satin columns) and a 3 mm satin
+**border** along every edge, which is what cuts the foam.
+
+```bash
+cli-anything-inkstitch tools puff $P --ids sun --fills --dry-run   # then without
+cli-anything-inkstitch tools puff-check $P
+```
+
+**The sources disagree, so it is never done unasked.** Wilcom allows it with a
+satin edge to cut the foam ("Q&A from 3D Puff Embroidery Webinar"); Marina
+Belova sewed one, denser and without underlay, and it stood nearly as high as
+satin (forum.embroideres.com, "Tatami fill on 3D Puff"); Hatch says satin only,
+because holes inside a shape push the foam down. Expect the middle to sit a
+little lower than the border. The fill's numbers are starting points: sew a test.
+
+It refuses, and says why: a shape that is satin width everywhere (make it a
+satin column), one with an outline of its own (remove the outline), and one
+with a neck too thin for two borders. A border turning a sharp corner is
+reported as `sharp_corner` and the foot of each ray as `stacked`: both are
+warnings to look at on the sew-out.
 
 ## Raised satin without foam
 
@@ -128,7 +156,9 @@ that the sew-out is good.
 
 **Pick the font for puff.** In three bold alphabets at 25 mm, the sans serifs
 (DejaVu Sans Bold, Lato Black) puffed cleanly in most letters; a bold serif
-(DejaVu Serif Bold) mostly didn't: its serifs and thin strokes are under 3 mm.
+(DejaVu Serif Bold) often doesn't: its serifs and hairlines are about 2 mm, too
+thin to stand up. If a letter fails, change to a bold sans serif or set it
+larger; don't loosen the check.
 
 ## What to check
 
