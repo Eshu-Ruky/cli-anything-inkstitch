@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { generatePlan } from './engine/plan';
+import { designFor, listenToHost, places, threadRuns } from './host';
+import { objectsBounds } from './model/transform';
+import type { Project } from './model/types';
+
+vi.mock('./render/stitchRender', () => ({ designImage: () => ({ url: 'data:image/png;base64,AA==', wMm: 40, hMm: 40 }) }));
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect x="10" y="10" width="80" height="20" fill="#c8282e"/></svg>';
+const size = (p: Project) => {
+  const b = objectsBounds(p.objects)!;
+  return [b.maxX - b.minX, b.maxY - b.minY, b.minX + b.maxX, b.minY + b.maxY];
+};
+
+/** A window inside another page: what it hears, and what it sends. */
+function framed() {
+  const heard: ((e: unknown) => void)[] = [];
+  const sent: Record<string, unknown>[] = [];
+  const parent = { postMessage: (m: Record<string, unknown>) => sent.push(m) };
+  const win = { parent, location: { origin: 'https://site.test' }, addEventListener: (_: string, f: (e: unknown) => void) => heard.push(f), removeEventListener: () => heard.pop() } as unknown as Window;
+  vi.stubGlobal('window', Object.assign(Object.create(window), { parent, location: { origin: 'https://site.test' } }));
+  return { win, parent, sent, say: (data: unknown, origin = 'https://site.test', source: unknown = parent) => heard.forEach((f) => f({ data, origin, source })) };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+describe('inside a page of the site', () => {
+  const place = { label: 'Put on cap', spots: [{ id: 'front', label: 'Front' }] };
+
+  it('offers the places only there, and only when the site has them', () => {
+    const alone = {} as { parent?: unknown };
+    alone.parent = alone;
+    expect(places({ place }, alone as Window)).toBeNull();
+    expect(places({}, framed().win)).toBeNull();
+    expect(places({ place }, framed().win)).toBe(place);
+  });
+
+  it('opens what its page sends and answers; other senders are ignored', async () => {
+    const f = framed();
+    const opened: string[] = [];
+    listenToHost(async (d) => (opened.push(d.project.name), d.project.id!), f.win);
+    expect(f.sent).toEqual([{ editor: 'ready' }]);
+    f.say({ editor: 'open', ref: '1', name: 'Crest', svg: SVG }, 'https://other.test');
+    f.say({ editor: 'open', ref: '2', name: 'Crest', svg: SVG }, 'https://site.test', {});
+    f.say({ editor: 'open', ref: '3', name: 'Crest', svg: SVG });
+    await vi.waitFor(() => expect(f.sent).toHaveLength(2));
+    expect(opened).toEqual(['Crest']);
+    expect(f.sent[1]).toMatchObject({ editor: 'opened', ref: '3' });
+  });
+
+  it('says why when a design cannot be opened', async () => {
+    const f = framed();
+    listenToHost(async (d) => d.project.id!, f.win);
+    f.say({ editor: 'open', ref: 'x', svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+    await vi.waitFor(() => expect(f.sent).toHaveLength(2));
+    expect(f.sent[1]).toMatchObject({ editor: 'open-failed', ref: 'x', message: 'No shapes found in this SVG.' });
+  });
+});
+
+describe('designs a page asks for', () => {
+  it('an SVG comes out as wide as asked, centered, in a cap frame', async () => {
+    const { project } = await designFor({ svg: SVG, widthMm: 70, name: 'Crest' });
+    const [w, h, x, y] = size(project);
+    expect(w).toBeCloseTo(700, -1);
+    expect(h).toBeCloseTo(175, -1);
+    expect(Math.abs(x) + Math.abs(y)).toBeLessThan(4);
+    expect(project.hoop.id).toBe('cap-130x60');
+  });
+
+  it('a tall SVG stays inside the frame', async () => {
+    const { project } = await designFor({ svg: SVG.replace('width="80" height="20"', 'width="20" height="35"'), widthMm: 100 });
+    expect(size(project)[1]).toBeLessThanOrEqual(570);
+  });
+
+  it('a picture goes to the tracer, a design made here opens as it was', async () => {
+    expect(await designFor({ picture: 'data:image/png;base64,AA==' })).toMatchObject({ traceSource: 'data:image/png;base64,AA==', project: { objects: [] } });
+    const { project } = await designFor({ svg: SVG });
+    const again = await designFor({ project: JSON.parse(JSON.stringify(project)) });
+    expect(again.project.id).toBe(project.id);
+    expect(again.project.objects).toEqual(project.objects);
+  });
+});
+
+it('thread runs cover every stitch once, by colour, in mm from the corner', async () => {
+  const { project } = await designFor({ svg: SVG, widthMm: 40 });
+  project.threads[0].finish = 'metallic';
+  const plan = generatePlan(project);
+  const runs = threadRuns(project, plan, plan.bounds!.minX, plan.bounds!.minY);
+  expect(runs).toHaveLength(1);
+  expect(runs[0].finish).toBe('metallic');
+  const pts = runs[0].runs.flat();
+  expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(0, 1);
+  expect(Math.max(...pts.map((p) => p[0]))).toBeCloseTo((plan.bounds!.maxX - plan.bounds!.minX) / 10, 1);
+  // Every run starts with the point the needle came from.
+  expect(runs[0].runs.reduce((n, r) => n + r.length - 1, 0)).toBe(plan.stitchCount);
+});

@@ -1,5 +1,9 @@
 # Third-party notices
 
+## The browser editor (`editor/`, `src/cli_anything_inkstitch/editor_app/`)
+
+Built on tatami.ninja by Anam Ahmed, used with the author's permission and **not** covered by this repository's Apache-2.0 license. See `editor/NOTICE.md`.
+
 ## Tabler Icons 3.50.0
 
 Outline icons inlined in `src/cli_anything_inkstitch/artifact/editor/editor.html` (`ICONS`). Source: https://tabler.io/icons, npm `@tabler/icons@3.50.0`.
