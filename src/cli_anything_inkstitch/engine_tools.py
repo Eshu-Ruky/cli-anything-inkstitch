@@ -232,6 +232,39 @@ def _satin_count(node) -> int:
                if isinstance(e.tag, str) and engine_bool(e.get(ink_sat)))
 
 
+CUT_JUMP_MM = 0.3       # shortest gap in a cut line that is jumped, not cut
+
+
+def _finish_cut_lines(tree) -> dict:
+    """The lines Cutwork segmentation made, given what it leaves out.
+
+    * An id: ``CutworkSegmentation._prepare_element`` writes none, so nothing
+      could address, list or undo-track them.
+    * ``min_jump_stitch_length_mm`` (``lib/elements/element.py
+      EmbroideryElement.min_jump_stitch_length``, used by ``lib/stitch_plan/
+      stitch_plan.py`` in place of the document's 3 mm collapse_len): without it
+      the needle *cuts* across every gap under 3 mm between two lines of the
+      same needle, which removes the bridges that hold the cut-out in place.
+    """
+    from cli_anything_inkstitch.svg.attrs import get_inkstitch, set_inkstitch
+    root = tree.getroot()
+    taken = {e.get("id") for e in root.iter() if isinstance(e.tag, str)}
+    counts: dict[str, int] = {}
+    for e in root.iter():
+        needle = get_inkstitch(e, "cutwork_needle") if isinstance(e.tag, str) else None
+        if not needle or e.get("id"):
+            continue
+        while True:
+            counts[needle] = counts.get(needle, 0) + 1
+            name = f"cut_needle{needle}_{counts[needle]}"
+            if name not in taken:
+                break
+        e.set("id", name)
+        taken.add(name)
+        set_inkstitch(e, "min_jump_stitch_length_mm", f"{CUT_JUMP_MM:g}")
+    return {"cut_lines": sum(counts.values())} if counts else {}
+
+
 def rewrite_from_engine(extension_name: str, given_tree, stdout: bytes, *,
                         before_xml: str, before_bbox=None):
     """The document an engine extension returned, made safe to save.
@@ -267,6 +300,8 @@ def rewrite_from_engine(extension_name: str, given_tree, stdout: bytes, *,
                                      0.1 / mm_per_user_unit(new_tree.getroot()))
         if any(fixed.get(k) for k in ("rebuilt", "extended", "unrepaired")):
             payload["route_repair"] = fixed
+    if extension_name == "cutwork_segmentation":
+        payload.update(_finish_cut_lines(new_tree))
     # refuse silently-rescaled output before it reaches the document
     tol = _SCALE_GUARD.get(extension_name, 0.5)
     if tol is not None:
