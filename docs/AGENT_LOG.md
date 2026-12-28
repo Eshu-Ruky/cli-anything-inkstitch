@@ -1967,7 +1967,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### SL-1a — Small light serif letters set from a font keep their feet
 - Date / agent: 2026-12-28 / Claude Code (project thread "Fix small light serif lettering")
-- Branch / PR: `claude/project-thread-t04cti` / PR pending
+- Branch / PR: `claude/project-thread-t04cti` / PR #107
 - Status: done
 - What changed: `trace/thin_parts.py`, called at the end of `plan_text`: a letter with a lost thin piece is planned again by the SL-1 artwork rules with columns that end at 0.2 mm, then feet get a bar of their own and pieces still lost are planned as small shapes. Each step is kept only if more of the letter is sewn with no more crossings or fans. The printed worksheet no longer names a CLI command when no palette is set; the JSON note is unchanged.
 - How it was verified: docs/evidence/SL-1a (plans of 1,260 letters before and after, four lines of text through the engine, looked at whole); the letter census: only light serif fonts changed, plus one bold letter that got better. tests/test_thin_parts.py.
