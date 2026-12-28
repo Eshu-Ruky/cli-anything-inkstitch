@@ -197,6 +197,21 @@ def wide(tmp_path):
     return svg, proj
 
 
+def test_the_printed_sheet_names_no_command(tmp_path, monkeypatch):
+    """Digitize Studio's customers get the sheet: the `document set-palette` hint stays in the JSON."""
+    import re
+    monkeypatch.setattr("reportlab.rl_config.pageCompression", 0)
+    text = re.sub(r"Royal #1767 - Madeira Polyneon|Pollen Gold #1724 - Madeira Polyneon|"
+                  r"Blanc de Blanc #1804 - Madeira Polyneon", "None #None - None", THREADLIST)
+    d = ws.build(ws.parse_threadlist(text), _machine(10, 20, 30), {}, title="x", fmt="dst", spm=800)
+    assert any("document set-palette" in n for n in d["notes"])
+    out = tmp_path / "s.pdf"
+    ws.render_pdf(d, [[], [], []], str(out))
+    raw = out.read_bytes()
+    assert b"match the colour swatch" in raw
+    assert b"set-palette" not in raw and b"no palette" not in raw
+
+
 @needs_engine
 class TestAgainstTheEngine:
     def test_counts_are_the_machine_files(self, wide, tmp_path):

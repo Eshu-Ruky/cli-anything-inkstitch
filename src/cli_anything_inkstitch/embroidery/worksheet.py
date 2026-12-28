@@ -216,8 +216,7 @@ def build(threadlist: dict, machine: dict, session: dict, *, title: str, fmt: st
         notes.append("The knockdown sews first in thread 1, the same thread as the first "
                      "art: it shows past the design in that colour")
     if threads and not any(t["name"] for t in threads):
-        notes.append("No thread matched a palette, so only colours are listed: "
-                     "`document set-palette` prints thread names and numbers")
+        notes.append(NO_PALETTE_NOTE)
     frame = frame_of(session)
     w, h = threadlist["width_mm"], threadlist["height_mm"]
     fits = None
@@ -295,6 +294,19 @@ def _and(numbers: list[int]) -> str:
 
 # --- PDF ------------------------------------------------------------------
 
+# The JSON note tells whoever runs the CLI what to do; the printed sheet goes to people who don't.
+NO_PALETTE_NOTE = ("No thread matched a palette, so only colours are listed: "
+                   "`document set-palette` prints thread names and numbers")
+NO_NAME_LABEL = "match the colour"
+
+
+def _printed(note: str) -> str:
+    """A note as the sheet prints it, without the command it names."""
+    if note == NO_PALETTE_NOTE:
+        return "Thread names are not listed: match the colour swatch"
+    return note
+
+
 def _rgb(hex_: str):
     from reportlab.lib.colors import HexColor
     return HexColor(hex_)
@@ -304,8 +316,8 @@ def _thread_label(t: dict) -> str:
     if t.get("role") == "knockdown":
         return KNOCKDOWN_LABEL + (f" - {t['name']}" if t["name"] else "")
     if t.get("role") == "knockdown+art":
-        return (t["name"] or "(no palette)") + " + knockdown"
-    return t["name"] or "(no palette)"
+        return (t["name"] or NO_NAME_LABEL) + " + knockdown"
+    return t["name"] or NO_NAME_LABEL
 
 
 def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
@@ -434,7 +446,7 @@ def render_pdf(data: dict, segments: list[list[tuple]], out: str) -> None:
 
     # notes + sign-off
     y -= 6 * mm
-    notes = list(data["notes"])
+    notes = [_printed(n) for n in data["notes"]]
     if data.get("intent"):
         notes.insert(0, f"Design for: {data['intent']}")
     c.setFont("Helvetica", 8.5)
