@@ -2056,7 +2056,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### R-1 — AI redraw clean-up shared by both sites
 - Date / agent: 2026-12-28 / Claude Code
-- Branch / PR: `claude/project-thread-jsvvus` / PR pending
+- Branch / PR: `claude/project-thread-jsvvus` / PR #113
 - Status: done (CLI half; the sites are R-1a)
 - What changed: `trace/redraw.py` + `artwork redraw`, `embroidery/overlap.py thicken` + `tools thicken`, `tools auto-knockout --min-width-mm`.
 - How it was verified: Digitize Studio's own tests for the code moved with it and pass here, with its fonts too; a badge with curved and level lettering run through its whole pipeline before and after; `tests/test_redraw.py` sews small lettering with and without `thicken` on the engine.

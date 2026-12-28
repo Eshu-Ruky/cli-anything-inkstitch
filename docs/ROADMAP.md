@@ -303,8 +303,8 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
 
 ## AI redraw of a picture (R)
 
-- [x] **R-1** One copy of the AI redraw's clean-up and check for both sites (Ruky, 2026-12-28): `artwork redraw` and `tools thicken`, moved here from My-Digitize-Studio; `auto-knockout --min-width-mm`. The model itself (Unlimited-SVG, 6.7 GB, needs a graphics card) stays a service in My-Digitize-Studio (`vectorizer/`), off until Ruky turns it on.
-- [ ] **R-1a** Both sites use R-1: My-Digitize-Studio through its own pull request; Model Studio's API gets `/api/redraw`, with no button on the site yet. *Needs: R-1*
+- [x] **R-1** One copy of the AI redraw's clean-up and check for both sites (Ruky, 2026-12-28): `artwork redraw` and `tools thicken`, moved here from My-Digitize-Studio; `auto-knockout --min-width-mm`. The model itself (Unlimited-SVG, 6.7 GB, needs a graphics card) stays a service in My-Digitize-Studio (`vectorizer/`), off until Ruky turns it on. (PR #113)
+- [ ] **R-1a** Both sites use R-1: My-Digitize-Studio through its PR #63; Model Studio's API gets `/api/redraw`, with no button on the site yet (Model-studio PR #25). *Needs: R-1*
 - [ ] **R-1b** First run on a real graphics card: speed, memory and how many real logos pass the match limits, which were set on six test logos.
 
 ## Stitch features the browser studio lists (G)
