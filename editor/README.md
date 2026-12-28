@@ -44,6 +44,14 @@ the editor is updated. Every key is optional (`src/brand.ts`):
 | `theme` | design tokens from `src/styles/tokens.css`, e.g. `{"--sb-accent": "#D14000"}` |
 | `notes` | `home`, `saving`, `tour`, `tourChip`, `about`: what saving costs and where a design goes |
 
+Before a new version goes live, check the installed copy in a real browser. It
+draws a shape, saves it, and checks what the site would receive; the last folder
+gets the saved design, to sew with the site's own code:
+
+```sh
+node scripts/site-check.mjs web/public/studio /studio/ /tmp/saved
+```
+
 The site answers `/studio-config` with `{"apiUrl": ..., "everythingFree": ...}`.
 Designs are kept in the visitor's browser under the site's own address, so each
 site has to serve the editor itself.

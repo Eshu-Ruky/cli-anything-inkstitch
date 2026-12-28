@@ -191,3 +191,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Opens the editor, draws, letters, traces and saves, in a real browser.
       - run: npm run test:e2e
+      # What a site gets: the installed copy, checked the way the sites' updaters check it.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: An installed copy works
+        run: |
+          pip install -q -e ..
+          cli-anything-inkstitch editor install --out "$RUNNER_TEMP/site" --base /studio/
+          node scripts/site-check.mjs "$RUNNER_TEMP/site" /studio/

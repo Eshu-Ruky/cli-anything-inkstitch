@@ -2003,7 +2003,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
 - Branch / PR: `claude/project-thread-b7b2k3` / PR #109
 - Status: done
-- What changed: `editor/src/engine/fill.ts` (`sideBranch`, `wayUnder`), `plan.ts` (hops between parts), `render/stitchRender.ts` (`layDents`).
+- What changed: `editor/scripts/site-check.mjs` (a site's check of an installed editor, also run in CI); `editor/src/engine/fill.ts` (`sideBranch`, `wayUnder`), `plan.ts` (hops between parts), `render/stitchRender.ts` (`layDents`).
 - How it was verified: `visibleTravel.test.ts` measures travel that shows, with a line sewn on top as its control; the old engine fails 6 of its cases. Swoosh, E and seven letters looked at, plus carved and textured fills in three thread colours. All unit tests and 98 browser tests pass.
 - Lessons / gotchas for future agents: refusing visible travel alone doubled the thread cuts on some templates. The order of the rows is the real fix: side parts first, then the body over the travel.
 - Needs Ruky to test on a machine?: no
