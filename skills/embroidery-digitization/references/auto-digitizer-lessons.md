@@ -566,3 +566,9 @@ the reference designs (`docs/evidence/P7-9/`):
 53. **A sliver of transparency is a crop, not a background** (AU-11): a logo on a white page, cut out
     a pixel or two too wide, had its page sewn white, because any see-through pixel counted as the
     background. Ask how deep the clear part reaches, and what colour lies next to it.
+54. **Puff pieces fail at their ends and edges** (V-1i, PR #103; simulated, not sewn): a satin piece
+    wider than it is long is a near tie for the engine's automatic rail direction, which can cross
+    every stitch, so write `reverse_rails` there. The engine measures spacing square to the stitch, so
+    on a slanted end the holes along the edge lie further apart than the setting. Over foam, an
+    overlap that flat satin hides flattens the raise: cut a covered tail back to 0.8 mm. A fill's row
+    ends must land beside the border's inner holes (0.5 mm under), not mid-border, or they perforate it.
