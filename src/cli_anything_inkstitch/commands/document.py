@@ -104,7 +104,9 @@ def open_cmd(ctx, project_path, svg_path, force):
 @click.option("--min-area-mm2", type=float, default=None,
               help="Regions smaller than this merge into their surroundings "
                    "(specks dropped, pinholes closed) [default: the engine's "
-                   "Small Fill limit, 20 px^2 = 1.4 mm^2; 0 = off].")
+                   "Small Fill limit, 20 px^2 = 1.4 mm^2, except a dot or an "
+                   "opening beside a bigger shape of its color, such as an "
+                   "i's dot; a number given here has no exceptions; 0 = off].")
 @click.option("--min-width-mm", type=float, default=None,
               help="Regions thinner than this everywhere merge too "
                    "[default: the narrowest satin, 0.5; 0 = off].")
@@ -164,7 +166,8 @@ def import_image(ctx, project_path, image_path, svg_out, width_mm, height_mm,
         tree, kd, result = ii.import_image(
             image_path, colors=colors, width_mm=width_mm, height_mm=height_mm,
             background=background, overlap_mm=overlap_mm,
-            sew_first=[s for s in (sew_first or "").split(",") if s.strip()], **knobs)
+            sew_first=[s for s in (sew_first or "").split(",") if s.strip()],
+            keep_details=min_area_mm2 is None, **knobs)
     except (ValueError, RuntimeError) as exc:
         raise UserError(str(exc)) from exc
     painted = ii.rasterize_layers(tree, kd, result.size)

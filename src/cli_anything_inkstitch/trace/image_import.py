@@ -61,6 +61,9 @@ SPECK_AREA_MM2 = 20 * (25.4 / 96) ** 2      # 1.40 mm^2
 # A region thinner than the narrowest satin the gate accepts
 # (artifact/gate.py SATIN_MIN_WIDTH_MM) can't be sewn as a fill either.
 SPECK_WIDTH_MM = 0.5
+# A small patch this many of its own lengths or less from a bigger one of the
+# same color is part of the drawing: an "i"'s dot, a full stop, an "e"'s eye.
+DETAIL_REACH = 1.5
 # Node simplification: refit within svg/curvefit.py FIT_TOL_MM (0.05 mm):
 # with the engine's own flattening that stays under the 0.1 mm DST step, so
 # no stitch moves by a step the machine file can represent.  0.1 mm cut
@@ -417,7 +420,31 @@ def layer_masks(index, palette, background, overlap_px: int = 0, first=()):
 
 # ---- specks (P5-3) -------------------------------------------------------------
 
-def merge_specks(index, palette, min_area_px: float, min_width_px: float):
+def _details(comp, objs, small, stays) -> set:
+    """Indices of the small regions of one color that lie beside a region that
+    stays (see merge_specks); one kept that way vouches for the next (the stem
+    of a tiny "i" for its dot)."""
+    import numpy as np
+    known = np.concatenate([[False], stays])
+    left, kept = set(np.flatnonzero(small).tolist()), set()
+    grew = True
+    while grew:
+        grew = False
+        for j in sorted(left):
+            ys, xs = objs[j]
+            reach = int(round(DETAIL_REACH * max(ys.stop - ys.start, xs.stop - xs.start)))
+            win = comp[max(0, ys.start - reach):ys.stop + reach,
+                       max(0, xs.start - reach):xs.stop + reach]
+            if known[win].any():
+                known[j + 1] = True
+                kept.add(j)
+                left.discard(j)
+                grew = True
+    return kept
+
+
+def merge_specks(index, palette, min_area_px: float, min_width_px: float,
+                 keep_details: bool = False):
     """Merge regions too small or too thin to stitch into their surroundings.
 
     A region is one connected (8-way) patch of one color -- background and
@@ -427,6 +454,11 @@ def merge_specks(index, palette, min_area_px: float, min_width_px: float):
     min_width_px (it is thin everywhere: a hairline, a JPEG halo).  A speck
     takes the color most of its border pixels have.  Smallest first, so a
     speck inside a speck resolves the way the eye reads it.
+
+    keep_details: a region that is only small, not thin, stays when it lies
+    within DETAIL_REACH of its own lengths from a region of its color that
+    stays.  Small lettering is made of such pieces: at 6 mm an "i"'s dot is
+    0.6 mm^2, and was dropped as a speck.
 
     Returns (new index image, [{"color", "area_px", "bbox_px", "reason"}]).
     """
@@ -454,10 +486,13 @@ def merge_specks(index, palette, min_area_px: float, min_width_px: float):
             else:
                 keeps = areas
             objs = ndimage.find_objects(comp)
+            detail = (_details(comp, objs, (areas < min_area_px) & (keeps > 0),
+                               (areas >= min_area_px) & (keeps > 0))
+                      if keep_details else set())
             for j in range(n):
                 small = areas[j] < min_area_px
                 thin = keeps[j] == 0
-                if (small or thin) and objs[j] is not None:
+                if (small or thin) and objs[j] is not None and j not in detail:
                     ys, xs = objs[j]
                     # work in the region's bbox + 1 px: a whole-image mask
                     # per speck made a speckled photo quadratic
@@ -851,7 +886,7 @@ def import_image(image_path, colors=6, width_mm=None, height_mm=None,
                  background="auto", overlap_mm=0.0,
                  min_color_frac=MIN_COLOR_FRAC, smooth_px=SMOOTH_PX,
                  speck_area_mm2=SPECK_AREA_MM2, speck_width_mm=SPECK_WIDTH_MM,
-                 simplify_mm=SIMPLIFY_MM, sew_first=()):
+                 simplify_mm=SIMPLIFY_MM, sew_first=(), keep_details=True):
     """Whole pipeline. Returns (tree, kd, ImportResult).
 
     background: "auto" (transparent, else dominant border color), "none"
@@ -882,7 +917,8 @@ def import_image(image_path, colors=6, width_mm=None, height_mm=None,
     if speck_area_mm2 > 0 or speck_width_mm > 0:
         index, specks = merge_specks(index, palette,
                                      speck_area_mm2 * src_px_per_mm ** 2,
-                                     speck_width_mm * src_px_per_mm)
+                                     speck_width_mm * src_px_per_mm,
+                                     keep_details)
     real = [i for i, c in enumerate(palette) if c is not None and i != bg]
     first = [min(real, key=lambda i: _dist2(palette[i], _parse_hex(h)))
              for h in sew_first] if real else []

@@ -38,6 +38,7 @@ SEAM_OVERLAP_MM = 0.3       # two columns side by side (a dancer's two strokes) 
 FLAT_OVERLAP_PER_WIDTH2 = 1.0   # ...or a square of the strokes' median width, if more
 MIN_TIP_MM = 0.4            # satin narrower than this piles thread on one spot: the tip ends here
                             # (0.6 left a long tapered swoosh 4 mm short of its point)
+TIP_SHARE = 0.7             # ...and narrower than this share of its column: thin all along is not a tip
 SPACING_FRACTION = 0.04     # pairs on curves, as a share of the shape's longer side
 MIN_SPACING_MM, MAX_SPACING_MM = 0.6, 2.0
 
@@ -147,16 +148,22 @@ def _width(pair) -> float:
     return float(np.hypot(lx - rx, ly - ry))
 
 
-def trim_tips(c: col.Column, min_mm: float = MIN_TIP_MM) -> col.Column:
+def trim_tips(c: col.Column, min_mm: float = MIN_TIP_MM, share: float | None = None) -> col.Column:
     """End an open column where it's still `min_mm` wide: satin can't sew down to a point.
 
     The rails run straight between pairs, so the end moves back to the point between the tip pair
     and the next where the width reaches min_mm, interpolated, not to the next pair. A straight
     tapering stroke has few pairs: the N's diagonal on North Stars had three near its base and one
     at its 0.14 mm tip, and dropping that tip pair took the whole 20 mm taper with it (bare 51 %,
-    fell back to fill; Thready's overfit check 11/15)."""
+    fell back to fill; Thready's overfit check 11/15).
+
+    share: a tip is also narrower than this share of its own column. A bar thinner than min_mm all
+    along (the 0.35 mm foot of a 4 mm serif letter) has no tip to lose, but was cut back to
+    wherever it first widened, at the stem: the foot was gone."""
     if c.closed or len(c.pairs) <= 2:
         return c
+    if share is not None:
+        min_mm = min(min_mm, share * float(np.median([_width(p) for p in c.pairs])))
     pairs, curve = list(c.pairs), list(c.curve)
 
     def trim_front(pairs, curve):
@@ -181,7 +188,18 @@ def trim_tips(c: col.Column, min_mm: float = MIN_TIP_MM) -> col.Column:
 
 
 def plan_shape(index: int, contours: list[np.ndarray], strokes: list[col.Stroke] | None = None) -> ShapeColumns:
-    """`strokes` (u, v in the shape's box, as for lettering columns) replace the worked-out ones."""
+    """`strokes` (u, v in the shape's box, as for lettering columns) replace the worked-out ones.
+
+    Planned by the rules for artwork (letter_strokes art, trim_tips share), and where that fails its
+    check, by a font outline's: a shape that passed before the artwork rules came never fails now."""
+    sc = _plan_shape(index, contours, strokes, art=True)
+    if sc.ok or strokes:
+        return sc
+    plain = _plan_shape(index, contours, None, art=False)
+    return plain if plain.ok else sc
+
+
+def _plan_shape(index: int, contours, strokes, art: bool) -> ShapeColumns:
     from .autostrokes import letter_strokes
 
     if not contours:
@@ -192,9 +210,9 @@ def plan_shape(index: int, contours: list[np.ndarray], strokes: list[col.Stroke]
     spacing = min(MAX_SPACING_MM, max(MIN_SPACING_MM, SPACING_FRACTION * size))
     try:
         junctions: list = []
-        strokes = strokes or letter_strokes(contours, size, overlap_feet=True, junctions_out=junctions)
-        cols = [trim_tips(c) for c in col.letter_columns(strokes, contours, box, spacing,
-                                                          seam_overlap=SEAM_OVERLAP_MM)]
+        strokes = strokes or letter_strokes(contours, size, overlap_feet=True, junctions_out=junctions, art=art)
+        cols = [trim_tips(c, share=TIP_SHARE if art else None) for c in col.letter_columns(strokes, contours, box, spacing,
+                                                                          seam_overlap=SEAM_OVERLAP_MM)]
         lt = col.Letter(str(index), cols, contours, box, strokes)
         check = col.check_letter(lt, 100.0, FLAT_OUTSIDE_PCT)
         # The medial-axis junction reading (type per junction) and the concavities, carried forward

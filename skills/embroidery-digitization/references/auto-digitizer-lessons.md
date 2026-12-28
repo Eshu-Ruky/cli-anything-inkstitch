@@ -26,7 +26,9 @@ reference pipeline.
    (marching squares), then refit to curves no tighter than 0.75 source px.
 2. Wind holes opposite to their shell, or nonzero-rule renderers fill them.
 3. Merge specks below the engine's Small Fill area (1.4 mm²) or under
-   0.5 mm wide into their surroundings before tracing.
+   0.5 mm wide into their surroundings before tracing, but not a small piece
+   right beside a bigger one of its color: at 6 mm an "i"'s dot is 0.6 mm² and
+   the eye of a bold "e" is under 1.4 mm² (SL-1, lesson 52).
 4. Import width applies to the whole canvas, margins included. Crop to the
    art, then size it to the frame (structured cap: 114.3 × 53.3 mm; the
    85 mm import came out 80 × 49 mm).
@@ -554,3 +556,10 @@ the reference designs (`docs/evidence/P7-9/`):
     (K, S, V, X, Y) left the whole stroke flat next to raised ones. Raise the column and treat the tip
     on its own. Find the centre line where the rungs cross, as the engine does, or a D's stem loses
     its end caps; and trim between puff columns that don't touch, or the thread lies on loose foam.
+52. **Limits set on big letters cut pieces off small ones** (SL-1, "Rowing" 6 mm tall): each of these
+    was right at 20 mm. A 0.4 mm tip limit removed whole 0.35 mm serif feet: compare a tip with its
+    own column. "Thin and over 12 mm long is a hairline" caught a "w", so its middle line sewed
+    across it: check that the line covers the shape. The 1.4 mm² speck limit dropped dots, commas and
+    closed the eyes of "e" and "&". A plan too thin for a fill was kept although half the letter was
+    bare: cut its junctions another way first. The checks per letter passed all but the last, so look
+    at the whole word, in more than one font.

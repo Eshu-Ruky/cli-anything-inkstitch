@@ -1916,3 +1916,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: `params auto-spacing --thread-weight` opens narrow columns, so for small lettering in 60 weight it gives 0.41 mm, wider than the 0.35 mm Madeira and Amann ask for; `set-thread-weight` scales the spacing the design already has instead. The 5 mm height and the count of 3 that spot unmarked small text are our numbers, not a source's.
 - Follow-up tasks added to ROADMAP: T-1a
 - Needs Ruky to test on a machine?: no
+
+### SL-1 — Small lettering traced from a picture
+- Date / agent: 2026-12-27 / Claude Code (project thread "Fix badly sewn small lettering")
+- Branch / PR: `claude/project-thread-jwkslo` / PR #100
+- Status: done
+- What changed: see SL-1 in ROADMAP. The planner's new rules are behind `art=True`, used by `art_columns.plan_shape` only; a shape that fails with them is planned the old way, so none that passed before fails now.
+- How it was verified: "Rowing Club" from the A-1 picture through the engine, `artwork check` 2.9 before, 10.0 after; three fonts of traced 6 mm text, the SUMMIT logo and three bold fonts at 12-20 mm looked at before and after (`docs/evidence/SL-1`). tests/test_small_lettering_art.py.
+- Lessons / gotchas for future agents: lesson 52.
+- Follow-up tasks added to ROADMAP: SL-1a
+- Needs Ruky to test on a machine?: no

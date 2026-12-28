@@ -1216,7 +1216,7 @@ def plan_shapes(shapes: list[tuple[str, list]], one_column: bool = True,
         arrs = [np.asarray(c, float) for c in contours if len(c) >= 3]
         ov = (overrides or {}).get(label) or {}
         try:
-            sc = ac.plan_shape(i, arrs)
+            sc = _recut_thin_shape(i, arrs, ac.plan_shape(i, arrs))
         except Exception as exc:  # noqa: BLE001 - one unplannable shape falls back alone
             out.append(PlannedLetter(label, [], [[tuple(map(float, q)) for q in c] for c in arrs],
                                      False, {}, f"no column plan ({type(exc).__name__}: {str(exc)[:80]})"))
@@ -1267,9 +1267,38 @@ def plan_shapes(shapes: list[tuple[str, list]], one_column: bool = True,
     return out
 
 
+RECUT_MAX_PLANS = 40     # at most this many re-plans per shape
+
+
+def _recut_thin_shape(i, arrs, sc):
+    """A failed plan of a shape too thin to sew as a fill, planned again with its junctions cut the
+    other ways, one at a time (plan_text's junction search, for artwork). Such a shape is kept as
+    the satin that failed, and a traced bold serif "a" was sewn without its stem. The passing plan
+    that leaves the least bare and sews the least outside, or `sc` when none passes."""
+    from cli_anything_inkstitch.planner.autostrokes import letter_strokes
+
+    ac, _ = require_planner()
+    if sc.ok or sc.letter is None or not sc.letter.columns:
+        return sc
+    cols = _from_letter(sc.letter, False, {}).columns
+    if not cols or any(sorted(c.widths())[len(c.widths()) // 2] >= MIN_SATIN_MM for c in cols):
+        return sc
+    box = sc.letter.box
+    size = max(box[2] - box[0], box[3] - box[1])       # as plan_shape
+    options: list = []
+    letter_strokes(arrs, size, overlap_feet=True, art=True, options_out=options)
+    trials = [{(pi, jo): o} for pi, jo, n in options for o in _junction_options(n)]
+    found = [ac.plan_shape(i, arrs, strokes=letter_strokes(arrs, size, overlap_feet=True, art=True, choices=c))
+             for c in trials[:RECUT_MAX_PLANS]]
+    return min((f for f in found if f.ok),
+               key=lambda f: f.check["sewable_bare_mm2"] + f.check["outside_mm2"], default=sc)
+
+
 MIN_SATIN_MM = 0.8       # thinner, a satin sews as a thread line (small lettering keeps >= ~0.8 mm)
 THIN_WARN_MM = 0.75      # warn below this: 0.75-0.8 mm columns sew fine, so no noise for them
 HAIRLINE_RUN_MM = 12.0   # a thin column this long is a drawn line, which wants a running stitch
+HAIRLINE_COVER = 0.95    # ...if a line down its middle, 1.5 of its widths wide, covers this much of it: real
+                         # hairlines (arcs, waves, tapering swashes) 0.99 or more; serif letters 0.44-0.89
 
 
 def _centre_length(c: PlannedColumn) -> float:
@@ -1304,8 +1333,10 @@ def outline_width_mm(contours) -> float:
 def hairline_centre(contours, step_mm: float = 0.5) -> list[tuple[float, float]] | None:
     """The centre line of a thin single-ring sliver (a hairline arc): the outline split at its two
     farthest-apart points into two sides, each resampled by arc length, averaged. None for a shape
-    with holes or more than one ring (not a simple line)."""
+    with holes or more than one ring, and for one the line does not cover (HAIRLINE_COVER): a small
+    serif "w" is as thin and as long as a hairline, but its averaged line cut across the letter."""
     import numpy as np
+    from shapely.geometry import LineString
 
     rings = [c for c in contours if len(c) >= 3]
     if len(rings) != 1:
@@ -1331,6 +1362,10 @@ def hairline_centre(contours, step_mm: float = 0.5) -> list[tuple[float, float]]
     length = float(d[a, b])
     m = max(8, int(length / step_mm))
     mid = (resample(side1, m) + resample(side2, m)) / 2
+    g = glyph_polygon(contours)
+    drawn = LineString(mid).buffer(0.75 * outline_width_mm(contours))
+    if g is None or g.intersection(drawn).area < HAIRLINE_COVER * g.area:
+        return None
     return [tuple(map(float, q)) for q in mid]
 
 

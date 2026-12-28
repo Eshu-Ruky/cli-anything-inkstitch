@@ -143,13 +143,16 @@ def _hairline_run(lt, spec: dict):
     """A shape that is a long drawn line thinner than MIN_SATIN_MM (a hairline arc): its centre
     line (mm), to sew as a bean stitch. Whether or not a satin plan came out of it: a 0.4 mm satin
     is a thread line and a fill can't sew it at all (Thready 11/15: apply the answer to every
-    hairline). None otherwise; an override's stitch wins."""
+    hairline). A shape with a good satin plan at least SATIN_MIN_WIDTH_MM wide stays satin: a thin
+    letter is satin like the letters beside it. None otherwise; an override's stitch wins."""
+    from cli_anything_inkstitch.limits import SATIN_MIN_WIDTH_MM
     from cli_anything_inkstitch.trace import glyph_columns as gc
     if spec.get("stitch") in ("fill", "satin"):
         return None
     if lt.columns and not _thin_shape(lt):
         return None
-    if gc.outline_width_mm(lt.contours) >= gc.MIN_SATIN_MM:
+    width = gc.outline_width_mm(lt.contours)
+    if width >= gc.MIN_SATIN_MM or (lt.ok and lt.columns and width >= SATIN_MIN_WIDTH_MM):
         return None
     line = gc.hairline_centre(lt.contours)
     if not line:
