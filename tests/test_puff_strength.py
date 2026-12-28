@@ -149,6 +149,7 @@ class TestEngine:
 def test_a_spiked_end_is_trimmed():
     """The B's upper bowl ended on a 21.6 mm rung; the stroke is 5.9 mm wide."""
     from cli_anything_inkstitch.trace import glyph_columns as gc
-    b = gc.plan_text(FONT, "B", 25)[0]
+    from test_ball_dots import _uncorrected
+    b = gc.trim_spiked_ends(_uncorrected(FONT, "B", 25))      # plan_text picks a plan without the spike
     assert b.check["spikes_trimmed"] and max(max(c.widths()) for c in b.columns) < 12
     assert gc.trim_spiked_ends(b).check == b.check                # nothing left to trim

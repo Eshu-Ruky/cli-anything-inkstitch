@@ -56,7 +56,7 @@ class TestSearch:
         assert _cols(a) == _cols(b)
         assert "junction_choices" not in b.check
 
-    @pytest.mark.parametrize("ch,h,n", [("F", 6.0, 3), ("Q", 20.0, 2), ("E", 20.0, 4)])
+    @pytest.mark.parametrize("ch,h,n", [("F", 6.0, 3), ("Q", 20.0, 2), ("B", 8.0, 5)])
     def test_stacked_letters_are_re_cut(self, ch, h, n):
         from cli_anything_inkstitch.trace.glyph_columns import STACKED_SHARE_MAX, _search_gate
         old, new = _plan(ch, h, search=False), _plan(ch, h)

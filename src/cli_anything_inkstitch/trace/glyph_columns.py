@@ -311,7 +311,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     # after an "x"). Planning the same input every time makes a letter's plan
     # independent of where it sits, so each character is planned once (AU-6).
     glyphs = {ch: native for ch, _moved, _box, native, _x in raw}
-    plans = _plan_glyphs(glyphs, height_mm, spacing, ac, col, search_junctions)
+    own: dict = {}
+    plans = _plan_glyphs(glyphs, height_mm, spacing, ac, col, search_junctions, own)
 
     def finish(ch, planned, thin=False):
         native, nbox = glyphs[ch], _ink_box(glyphs[ch])
@@ -324,6 +325,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
             planned = clamp_letter_pinches(planned)
         if planned.ok:
             planned = trim_spiked_ends(planned)
+        if planned.ok:
+            planned = close_heavy_wedges(planned)
         if ball_dots and planned.ok:
             planned = dot_ball_columns(planned)
         return drop_slivers(planned)
@@ -331,6 +334,10 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
         if isinstance(planned, str):
             continue
         plans[ch] = finish(ch, planned)
+        if ch in own:                      # the finishing steps may mend the letter's own plan as well
+            first = finish(ch, own[ch])
+            if first.ok and not (plans[ch].ok and _clearly_better(plans[ch], first)):
+                plans[ch] = first
     if search_junctions:
         _recut_crossed(plans, glyphs, height_mm, spacing, ac, col, finish)
     if thin_parts:
@@ -389,10 +396,12 @@ def _lay_out(font_path, text: str, height_mm: float, gap: float, col) -> list[tu
     return raw
 
 
-def _plan_glyphs(glyphs: dict, height_mm: float, spacing: float, ac, col, search: bool) -> dict:
+def _plan_glyphs(glyphs: dict, height_mm: float, spacing: float, ac, col, search: bool,
+                 own: dict | None = None) -> dict:
     """{character: its plan, or why the planner could not make one}. The letters that fail as
     planned go through the junction search, which takes most of a line's time (up to
-    SEARCH_MAX_PLANS plans a letter), several letters at once."""
+    SEARCH_MAX_PLANS plans a letter), several letters at once. own: filled
+    with the first plan of each heavy letter that passed but was given another (_heavy_plan)."""
     plans: dict = {}
     failed = []
     for ch, native in glyphs.items():
@@ -403,11 +412,16 @@ def _plan_glyphs(glyphs: dict, height_mm: float, spacing: float, ac, col, search
         except Exception as exc:  # noqa: BLE001 - one unplannable glyph falls back alone
             plans[ch] = f"{type(exc).__name__}: {str(exc)[:80]}"
             continue
-        plans[ch] = flag_stacked(_from_letter(lt, bool(check["ok"]), check))
-        if search and not plans[ch].ok and options:
-            failed.append((native, ch, height_mm, spacing, options))
+        plans[ch] = first = flag_stacked(_from_letter(lt, bool(check["ok"]), check))
+        if _heavy(plans[ch]):
+            plans[ch] = _heavy_plan(first, native, ch, height_mm, spacing, ac, col)
+            if own is not None and first.ok and plans[ch] is not first:
+                own[ch] = first
+        if search and not first.ok and options:
+            failed.append((native, ch, height_mm, spacing, options, _heavy(first) and not plans[ch].ok))
     for (_native, ch, *_rest), found in zip(failed, _in_processes(_search_glyph, failed)):
-        plans[ch] = found or plans[ch]
+        if found and not (plans[ch].ok and _clearly_better(plans[ch], found)):
+            plans[ch] = found
     return plans
 
 
@@ -442,10 +456,24 @@ def _recut_crossed(plans: dict, glyphs: dict, height_mm: float, spacing: float, 
             plans[ch] = new
 
 
-def _search_glyph(native, char, height_mm, spacing, options) -> PlannedLetter | None:
+def _search_glyph(native, char, height_mm, spacing, options, heavy=False) -> PlannedLetter | None:
     """_search_junctions for a worker process, which imports the planner itself."""
     ac, col = require_planner()
-    return _search_junctions(native, _ink_box(native), char, height_mm, spacing, ac, col, options)
+    best, cost = None, float("inf")
+    for bends in (False, True) if heavy else (False,):
+        found = _search_junctions(native, _ink_box(native), char, height_mm, spacing, ac, col, options, bends=bends)
+        if not found or not heavy:
+            best = best or found
+            continue
+        got = _heavy_cost(found)
+        if got >= HEAVY_GAIN_MM2:
+            joined = flag_stacked(close_heavy_wedges(unstack_heavy(found)))
+            found, got = (joined, _heavy_cost(joined)) if joined.ok else (found, got)
+        if best is None or got <= min(HEAVY_GAIN * cost, cost - HEAVY_GAIN_MM2):
+            best, cost = found, got
+        if cost < HEAVY_GAIN_MM2:
+            break
+    return best
 
 
 def _in_processes(fn, tasks: list[tuple]) -> list:
@@ -469,7 +497,7 @@ def _in_processes(fn, tasks: list[tuple]) -> list:
 
 
 def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, options_out=None, seen=None,
-                thin=False):
+                thin=False, v_feet=True, bends=False):
     """One glyph's columns and flat check, in its own font frame (plan_text's steps per letter,
     mirroring art_columns.text_columns: letter_strokes -> tuck_order -> letter_columns (flat,
     tucked) -> trim_tips -> flat_check). choices: junction cuts other than the planner's own rule
@@ -479,7 +507,7 @@ def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, o
     from cli_anything_inkstitch.planner.autostrokes import letter_strokes
 
     strokes = letter_strokes(native, height_mm, overlap_feet=True, choices=choices, options_out=options_out,
-                             art=thin)
+                             art=thin, v_feet=v_feet, outline_bends=bends)
     if seen is not None:
         key = tuple((tuple((float(u), float(v)) for u, v in s.path), s.smooth, s.closed, s.start_cut, s.end_cut)
                     for s in strokes)
@@ -492,7 +520,24 @@ def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, o
     trim = _trim_thin if thin else ac.trim_tips
     lt = col.Letter(char, [trim(c) for c in cols], native, nbox,
                     strokes, butt_overlap=col.BUTT_OVERLAP_MM)
-    return lt, ac.flat_check(lt)
+    check = ac.flat_check(lt)
+    if bends and not check["ok"]:
+        # A heavy bowl round a small counter keeps few pairs (its stitches would cross at the counter),
+        # and rails drawn straight between them cut the bowl's outside off: laid on the outline there.
+        lt2 = col.Letter(char, [_on_outline(c, native, col) for c in lt.columns], native, nbox,
+                         strokes, butt_overlap=col.BUTT_OVERLAP_MM)
+        check2 = ac.flat_check(lt2)
+        if check2["ok"]:
+            return lt2, check2
+    return lt, check
+
+
+def _on_outline(c, native, col):
+    pairs = [(tuple(map(float, a)), tuple(map(float, b))) for a, b in c.pairs]
+    on = follow_outline(pairs, native)
+    if c.closed or len(on) == len(pairs):
+        return c
+    return col.Column(pairs=on, curve=[False] * len(on), closed=False)
 
 
 def _trim_thin(c):
@@ -532,7 +577,9 @@ def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned,
 
     choices = planned.check.get("junction_choices")
     choices = {tuple(map(int, k.split(":"))): tuple(v) for k, v in choices.items()} if choices else None
-    lt, _chk = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, thin=thin)
+    lt, _chk = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, thin=thin,
+                           v_feet=planned.check.get("v_feet", True),
+                           bends=planned.check.get("outline_bends", False))
     if len(lt.columns) < 2 or len(lt.strokes) != len(lt.columns):
         return None
     cols = [[(tuple(map(float, a)), tuple(map(float, b))) for a, b in c.pairs] for c in lt.columns]
@@ -1142,7 +1189,7 @@ def _junction_options(n_ends: int) -> list[tuple]:
     return pairs + ([("none",)] if n_ends >= 2 else [])
 
 
-def _search_junctions(native, nbox, char, height_mm, spacing, ac, col, options) -> PlannedLetter | None:
+def _search_junctions(native, nbox, char, height_mm, spacing, ac, col, options, bends=False) -> PlannedLetter | None:
     import itertools
 
     keys = [(pi, jo) for pi, jo, _n in options]
@@ -1155,7 +1202,8 @@ def _search_junctions(native, nbox, char, height_mm, spacing, ac, col, options) 
     seen: set = set()       # about a quarter of the cuts come to the same strokes as an earlier one
     for choices in trials[:SEARCH_MAX_PLANS]:
         try:
-            plan = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, seen=seen)
+            plan = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, seen=seen,
+                               bends=bends)
         except Exception:  # noqa: BLE001 - a cut the planner can't carry through is no candidate
             continue
         if plan is None:
@@ -1172,6 +1220,7 @@ def _search_junctions(native, nbox, char, height_mm, spacing, ac, col, options) 
         planned.check["search_quality"] = q
         score = check["overlap_mm2"]
         if best is None or score < best[0] - 1e-9:
+            planned.check["outline_bends"] = bends
             planned.check["junction_choices"] = {f"{k[0]}:{k[1]}": list(v) for k, v in choices.items()}
             best = (score, planned)
     return None if best is None else best[1]
@@ -1267,6 +1316,112 @@ def flag_stacked(planned: PlannedLetter, max_share: float = STACKED_SHARE_MAX) -
         planned.error = (f"column {worst['column']} lies {worst['share']:.0%} on top of column "
                          f"{worst['under']} ({worst['overlap_mm2']} mm2): sewn, the two cross")
     return planned
+
+
+# Heavy lettering's joins. Two broad legs that both run on into a foot (an Archivo Black "W": 60 mm2
+# sewn twice) or one that stops short of it (its "V": 10 mm2 bare) are lost in the allowances above,
+# which scale with the width; on foam the first is cut through twice and the second shows foam. From
+# HEAVY_MM wide, letters get the joins artwork gets (trace/joins.py). Narrower ones keep the plan the
+# allowances were measured on.
+HEAVY_MM = 3.0            # the median width of a letter's widest column (puff's own lower limit)
+COVERED_SHARE = 0.9       # a column with this much of it under the others is left out...
+COVERED_BARE_MM2 = 2.0    # ...if that bares no more than this
+HEAVY_GAIN = 0.8          # another plan replaces a letter's own at this share of its cost (_heavy_cost)...
+HEAVY_GAIN_MM2 = 1.0      # ...and this much less
+
+
+def _heavy(planned: PlannedLetter) -> bool:
+    import statistics
+
+    return len(planned.columns) > 1 and max(statistics.median(c.widths()) for c in planned.columns) >= HEAVY_MM
+
+
+def _better_joins(planned: PlannedLetter, cols, bare_tol: float = 0.15) -> PlannedLetter:
+    """planned with cols, unless they leave more bare or sew more crossings (satin_sim) than its own."""
+    from cli_anything_inkstitch.trace import joins, satin_sim
+
+    outline = joins._outline(planned.contours)
+    if outline is None or joins._bare(outline, cols) > joins._bare(outline, planned.columns) + bare_tol:
+        return planned
+    if sum(map(satin_sim.column_crossings, cols)) > sum(map(satin_sim.column_crossings, planned.columns)):
+        return planned
+    return replace(planned, columns=list(cols))
+
+
+def _heavy_cost(planned: PlannedLetter) -> float:
+    """What is wrong with a heavy letter's plan, in mm2: bare fabric, and a fifth of what is sewn twice."""
+    from cli_anything_inkstitch.trace import joins
+
+    outline = joins._outline(planned.contours)
+    if outline is None:
+        return 0.0
+    shapes = [column_shape(c) for c in planned.columns]
+    twice = sum(a.intersection(b).area for i, a in enumerate(shapes) for b in shapes[i + 1:])
+    return joins._bare(outline, planned.columns) + 0.2 * twice
+
+
+def _clearly_better(new: PlannedLetter, old: PlannedLetter) -> bool:
+    """HEAVY_GAIN of the cost and HEAVY_GAIN_MM2 less, or no more of it in fewer pieces."""
+    got, cost = _heavy_cost(new), _heavy_cost(old)
+    return (got <= min(HEAVY_GAIN * cost, cost - HEAVY_GAIN_MM2)
+            or (got <= cost and len(new.columns) < len(old.columns)))
+
+
+def _heavy_plan(planned, native, char, height_mm, spacing, ac, col) -> PlannedLetter:
+    """A heavy letter's best plan: its own, or one that reads its bends off the outline (_bend_kind),
+    or that with one leg of each V foot butted against the other. Its own stays unless another is
+    clearly better (_clearly_better), which one as good in fewer pieces is (a "J" cut in two at its round
+    bowl left foam at the cut)."""
+    def candidates():
+        yield planned
+        for v_feet, bends in ((True, True), (False, False), (False, True)):
+            if best.ok and cost < HEAVY_GAIN_MM2 and not (v_feet and bends):
+                return
+            try:
+                lt, check = _plan_glyph(native, _ink_box(native), char, height_mm, spacing, ac, col,
+                                        v_feet=v_feet, bends=bends)
+            except Exception:  # noqa: BLE001 - a plan the planner can't carry through is no candidate
+                continue
+            yield _from_letter(lt, bool(check["ok"]), {**check, "v_feet": v_feet, "outline_bends": bends})
+
+    best, cost = planned, _heavy_cost(planned) if planned.ok else float("inf")
+    for alt in candidates():
+        alt = flag_stacked(close_heavy_wedges(unstack_heavy(alt)))
+        if not alt.ok or plan_quality(alt)["self_crossed"] > SEARCH_SELF_CROSSED:
+            continue
+        if not best.ok or _clearly_better(alt, best):
+            best, cost = alt, _heavy_cost(alt)
+    return best
+
+
+def unstack_heavy(planned: PlannedLetter) -> PlannedLetter:
+    """A heavy letter's columns without the layers sewn twice: one that lies under the others is left
+    out (an "8"'s waist between two bowls that already meet), a deep overlap is cut back."""
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.trace import joins
+
+    if not planned.ok or not _heavy(planned):
+        return planned
+    shapes = [column_shape(c) for c in planned.columns]
+    for k in sorted(range(len(shapes)), key=lambda k: shapes[k].area):
+        rest = unary_union([s for j, s in enumerate(shapes) if j != k])
+        bared = shapes[k].difference(rest).area
+        if len(shapes) > 2 and bared <= min(COVERED_BARE_MM2, (1 - COVERED_SHARE) * shapes[k].area):
+            planned = _better_joins(planned, [c for j, c in enumerate(planned.columns) if j != k], COVERED_BARE_MM2)
+            break
+    trial = joins.trim_overlaps(replace(planned, columns=list(planned.columns), check={}))
+    return _better_joins(planned, trial.columns)
+
+
+def close_heavy_wedges(planned: PlannedLetter) -> PlannedLetter:
+    """A heavy letter with the bare wedges between its columns closed (joins.close_wedges)."""
+    from cli_anything_inkstitch.trace import joins
+
+    if not _heavy(planned) or _heavy_cost(planned) < HEAVY_GAIN_MM2:
+        return planned
+    trial = joins.close_wedges(replace(planned, columns=list(planned.columns), check={}))
+    return _better_joins(planned, trial.columns)
 
 
 def _plan_merged(letters, ac) -> list[PlannedLetter]:
@@ -2166,6 +2321,18 @@ def _head_turn_tilt(pairs, within_mm: float = 3.0) -> float:
     return worst
 
 
+EASE_RESHAPED_MM2 = 2.0   # more ink moved than this by easing an end is a bend cut off (four fonts, 160 letters:
+                          # chords along the rails move up to 1.2, a cut bend 23)
+
+
+def _reshaped_mm2(before, after) -> float:
+    """How much of the column's area an end's new pairs move. Rungs cast at one slowly turning angle
+    miss the outside of a bend within the eased run: an Anton "C"'s round foot was sewn as a point."""
+    def shape(pairs):
+        return column_shape(PlannedColumn(left=[p[0] for p in pairs], right=[p[1] for p in pairs]))
+    return shape(before).symmetric_difference(shape(after)).area
+
+
 def ease_letter_ends(planned: PlannedLetter, ease_mm: float = END_EASE_MM,
                      keep_mm: float | None = None, end_style: str = "ease",
                      tucked: bool = True) -> PlannedLetter:
@@ -2235,7 +2402,8 @@ def ease_letter_ends(planned: PlannedLetter, ease_mm: float = END_EASE_MM,
                 return head is not None and not (
                     _head_turn_tilt(head) >= _head_turn_tilt(work)
                     or _crossed(head) > _crossed(work)
-                    or len(cc.fans(head)) > len(cc.fans(work)))
+                    or len(cc.fans(head)) > len(cc.fans(work))
+                    or _reshaped_mm2(work, head) > EASE_RESHAPED_MM2)
             eased_head = ease_end(work, ease_mm, hold_mm=hold, min_tilt_deg=min_tilt)
             if hold and not _better(eased_head):
                 # holding the slant would fan or cross the stitches (a steep cut on a narrow

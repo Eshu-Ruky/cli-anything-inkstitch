@@ -39,6 +39,15 @@ def _fan_column(r=2.0, n=16):
                             right=[(r * math.cos(a), r * math.sin(a)) for a in rim])
 
 
+def _uncorrected(font, ch, height_mm):
+    """The planner's own plan: before plan_text picks a heavy letter's better one."""
+    ac, col = gc.require_planner()
+    native = gc._lay_out(gc.with_cap_height(font), ch, height_mm, 0, col)[0][3]
+    spacing = min(col.DEFAULT_SPACING_MM, max(ac.MIN_SPACING_MM, 0.075 * height_mm))
+    lt, check = gc._plan_glyph(native, gc._ink_box(native), ch, height_mm, spacing, ac, col)
+    return gc._from_letter(lt, bool(check["ok"]), check)
+
+
 class TestBallDot:
     def test_fan_disc_becomes_parallel_stitches(self):
         c = _fan_column()
@@ -54,7 +63,7 @@ class TestBallDot:
         font = find_font("DejaVuSans-Bold.ttf")
         if font is None:
             pytest.skip("DejaVu Sans Bold not installed")
-        (lt,) = gc.plan_text(str(font), "s", 15.0, ball_dots=False)
+        lt = _uncorrected(str(font), "s", 15.0)
         spine = max(lt.columns, key=gc._fan_share)
         assert gc._fan_share(spine) >= gc.BALL_FAN_SHARE
         assert gc.ball_dot(spine) is None
