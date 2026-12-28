@@ -572,3 +572,8 @@ the reference designs (`docs/evidence/P7-9/`):
     on a slanted end the holes along the edge lie further apart than the setting. Over foam, an
     overlap that flat satin hides flattens the raise: cut a covered tail back to 0.8 mm. A fill's row
     ends must land beside the border's inner holes (0.5 mm under), not mid-border, or they perforate it.
+55. **A coverage check that leaves out thin parts cannot see them go missing** (SL-1a): the letter plan
+    was scored on the part of the glyph at least 0.4 mm wide, and it cut off exactly what is thinner,
+    so light serif letters lost feet, joins and whole arms and still passed. Pull compensation makes
+    a 0.25 mm bar sew about 0.65 mm wide, so sew it. Measure bare pieces by their length on the whole
+    outline, and read a line of text as sewn: "quick" had come out as "quich".

@@ -177,8 +177,9 @@ class TestMicro:
     def test_serif_pieces_dropped(self):
         from cli_anything_inkstitch.trace import glyph_columns as gc
         from cli_anything_inkstitch.trace.joins import BARE_TOL_MM2, _bare, _outline
-        (keep,) = gc.plan_text(str(LORA), "m", 8.0, drop_micro=False)
-        (lt,) = gc.plan_text(str(LORA), "m", 8.0)
+        # thin_parts (SL-1a) sews two of the three feet again as whole bars: off, to test this rule alone
+        (keep,) = gc.plan_text(str(LORA), "m", 8.0, drop_micro=False, thin_parts=False)
+        (lt,) = gc.plan_text(str(LORA), "m", 8.0, thin_parts=False)
         short = [c for c in keep.columns if not c.closed and gc._centre_length(c) < gc.MICRO_MM]
         assert len(short) == 3 and lt.ok
         assert len(lt.columns) == len(keep.columns) - 3
@@ -206,9 +207,11 @@ class TestMicro:
         assert row["m"]["micro"] == 0
 
     @needs_engine
-    def test_engine_sews_three_knots_fewer(self, tmp_path):
+    def test_engine_sews_three_knots_fewer(self, tmp_path, monkeypatch):
         """Each serif piece was 15 stitches inside about 1 x 0.6 mm (a knot); the rest is unchanged."""
         from cli_anything_inkstitch.trace import glyph_columns as gc
+        from cli_anything_inkstitch.trace import thin_parts
+        monkeypatch.setattr(thin_parts, "complete", lambda planned, *_a: planned)    # as in the test above
         real = gc.drop_micro_columns
         gc.drop_micro_columns = lambda p: p
         try:
