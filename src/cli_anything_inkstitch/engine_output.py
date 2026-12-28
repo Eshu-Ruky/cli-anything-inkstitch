@@ -54,11 +54,19 @@ class EngineOutputError(BinaryError):
 
 
 def engine_message(stderr: str | bytes | None, limit: int = 500) -> str:
-    """The engine's stderr as one readable line (errormsg text), or ''."""
+    """The engine's stderr as one readable line (errormsg text), or ''. For a crash (reader:
+    lib/exceptions.py format_uncaught_exception, half a page of bug-report help, then the traceback)
+    it is the exception and where it was raised: cut at `limit` from the front, the help hid both
+    (P1-19: two CI failures that never named their cause)."""
     if isinstance(stderr, bytes):
         stderr = stderr.decode("utf-8", "replace")
-    text = " ".join(line.strip() for line in (stderr or "").splitlines() if line.strip())
-    return text[:limit]
+    lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
+    starts = [k for k, line in enumerate(lines) if line.startswith("Traceback (most recent call last)")]
+    if starts:
+        trace = lines[starts[-1]:]
+        where = [line for line in trace if line.startswith("File ")]
+        return f"Ink/Stitch crashed: {trace[-1]}{f' ({where[-1]})' if where else ''}"[:limit]
+    return " ".join(lines)[:limit]
 
 
 def writable_formats() -> list[dict]:
