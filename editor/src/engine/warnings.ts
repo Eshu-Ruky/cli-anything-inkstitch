@@ -149,8 +149,8 @@ export function checkWarnings(project: Project, plan: StitchPlan): Warning[] {
   project.objects.forEach((o, index) => {
     const st = plan.objectStats[index];
     if (!st || !o.visible || o.geometry.kind === 'stitches') return;
-    // Hand stitch crosses its gaps in tiny stitches on purpose.
-    if (o.type === 'run' && o.params.runStyle === 'hand') return;
+    // Hand stitch crosses its gaps in tiny stitches on purpose, and a cutting needle has no thread to break.
+    if (o.type === 'run' && (o.params.runStyle === 'hand' || o.params.runStyle === 'cut')) return;
     let count = 0;
     let run = 0;
     for (let i = st.start + 1; i < st.end; i++) {

@@ -1,12 +1,15 @@
 import type { Pt, StitchObject } from '../model/types';
 import { areaOfAreas, booleanAreas, offsetAreas } from './clip';
 import { areasOf, type Area } from './geom';
+import { OPEN_PATTERNS } from './patterns';
 
 /** Lower layers keep this much (0.1 mm) under the edge of what covers them, so no gaps show. */
 export const HIDDEN_OVERLAP = 10;
 
-const covers = (o: StitchObject) => o.visible && o.geometry.kind !== 'stitches' && o.type !== 'run' && o.type !== 'applique';
-const cuttable = (o: StitchObject) => o.visible && (o.type === 'tatami' || o.type === 'contour') && !o.text;
+/** Fabric (and what is sewn under it) shows between the lines of these. */
+const isOpen = (o: StitchObject) => o.type === 'tatami' && (!!o.params.trapunto || OPEN_PATTERNS.includes(o.params.fillPattern ?? 'rows'));
+const covers = (o: StitchObject) => !isOpen(o) && o.visible && o.geometry.kind !== 'stitches' && o.type !== 'run' && o.type !== 'applique';
+const cuttable = (o: StitchObject) => o.visible && (o.type === 'tatami' || o.type === 'contour') && !o.text && o.params.fillPattern !== 'ripple';
 
 /**
  * Remove the parts of fills that later objects sew over (they would be hidden and only add

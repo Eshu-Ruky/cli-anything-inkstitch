@@ -23,12 +23,12 @@ export type Geometry =
   /** Raw stitches from an opened stitch file: flat [x, y, cmd, x, y, cmd, …]. */
   | { kind: 'stitches'; data: number[] };
 
-export type FillPattern = 'rows' | 'radial' | 'spiral' | 'circles' | 'net' | 'zigzag-net' | 'cross' | 'lines' | 'motif' | 'stipple' | 'echo' | 'x-stitch' | 'tartan' | 'hexagon';
+export type FillPattern = 'rows' | 'radial' | 'spiral' | 'circles' | 'net' | 'zigzag-net' | 'cross' | 'lines' | 'motif' | 'stipple' | 'echo' | 'x-stitch' | 'tartan' | 'hexagon' | 'ripple' | 'knots';
 
 /** Tatami textures: needle points shifted row by row so they line up into a pattern (program split). */
 export type FillTexture = 'none' | 'zigzag' | 'swell' | 'steps' | 'herringbone' | 'diamond' | 'basket' | 'scales';
 
-export type RunStyle = 'single' | 'triple' | 'back' | 'hand' | 'stem' | 'chain' | 'candlewick' | 'e' | 'v' | 'motif' | 'couch' | 'rope2' | 'rope3';
+export type RunStyle = 'single' | 'triple' | 'back' | 'hand' | 'stem' | 'chain' | 'candlewick' | 'e' | 'v' | 'motif' | 'couch' | 'rope2' | 'rope3' | 'knot' | 'cut';
 
 export type StitchType = 'run' | 'satin' | 'tatami' | 'contour' | 'applique' | 'stitches';
 
@@ -63,7 +63,12 @@ export interface ObjectParams {
   fabricColor?: string;
   /** Appliqué: leave the edge uncovered where shapes sewn later lie over it (partial appliqué). */
   partialCover?: boolean;
-  /** Stipple layout seed (change for a different meander). */
+  /**
+   * Tatami with open rows that let the fabric show (trapunto): no underlay, and the thread goes
+   * from row to row round the edge instead of across the fabric.
+   */
+  trapunto?: boolean;
+  /** Stipple and scattered knots: layout seed (change for a different one). */
   seed?: number;
   /** Motif id for motif fills and motif runs. */
   motif?: string;
@@ -94,10 +99,15 @@ export interface ObjectParams {
   repeats?: number;
   /** Decorative run style (default: single, or triple when repeats = 3). */
   runStyle?: RunStyle;
-  /** Width of stem, chain, rope and E/V stitches, and candlewick knot size (0.1 mm). */
+  /** Width of stem, chain, rope and E/V stitches, and the size of candlewick and French knots (0.1 mm). */
   styleWidth?: number;
-  /** Candlewick knot spacing (0.1 mm). */
+  /** Candlewick and French knots along a line: distance from knot to knot (0.1 mm). */
   knotSpacing?: number;
+  /** Cut line: which cutwork needle this is, 1 to 4 (engine/cutwork.ts). It cuts only the directions it can. */
+  cutNeedle?: number;
+  /** Cut line: how many bridges to leave in each closed cut, and how wide they are (0.1 mm). */
+  cutBridges?: number;
+  cutBridge?: number;
   /** Satin density: spacing between satin stitches (0.1 mm). */
   density?: number;
   /** Satin width (0.1 mm) when the satin follows a single path/outline. */
@@ -228,6 +238,8 @@ export interface StitchObject {
   guide?: Pt[] | null;
   /** Tatami: lines carved into the fill (every row has a needle point on them, so they show as grooves). */
   carve?: Pt[][] | null;
+  /** Ripple fill: the point the rings close in on (default: the shape's middle). */
+  center?: Pt | null;
   /** Objects sharing a group id select and move together. */
   group?: string;
   /**

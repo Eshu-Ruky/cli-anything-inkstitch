@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { generatePlan } from '../engine/plan';
 import { LETTERING_FONTS, loadFont } from '../importers/lettering';
 import { patchEdge } from '../model/arrange';
+import { cutworkObjects } from '../model/cutwork';
 import { createProject } from '../model/project';
 import { createFromTemplate, TEMPLATES } from '../model/templates';
 import { CMD, type ObjectParams, type Project, type StitchObject, type StitchType } from '../model/types';
@@ -75,6 +76,18 @@ describe('design files for the engine', () => {
     );
     p.objects.splice(1, 0, ...patchEdge([p.objects[0]], 35, 't'));
     await expect(steady(p)).toMatchFileSnapshot(file('patch-stitches'));
+  });
+  it('open stitches: trapunto, ripple, French knots, cut lines', async () => {
+    const p = project(
+      ['tatami', square(-500, -600, 300), { trapunto: true }],
+      ['tatami', square(-100, -600, 300), { fillPattern: 'ripple' }],
+      ['tatami', square(-500, -200, 300), { fillPattern: 'knots' }],
+      ['run', { kind: 'polyline', points: [[-100, 0], [200, 0]] }, { runStyle: 'knot' }],
+    );
+    const cut = cutworkObjects([project(['tatami', square(-500, 200, 300)]).objects[0]], p.threads, 2);
+    p.objects.push(...cut.objects);
+    p.threads = cut.threads;
+    await expect(steady(p)).toMatchFileSnapshot(file('open-stitches'));
   });
 });
 

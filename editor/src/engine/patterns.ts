@@ -1,4 +1,6 @@
 import { clipLines, offsetAreas } from './clip';
+import { KNOT_SIZE, knotPoints, scatterKnots } from './knots';
+import { rippleLines } from './ripple';
 import { stippleLines } from './stipple';
 import { dist, lerp, pointInArea, rotate, type Area, type P } from './geom';
 import { motifFor, motifRows } from './motifs';
@@ -8,7 +10,7 @@ import type { FillPattern } from '../model/types';
 
 export type { FillPattern };
 /** Open patterns are lattices; the others cover the shape densely. */
-export const OPEN_PATTERNS: FillPattern[] = ['net', 'zigzag-net', 'cross', 'lines', 'motif', 'stipple', 'echo', 'x-stitch', 'tartan', 'hexagon'];
+export const OPEN_PATTERNS: FillPattern[] = ['net', 'zigzag-net', 'cross', 'lines', 'motif', 'stipple', 'echo', 'x-stitch', 'tartan', 'hexagon', 'ripple', 'knots'];
 /** Patterns that have a direction (the angle control applies). */
 export const ANGLED_PATTERNS: FillPattern[] = ['rows', 'net', 'zigzag-net', 'cross', 'lines', 'motif', 'tartan', 'hexagon'];
 
@@ -24,6 +26,12 @@ export interface PatternOptions {
   motifSize?: number;
   ownMotif?: { pts: [number, number][]; aspect: number };
   seed?: number;
+  /** Ripple: where the rings close in. */
+  center?: P | null;
+  /** Diameter of scattered knots (0.1 mm). */
+  knotSize?: number;
+  /** Trapunto: no stitches across the shape, not even short ones. */
+  edgeOnly?: boolean;
 }
 
 function bboxOf(areas: Area[]) {
@@ -106,7 +114,7 @@ export function honeycomb(cx: number, cy: number, r: number, size: number, angle
 }
 
 /** The pattern's lines over the shape's bounding circle (unclipped). */
-export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 'spacing' | 'angleDeg' | 'motif' | 'motifSize' | 'seed' | 'ownMotif'>): P[][] {
+export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 'spacing' | 'angleDeg' | 'motif' | 'motifSize' | 'seed' | 'ownMotif' | 'center' | 'knotSize'>): P[][] {
   const b = bboxOf(areas);
   const s = o.pattern === 'motif' ? Math.max(0, o.spacing) : Math.max(2, o.spacing);
   switch (o.pattern) {
@@ -165,6 +173,10 @@ export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 
       return stippleLines(areas, s, o.seed ?? 1);
     case 'echo':
       return echoLines(areas, s);
+    case 'ripple':
+      return rippleLines(areas, s, o.center);
+    case 'knots':
+      return scatterKnots(areas, o.knotSize ?? KNOT_SIZE, s, o.seed ?? 1).map((c) => knotPoints(c, o.knotSize ?? KNOT_SIZE));
     case 'x-stitch':
       return crossCells(areas, s).map(([x, y]) => [[x, y], [x + s, y + s], [x, y + s], [x + s, y]] as P[]);
     case 'motif':
@@ -180,7 +192,10 @@ export function patternLines(areas: Area[], o: Pick<PatternOptions, 'pattern' | 
  */
 export function patternFill(areas: Area[], o: PatternOptions): P[][] {
   if (o.pattern === 'x-stitch') return crossStitchFill(areas, Math.max(10, o.spacing), o.startNear ?? null);
-  const pieces = clipLines(patternLines(areas, o), areas).filter((l) => lineLength(l) >= 5);
+  // Knots are sewn one by one, exactly as they are.
+  if (o.pattern === 'knots') return patternLines(areas, o);
+  // The first ripple ring is the outline itself: a hair of room, so the clipping keeps it whole.
+  const pieces = clipLines(patternLines(areas, o), o.pattern === 'ripple' ? offsetAreas(areas, 1) : areas).filter((l) => lineLength(l) >= 5);
   const used = new Array(pieces.length).fill(false);
   const groups: P[][] = [];
   let group: P[] = [];
@@ -205,7 +220,7 @@ export function patternFill(areas: Area[], o: PatternOptions): P[][] {
     const line = rev ? [...pieces[best]].reverse() : pieces[best];
     const st = runStitches(line, false, o.pattern === 'motif' || o.pattern === 'stipple' ? Math.min(o.stitchLen, o.pattern === 'stipple' ? Math.max(8, o.spacing / 2.5) : 25) : o.stitchLen, null);
     // Long travel across an open pattern would show, so only short hops are stitched.
-    const maxTravel = OPEN_PATTERNS.includes(o.pattern) ? 25 : Math.max(30, o.spacing * 3);
+    const maxTravel = o.edgeOnly || o.pattern === 'ripple' ? 5 : OPEN_PATTERNS.includes(o.pattern) ? 25 : Math.max(30, o.spacing * 3);
     if (cur && group.length && (dist(cur, st[0]) > maxTravel || !inside(cur, st[0], areas))) {
       groups.push(group);
       group = [];

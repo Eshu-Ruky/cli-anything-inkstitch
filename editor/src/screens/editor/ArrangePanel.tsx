@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { IconButton, NumberInput, Select } from '../../components/ui';
+import { IconButton, NumberInput, Select, toast } from '../../components/ui';
 import { MAX_OBJECT_SIZE } from '../../engine/plan';
 import type { BackgroundKind, MirrorKind } from '../../model/arrange';
 import { objectsBounds } from '../../model/transform';
@@ -96,6 +96,7 @@ export function ArrangePanel({ readOnly }: { readOnly: boolean }) {
   const [echoes, setEchoes] = useState(3);
   const [echoGap, setEchoGap] = useState(40);
   const [edge, setEdge] = useState(35);
+  const [bridges, setBridges] = useState(0);
   const [bgKind, setBgKind] = useState<BackgroundKind>('stipple');
   const [bgMargin, setBgMargin] = useState(30);
   const [more, setMore] = useState(false);
@@ -203,6 +204,19 @@ export function ArrangePanel({ readOnly }: { readOnly: boolean }) {
           <span />
           <button type="button" className="btn small" title="A merrow (overlocked) edge around the outside of the selection" onClick={() => s.addPatchEdge(edge)}>
             Patch edge
+          </button>
+        </div>
+        <div className="copy-row">
+          <span className="prop-label">Cutwork</span>
+          <NumberInput label="Bridges in each cut" value={bridges} decimals={0} min={0} max={12} unit="×" onChange={(v) => setBridges(Math.round(v))} />
+          <span />
+          <button
+            type="button"
+            className="btn small"
+            title="The selection becomes cut lines for a set of four cutting needles; bridges hold the piece in place"
+            onClick={() => s.cutSelected(bridges) || toast('Select a shape or a line to cut along.', 'error')}
+          >
+            Cut lines
           </button>
         </div>
         <div className="copy-row">

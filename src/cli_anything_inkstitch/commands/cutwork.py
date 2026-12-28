@@ -143,13 +143,14 @@ def cutwork(ctx, project_path, ids_csv, needles, gaps, gap_mm, keep):
 
 def _needles_in(ctx, project_path, before: set) -> list[dict]:
     """What each needle cuts, read back from the lines the engine made
-    (inkstitch:cutwork_needle, lib/elements/stroke.py cutwork_needle)."""
+    (the needle is in the name `engine_tools` gives each line)."""
     from cli_anything_inkstitch.commands.motif import _load_tree, mm_per_local_unit, sp_len
     found: dict[str, dict] = {}
     for e in _by_id(_load_tree(ctx, project_path)).values():
-        n = get_inkstitch(e, "cutwork_needle")
-        if not n or e.get("id") in before:
+        m = re.match(r"cut_needle(\d+)_\d+$", e.get("id"))
+        if not m or e.get("id") in before:
             continue
+        n = m.group(1)
         rec = found.setdefault(n, {"needle": int(n), "color": paint(e, "stroke"), "lines": [],
                                    "length_mm": 0.0})
         rec["lines"].append(e.get("id"))

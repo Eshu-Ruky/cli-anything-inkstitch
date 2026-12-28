@@ -11,11 +11,13 @@ import { areasOf, pathsOf } from '../../engine/geom';
 import { objectsBounds, satinWidth } from '../../model/transform';
 import type { FillPattern, FillTexture, RunStyle, StitchObject, StitchType, UnderlayType } from '../../model/types';
 import { fmtLen, fromDisplay, toDisplay } from '../../model/units';
-import { FABRIC_ADVICE, FABRICS, getFabric, HOOPS, hoopLabel, MACHINES, UNDERLAY_OPTIONS } from '../../presets';
+import { FABRIC_ADVICE, FABRICS, getFabric, HOOPS, LONG_HOOPS, hoopLabel, MACHINES, UNDERLAY_OPTIONS } from '../../presets';
 import { MotifGrid } from '../../components/MotifGrid';
 import { motifFor } from '../../engine/motifs';
 import { ThreadPicker } from '../../components/ThreadPicker';
 import { LenRow } from './PanelRows';
+import { KNOT_MAX, KNOT_MIN } from '../../engine/knots';
+import { isCut } from '../../model/cutwork';
 import type { ShapeKind } from './drawTools';
 import { ShadowTool } from './ShadowTool';
 import { gridSizes } from './snap';
@@ -61,11 +63,12 @@ export function ToolOptions() {
           { value: 'ellipse', label: 'Ellipse' },
           { value: 'eyelet', label: 'Eyelet' },
           { value: 'buttonhole', label: 'Buttonhole' },
+          { value: 'knot', label: 'French knot' },
         ]}
       />
-      {(shapeKind === 'eyelet' || shapeKind === 'buttonhole') && (
+      {(shapeKind === 'eyelet' || shapeKind === 'buttonhole' || shapeKind === 'knot') && (
         <p className="prop-hint">
-          {shapeKind === 'eyelet' ? 'Drag a box: a satin ring round a hole. Cut the hole open after sewing.' : 'Drag a box as long as the button: two satin bars and a bar tack at each end. Cut the slit open after sewing.'}
+          {shapeKind === 'knot' ? 'Click to put a knot there, or drag a box for a bigger or smaller one. For a row of knots, draw a line and pick French knots as its style.' : shapeKind === 'eyelet' ? 'Drag a box: a satin ring round a hole. Cut the hole open after sewing.' : 'Drag a box as long as the button: two satin bars and a bar tack at each end. Cut the slit open after sewing.'}
         </p>
       )}
     </section>
@@ -195,6 +198,8 @@ const FILL_PATTERNS: { value: FillPattern; label: string }[] = [
   { value: 'x-stitch', label: 'Cross stitch' },
   { value: 'tartan', label: 'Tartan (plaid stripes)' },
   { value: 'hexagon', label: 'Honeycomb' },
+  { value: 'ripple', label: 'Ripple' },
+  { value: 'knots', label: 'French knots' },
 ];
 
 const RUN_STYLES: { value: RunStyle; label: string }[] = [
@@ -211,7 +216,10 @@ const RUN_STYLES: { value: RunStyle; label: string }[] = [
   { value: 'couch', label: 'Couching (over a cord)' },
   { value: 'rope2', label: 'Rope, 2 strands' },
   { value: 'rope3', label: 'Rope, 3 strands' },
+  { value: 'knot', label: 'French knots' },
 ];
+/** Only cut lines have this one: they are made with Cut lines, one for each needle. */
+const CUT_STYLE: { value: RunStyle; label: string } = { value: 'cut', label: 'Cut line' };
 
 type SatinStyle = NonNullable<StitchObject['params']['satinStyle']>;
 
@@ -350,9 +358,10 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
             <label htmlFor="pattern" className="prop-label">
               Pattern
             </label>
-            <div className={r.fillPattern === 'stipple' || r.fillPattern === 'tartan' ? 'select-with-btn' : undefined}>
+            <div className={r.fillPattern === 'stipple' || r.fillPattern === 'tartan' || r.fillPattern === 'knots' ? 'select-with-btn' : undefined}>
               <Select<FillPattern> id="pattern" value={r.fillPattern} options={FILL_PATTERNS} onChange={(v) => s.setParams(ids, { fillPattern: v })} />
               {r.fillPattern === 'stipple' && <IconButton icon="rotate" label="New meander" onClick={() => s.setParams(ids, { seed: r.seed + 1 })} />}
+              {r.fillPattern === 'knots' && <IconButton icon="rotate" label="Scatter the knots another way" onClick={() => s.setParams(ids, { seed: r.seed + 1 })} />}
               {r.fillPattern === 'tartan' && (
                 <IconButton icon="rotate" label="Other stripes (for a copy in another color, so the colors weave a plaid)" onClick={() => s.setParams(ids, { seed: (r.seed % 3) + 1 })} />
               )}
@@ -399,11 +408,15 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
               ) : r.fillPattern === 'x-stitch' ? (
                 <LenRow label="Cell size" name="Cross stitch cell size" value={r.patternSpacing} min={10} max={80} step={1} units={units} onChange={(v) => s.setParams(ids, { patternSpacing: v }, 'patternSpacing')} />
               ) : OPEN_PATTERNS.includes(r.fillPattern) ? (
-                <LenRow label="Spacing" name="Pattern spacing" value={r.patternSpacing} min={10} max={100} step={1} units={units} onChange={(v) => s.setParams(ids, { patternSpacing: v }, 'patternSpacing')} />
+                <LenRow label="Spacing" name="Pattern spacing" value={r.patternSpacing} min={10} max={r.fillPattern === 'knots' ? 200 : 100} step={1} units={units} onChange={(v) => s.setParams(ids, { patternSpacing: v }, 'patternSpacing')} />
               ) : (
-                <LenRow label="Density" name="Row spacing" value={r.rowSpacing} min={2} max={10} step={0.5} units={units} onChange={(v) => s.setParams(ids, { rowSpacing: v }, 'rowSpacing')} />
+                <LenRow label={r.trapunto ? 'Row gap' : 'Density'} name="Row spacing" value={r.rowSpacing} min={r.trapunto ? 10 : 2} max={r.trapunto ? 60 : 10} step={r.trapunto ? 1 : 0.5} units={units} onChange={(v) => s.setParams(ids, { rowSpacing: v }, 'rowSpacing')} />
               )}
-              <LenRow label="Stitch length" name="Stitch length" value={r.stitchLength} min={10} max={70} step={1} units={units} onChange={(v) => s.setParams(ids, { stitchLength: v }, 'stitchLength')} />
+              {r.fillPattern === 'knots' ? (
+                <LenRow label="Knot size" name="Knot size" value={r.styleWidth} min={KNOT_MIN} max={KNOT_MAX} step={1} units={units} onChange={(v) => s.setParams(ids, { styleWidth: v }, 'styleWidth')} />
+              ) : (
+                <LenRow label="Stitch length" name="Stitch length" value={r.stitchLength} min={10} max={70} step={1} units={units} onChange={(v) => s.setParams(ids, { stitchLength: v }, 'stitchLength')} />
+              )}
             </>
           )}
           {o.type === 'contour' && (
@@ -412,7 +425,7 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
               <LenRow label="Stitch length" name="Stitch length" value={r.stitchLength} min={10} max={70} step={1} units={units} onChange={(v) => s.setParams(ids, { stitchLength: v }, 'stitchLength')} />
             </>
           )}
-          {o.type === 'run' && (
+          {o.type === 'run' && r.runStyle !== 'knot' && r.runStyle !== 'cut' && (
             <LenRow label="Stitch length" name="Stitch length" value={r.stitchLength} min={10} max={70} step={1} units={units} onChange={(v) => s.setParams(ids, { stitchLength: v }, 'stitchLength')} />
           )}
           {o.type === 'satin' && (o.geometry.kind === 'satin' || o.geometry.kind === 'polyline') && (
@@ -443,27 +456,55 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
               <Select<RunStyle>
                 id="runstyle"
                 value={r.runStyle}
-                options={RUN_STYLES}
+                options={r.runStyle === 'cut' ? [...RUN_STYLES, CUT_STYLE] : RUN_STYLES}
                 onChange={(v) => s.setParams(ids, { runStyle: v, repeats: v === 'triple' ? 3 : 1 })}
               />
             </div>
-            {r.runStyle !== 'single' && r.runStyle !== 'triple' && r.runStyle !== 'back' && r.runStyle !== 'hand' && r.runStyle !== 'motif' && (
+            {r.runStyle !== 'single' && r.runStyle !== 'triple' && r.runStyle !== 'back' && r.runStyle !== 'hand' && r.runStyle !== 'motif' && r.runStyle !== 'cut' && (
               <div className="prop-grid">
                 <LenRow
-                  label={r.runStyle === 'candlewick' ? 'Knot size' : 'Width'}
-                  name={r.runStyle === 'candlewick' ? 'Knot size' : 'Stitch width'}
+                  label={r.runStyle === 'candlewick' || r.runStyle === 'knot' ? 'Knot size' : 'Width'}
+                  name={r.runStyle === 'candlewick' || r.runStyle === 'knot' ? 'Knot size' : 'Stitch width'}
                   value={r.styleWidth}
-                  min={10}
-                  max={60}
+                  min={r.runStyle === 'knot' ? KNOT_MIN : 10}
+                  max={KNOT_MAX}
                   step={1}
                   units={units}
                   onChange={(v) => s.setParams(ids, { styleWidth: v }, 'styleWidth')}
                 />
-                {r.runStyle === 'candlewick' && (
+                {(r.runStyle === 'candlewick' || r.runStyle === 'knot') && (
                   <LenRow label="Spacing" name="Knot spacing" value={r.knotSpacing} min={20} max={200} step={5} units={units} onChange={(v) => s.setParams(ids, { knotSpacing: v }, 'knotSpacing')} />
                 )}
               </div>
             )}
+            {r.runStyle === 'cut' && <CutOptions objects={[o]} />}
+          </>
+        )}
+        {o.type === 'tatami' && r.fillPattern === 'ripple' && (
+          <div className="prop-line">
+            <span className="prop-label">Center</span>
+            <span className="meta">{o.center ? 'Moved' : 'Drag the dot to move it'}</span>
+            {o.center && (
+              <button className="btn small" onClick={() => s.setRippleCenter(o.id, null)}>
+                Back to the middle
+              </button>
+            )}
+          </div>
+        )}
+        {o.type === 'tatami' && r.fillPattern !== 'knots' && r.fillPattern !== 'x-stitch' && r.fillPattern !== 'ripple' && (
+          <>
+            <div className="prop-line">
+              <label className="prop-label" htmlFor="trapunto">
+                Trapunto (open rows)
+              </label>
+              <Switch
+                id="trapunto"
+                label="Trapunto (open rows)"
+                checked={r.trapunto}
+                onChange={(v) => s.setParams(ids, OPEN_PATTERNS.includes(r.fillPattern) ? { trapunto: v || undefined } : { trapunto: v || undefined, rowSpacing: undefined })}
+              />
+            </div>
+            {r.trapunto && <p className="meta prop-note">The fabric shows between the rows. No underlay, and the thread goes from row to row round the edge, never across the shape.</p>}
           </>
         )}
         {((o.type === 'tatami' && r.fillPattern === 'motif') || (o.type === 'run' && r.runStyle === 'motif')) && (
@@ -691,6 +732,27 @@ function ObjectProperties({ o, readOnly }: { o: StitchObject; readOnly: boolean 
         {advanced && <AdvancedSection o={o} />}
       </fieldset>
     </section>
+  );
+}
+
+/** Settings of cut lines. A cut has one object for each needle, so they change together. */
+function CutOptions({ objects }: { objects: StitchObject[] }) {
+  const project = useEditor((s) => s.project)!;
+  const s = useEditor.getState();
+  const units = project.units;
+  const r = resolveParams(objects[0], project.fabricPreset);
+  const groups = new Set(objects.map((o) => o.group));
+  const ids = project.objects.filter((o) => isCut(o) && (objects.includes(o) || (o.group && groups.has(o.group)))).map((o) => o.id);
+  return (
+    <>
+      <div className="prop-grid">
+        <ParamRow label="Bridges" value={r.cutBridges} min={0} max={12} step={1} unit="×" decimals={0} numLabel="Bridges in each cut" onChange={(v) => s.setParams(ids, { cutBridges: Math.round(v) }, 'cutBridges')} />
+        {r.cutBridges > 0 && <LenRow label="Bridge width" name="Bridge width" value={r.cutBridge} min={5} max={50} step={1} units={units} onChange={(v) => s.setParams(ids, { cutBridge: v }, 'cutBridge')} />}
+      </div>
+      <p className="meta prop-note">
+        For cutwork needles, not thread. The machine stops at each cutting color: put in the needle with that number. Bridges hold the piece in place until you snip them. Turn the design here, not on the machine, or the needles no longer match. Sew a satin edge after the cut to finish the hole.
+      </p>
+    </>
   );
 }
 
@@ -1089,11 +1151,12 @@ function MultiSelection({ objects, readOnly }: { objects: StitchObject[]; readOn
             </button>
           )
         )}
-        {objects.every((o) => o.type === 'run' && !o.locked) && (
+        {objects.every((o) => o.type === 'run' && !o.locked && !isCut(o)) && (
           <button className="btn block" title="The lines become one continuous run, each line sewn out and back: no jumps or trims" onClick={() => s.redwork(objects.map((o) => o.id))}>
             Sew the lines in one pass (redwork)
           </button>
         )}
+        {objects.every(isCut) && <CutOptions objects={objects} />}
         {textPair && (
           <button className="btn block" title="The letters stand on the line; the line itself is used up" onClick={() => void putTextOnLine(textPair.text.id, textPair.line.id)}>
             Put the text on the line
@@ -1204,7 +1267,7 @@ export function DesignSection() {
   const project = useEditor((s) => s.project)!;
   const grid = useEditor((s) => s.grid);
   const s = useEditor.getState();
-  const hoopValue = HOOPS.some((h) => h.id === project.hoop.id) ? project.hoop.id : 'custom';
+  const hoopValue = [...HOOPS, ...LONG_HOOPS].some((h) => h.id === project.hoop.id) ? project.hoop.id : 'custom';
   return (
     <section className="props design-section" aria-labelledby="designh">
       <div className="panel-head inline">
@@ -1231,10 +1294,11 @@ export function DesignSection() {
             value={hoopValue}
             options={[
               ...HOOPS.map((h) => ({ value: h.id, label: h.cap ? `${h.label} ${hoopLabel(h)} mm` : `${hoopLabel(h)} mm` })),
+              ...LONG_HOOPS.map((h) => ({ value: h.id, label: `${hoopLabel(h)} mm, ${h.positions} positions` })),
               ...(hoopValue === 'custom' ? [{ value: 'custom', label: `${hoopLabel(project.hoop)} mm (custom)` }] : []),
             ]}
             onChange={(v) => {
-              const h = HOOPS.find((x) => x.id === v);
+              const h = [...HOOPS, ...LONG_HOOPS].find((x) => x.id === v);
               if (h) s.setProjectFields({ hoop: { id: h.id, width: h.width, height: h.height }, hoopTurned: undefined });
             }}
           />

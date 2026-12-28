@@ -21,6 +21,7 @@ import re
 from lxml import etree
 
 from cli_anything_inkstitch.embroidery.machine_import import _d_px, _fmt, check_param_names
+from cli_anything_inkstitch.engine_tools import CUT_JUMP_MM
 from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, NSMAP, SVG_NS, qname
 from cli_anything_inkstitch.svg.commands import attach_command
 from cli_anything_inkstitch.svg.units import PIXELS_PER_MM
@@ -63,6 +64,11 @@ FILL_UNDERLAY = {
     "knock-down": (2.5, -1.0, (90,)),
     "lattice": (2.0, 0.8, (45, -45)),
 }
+
+
+# Fabric, and what is sewn below, shows between the lines of these (editor/src/engine/patterns.ts).
+OPEN_PATTERNS = {"net", "zigzag-net", "cross", "lines", "motif", "stipple", "echo", "x-stitch", "tartan",
+                 "hexagon", "ripple", "knots"}
 
 
 class DesignError(ValueError):
@@ -209,6 +215,10 @@ def cut_hidden(objects: list[dict]) -> list[dict]:
     def poly(o):
         return unary_union([Polygon(outer, holes).buffer(0) for outer, holes in areas_of(o["geometry"])])
 
+    def is_open(o):
+        p = o.get("params") or {}
+        return o["type"] == "tatami" and (bool(p.get("trapunto")) or p.get("fillPattern") in OPEN_PATTERNS)
+
     out, cover = list(objects), Polygon()
     for i in range(len(objects) - 1, -1, -1):
         o = objects[i]
@@ -217,14 +227,16 @@ def cut_hidden(objects: list[dict]) -> list[dict]:
         if o["geometry"]["kind"] == "stitches":
             continue
         own = poly(o)
-        if o["type"] in ("tatami", "contour") and not o.get("text") and not cover.is_empty:
+        ripple = (o.get("params") or {}).get("fillPattern") == "ripple"      # it ripples round its middle
+        if o["type"] in ("tatami", "contour") and not ripple and not o.get("text") and not cover.is_empty:
             cut = own.difference(cover.buffer(-10))
             if own.area - cut.area >= 1:
                 parts = [p for p in getattr(cut, "geoms", [cut]) if p.geom_type == "Polygon" and p.area > 1]
                 out[i] = {**o, "geometry": {"kind": "compound", "parts": [
                     {"points": list(p.exterior.coords), "holes": [list(h.coords) for h in p.interiors]}
                     for p in parts]}}
-        cover = cover.union(own)
+        if not is_open(o):
+            cover = cover.union(own)
     return out
 
 
@@ -234,6 +246,9 @@ def _settings(obj, fabric) -> dict:
     p, a = obj.get("params") or {}, obj.get("advanced") or {}
     _, rows, satin, fill_under, satin_under, pull = FABRICS.get(fabric, FABRICS[DEFAULT_FABRIC])
     is_satin = obj["type"] == "satin"
+    trapunto = obj["type"] == "tatami" and bool(p.get("trapunto"))
+    if trapunto:                      # open rows: nothing under them unless the customer asks
+        rows, fill_under = 20, "none"
     puff = is_satin and bool(p.get("puff"))
     under, comp = a.get("underlay", "inherit"), a.get("pullComp", "inherit")
     if under == "inherit":
@@ -252,7 +267,8 @@ def _settings(obj, fabric) -> dict:
         "width": p.get("width", 30),
         "short": p.get("shortStitches", not puff),
         "split": p.get("splitAbove", 80),
-        "under": {u for u in (under, "none" if puff else a.get("underlay2", "none")) if u != "none"},
+        "trapunto": trapunto,
+        "under": {u for u in (under, "none" if puff or trapunto else a.get("underlay2", "none")) if u != "none"},
         "pull": (0 if obj["type"] == "run" else pull) if comp == "inherit" else comp,
         "min": a.get("minStitch", 0),
         "tie_in": a.get("tieIn", True),
@@ -338,7 +354,13 @@ def _fill_params(s, kind) -> dict:
            "fill_underlay": _bool(s["under"])}
     if kind != "contour_fill":
         out["angle"] = _fmt(s["angle"])
-        out["pull_compensation_mm"] = _fmt(s["pull"] / 20)
+        if s["trapunto"]:
+            # FillStitch.underpath: travel goes round the edge, as `tools trapunto` sets it. Without
+            # pull compensation: lib/stitches/tatami_fill.py adjust_shape_for_pull_compensation gives
+            # the edge so many points that this travel took 30 s for a 30 mm square (2 s without).
+            out["underpath"] = "false"
+        else:
+            out["pull_compensation_mm"] = _fmt(s["pull"] / 20)
     if s["under"]:
         known = [FILL_UNDERLAY[u] for u in sorted(s["under"]) if u in FILL_UNDERLAY]
         if not known:
@@ -513,9 +535,14 @@ def build(design: dict) -> tuple[etree._ElementTree, dict]:
 
         if raw is not None:
             how = "editor stitches"
+            cut = (obj["type"], s["run_style"]) == ("run", "cut")
             for i, run in enumerate(_raw_runs(raw), start=1):
                 el = put(f"{base}_s{i}", d_of(run["pts"]), line, "manual_stitch",
                          {"stroke_method": "manual_stitch", "ties": "3"})
+                if cut:
+                    # A bridge under collapse_len would be cut through; not `cutwork_needle`, which
+                    # can lose the stop between needles (both: engine_tools `_finish_cut_lines`).
+                    el.set(qname("min_jump_stitch_length_mm"), f"{CUT_JUMP_MM:g}")
                 # readers: lib/elements/element.py trim_after, stop_after
                 if run["trim"]:
                     el.set(qname("trim_after"), "true")
@@ -577,6 +604,9 @@ def build(design: dict) -> tuple[etree._ElementTree, dict]:
                     report["puff"].append(eid)
             state["pos"] = None
 
+        if made and raw is None and s["trapunto"] and adv.get("pullComp", "inherit") not in ("inherit", 0):
+            report["adjusted"].append({"id": obj.get("id"), "name": name,
+                                       "what": "open rows are sewn without pull compensation"})
         if not made:
             report["adjusted"].append({"id": obj.get("id"), "name": name, "what": "nothing to sew in it"})
             continue

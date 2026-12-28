@@ -14,6 +14,7 @@ import { colorName, ensureThread, newId, normalizeHex, rgbToHex } from '../model
 import type { Pt, StitchObject, Thread } from '../model/types';
 import { photoStitch } from './photoStitch';
 import { adjustTone, flashPhoto, oneLinePhoto, type FlashShape } from './photoLine';
+import { borderPart, sfumatoPhoto } from './sfumato';
 import { blur3, luminance, otsu, ringArea, ringLength, traceField } from './trace';
 
 export interface RasterImage {
@@ -287,8 +288,15 @@ export interface AutoDigitizeOptions {
   cellSize?: number;
   /** Photo mode: one thread shading by darkness (uses lineColor). */
   photoMono?: boolean;
-  /** Photo mode: 'line' sews one continuous line, 'flash' shading rows cut to a shape with a frame. */
-  photoStyle?: 'color' | 'mono' | 'flash' | 'line';
+  /**
+   * Photo mode: 'line' sews one continuous line, 'flash' shading rows cut to a shape with a frame,
+   * 'sfumato' lines of thread that wander and cross, blending into each other.
+   */
+  photoStyle?: 'color' | 'mono' | 'flash' | 'line' | 'sfumato';
+  /** Sfumato: thread laid, 1 = what the picture's tones ask for. */
+  threadDensity?: number;
+  /** Sfumato: the fabric's colour, which shows between the threads. */
+  fabricColor?: string;
   /** Photo flash: the shape and its satin frame. */
   flashShape?: FlashShape;
   flashFrame?: boolean;
@@ -333,6 +341,8 @@ export interface AutoDigitizeResult {
   threshold?: number;
   /** The image has transparency: that is the background, and nothing opaque is removed. */
   transparent: boolean;
+  /** Sfumato: the design came to the most stitches allowed, so parts of the picture are missing. */
+  full?: boolean;
   /** What will be stitched, as an image at trace resolution (checker = unstitched). */
   preview: RasterImage;
   /** Traced outlines in image pixels, for drawing over the preview. */
@@ -655,6 +665,8 @@ function crossStitchImage(img: RasterImage, o: AutoDigitizeOptions): AutoDigitiz
   return { objects, threads, palette: q.palette, background: bg, dropped: 0, transparent, preview: { width: w, height: h, data: preview }, outlines };
 }
 
+const hexRgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+
 function photoImage(src: RasterImage, o: AutoDigitizeOptions): AutoDigitizeResult {
   const transparent = artTransparent(src, o);
   const img = adjustTone(src, o.brightness ?? 0, o.contrast ?? 0);
@@ -683,11 +695,34 @@ function photoImage(src: RasterImage, o: AutoDigitizeOptions): AutoDigitizeResul
       outlines: [],
     };
   }
+  if (o.photoStyle === 'sfumato') {
+    const q = o.removeBackground && !transparent ? quantize(img, 8) : null;
+    const bg = q && backgroundLabel(q);
+    const res = sfumatoPhoto(img, {
+      size: o.size,
+      colors: o.colors,
+      density: o.threadDensity ?? 1,
+      fabric: hexRgb(normalizeHex(o.fabricColor ?? '#FFFFFF')),
+      skip: q && bg !== null ? borderPart(q.labels, img.width, img.height, bg) : undefined,
+      threads: o.threads,
+    });
+    return {
+      objects: res.objects,
+      threads: res.threads,
+      palette: res.palette,
+      background: null,
+      dropped: 0,
+      transparent,
+      full: res.full,
+      preview: { width: img.width, height: img.height, data: res.preview },
+      outlines: [],
+    };
+  }
   let palette: RGB[];
   let bg: number | null = null;
   if (o.photoMono || o.photoStyle === 'mono') {
     const hex = normalizeHex(o.lineColor ?? '#1A1A1A');
-    palette = [[parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]];
+    palette = [hexRgb(hex)];
   } else {
     const q = quantize(img, Math.max(2, Math.min(12, o.colors)));
     palette = q.palette;

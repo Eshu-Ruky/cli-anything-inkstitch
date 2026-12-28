@@ -5,14 +5,16 @@ import { hasTransparency, suggestColorCount, type AutoDigitizeResult, type Raste
 import { cropRaster, dropColor, eraseStrokeInPlace, mergeColor, pointToPixel } from '../../importers/cleanup';
 import type { FlashShape } from '../../importers/photoLine';
 import { imageToRaster, pickFile, readAsDataUrl } from '../../importers/files';
+import { MAX_SFUMATO_THREADS } from '../../importers/sfumato';
 import { TraceClient } from '../../importers/traceClient';
 import { rgbToHex } from '../../model/project';
 import { wishFor } from '../../host';
+import { getFabric } from '../../presets';
 import { useEditor } from '../../store/editor';
 import { backdropFromImage } from '../actions';
 
 type Mode = 'colors' | 'threshold' | 'cross' | 'photo';
-type PhotoStyle = 'color' | 'mono' | 'flash' | 'line';
+type PhotoStyle = 'color' | 'mono' | 'flash' | 'line' | 'sfumato';
 
 /** Trace an image into stitch objects: color reduction or a black-and-white threshold. */
 export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
@@ -45,6 +47,10 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
   const [brightness, setBrightness] = useState(0);
   const [contrast, setContrast] = useState(0);
   const [rowMm, setRowMm] = useState(1.2);
+  const [density, setDensity] = useState(100);
+  /** Sfumato: off at first, as skin is often the colour of the wall behind it. */
+  const [bareBg, setBareBg] = useState(false);
+  const [fabricColor, setFabricColor] = useState(() => getFabric(project.fabricPreset).color);
   const [show, setShow] = useState<'trace' | 'original'>('trace');
   const [outlines, setOutlines] = useState(true);
   const [result, setResult] = useState<AutoDigitizeResult | null>(null);
@@ -93,7 +99,7 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
       const req = client.trace(raster, {
         mode,
         colors,
-        removeBackground: removeBg,
+        removeBackground: mode === 'photo' && photoStyle === 'sfumato' ? bareBg : removeBg,
         fillUnder,
         threshold,
         invert,
@@ -108,6 +114,8 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
         brightness,
         contrast,
         rowGap: Math.round(rowMm * 10),
+        threadDensity: density / 100,
+        fabricColor,
         minAreaMm2: speck,
         threads: project.threads,
       });
@@ -124,7 +132,7 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
         });
     }, 180);
     return () => window.clearTimeout(t);
-  }, [raster, mode, colors, removeBg, fillUnder, threshold, invert, lineColor, sizeMm, speck, cellMm, cleanedUp, photoStyle, flashShape, flashFrame, frameColor, brightness, contrast, rowMm, project.threads, client]);
+  }, [raster, mode, colors, removeBg, fillUnder, threshold, invert, lineColor, sizeMm, speck, cellMm, cleanedUp, photoStyle, flashShape, flashFrame, frameColor, brightness, contrast, rowMm, density, bareBg, fabricColor, project.threads, client]);
 
   // Draw the trace preview (or the original) at full trace resolution.
   useEffect(() => {
@@ -394,12 +402,15 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
                       setPhotoStyle(v);
                       // One line needs closer spacing to show a face.
                       if (v === 'line' && rowMm > 1) setRowMm(0.8);
+                      // Few threads, laid over each other, make the in-between tones.
+                      if (v === 'sfumato') setColors(6);
                     }}
                     options={[
                       { value: 'color', label: 'Color' },
                       { value: 'mono', label: 'Mono' },
                       { value: 'flash', label: 'Flash' },
                       { value: 'line', label: 'One line' },
+                      { value: 'sfumato', label: 'Sfumato' },
                     ]}
                   />
                   <p className="note">
@@ -409,21 +420,27 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
                       ? 'One thread, shaded by how dark the photo is.'
                       : photoStyle === 'flash'
                       ? 'Quick one-thread photo in a shape, with a satin frame in a second color.'
-                      : 'One running line that never crosses itself, closer together where the photo is dark.'}
+                      : photoStyle === 'line'
+                      ? 'One running line that never crosses itself, closer together where the photo is dark.'
+                      : 'Threads that wander and cross, so the shades melt into each other. Best 80 mm or larger.'}
                   </p>
                   <div className="prop-grid">
-                    <ParamRow
-                      label={photoStyle === 'line' ? 'Spacing' : 'Rows'}
-                      value={rowMm}
-                      min={0.6}
-                      max={3}
-                      step={0.1}
-                      unit="mm"
-                      decimals={1}
-                      numLabel={photoStyle === 'line' ? 'Line spacing in millimetres' : 'Row spacing in millimetres'}
-                      onChange={setRowMm}
-                    />
-                    {photoStyle === 'color' && <ParamRow label="Colors" value={colors} min={2} max={12} step={1} unit="" decimals={0} numLabel="Number of colors" onChange={(v) => setColors(Math.round(v))} />}
+                    {photoStyle === 'sfumato' ? (
+                      <ParamRow label="Thread" value={density} min={50} max={150} step={5} unit="%" decimals={0} numLabel="Amount of thread in percent" onChange={(v) => setDensity(Math.round(v))} />
+                    ) : (
+                      <ParamRow
+                        label={photoStyle === 'line' ? 'Spacing' : 'Rows'}
+                        value={rowMm}
+                        min={0.6}
+                        max={3}
+                        step={0.1}
+                        unit="mm"
+                        decimals={1}
+                        numLabel={photoStyle === 'line' ? 'Line spacing in millimetres' : 'Row spacing in millimetres'}
+                        onChange={setRowMm}
+                      />
+                    )}
+                    {(photoStyle === 'color' || photoStyle === 'sfumato') && <ParamRow label="Colors" value={colors} min={2} max={photoStyle === 'sfumato' ? MAX_SFUMATO_THREADS : 12} step={1} unit="" decimals={0} numLabel="Number of colors" onChange={(v) => setColors(Math.round(v))} />}
                     <ParamRow label="Brightness" value={brightness} min={-50} max={50} step={1} unit="" decimals={0} numLabel="Brightness" onChange={(v) => setBrightness(Math.round(v))} />
                     <ParamRow label="Contrast" value={contrast} min={-50} max={50} step={1} unit="" decimals={0} numLabel="Contrast" onChange={(v) => setContrast(Math.round(v))} />
                   </div>
@@ -452,7 +469,20 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
                       </div>
                     </>
                   )}
-                  {photoStyle !== 'color' ? (
+                  {photoStyle === 'sfumato' ? (
+                    <>
+                      <label className="check">
+                        Fabric color
+                        <input type="color" aria-label="Fabric color" value={fabricColor.toLowerCase()} onChange={(e) => setFabricColor(e.target.value)} />
+                      </label>
+                      {result && !result.transparent && (
+                        <label className="check">
+                          <input type="checkbox" checked={bareBg} onChange={(e) => setBareBg(e.target.checked)} />
+                          Leave the background color unstitched
+                        </label>
+                      )}
+                    </>
+                  ) : photoStyle !== 'color' ? (
                     <label className="check">
                       Thread
                       <input type="color" aria-label="Thread color" value={lineColor.toLowerCase()} onChange={(e) => setLineColor(e.target.value)} />
@@ -545,7 +575,9 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
                     ? `${result.objects.length} colors of cross stitch.`
                     : mode === 'photo'
                     ? resultStyle === 'line'
-                      ? `One line, ${Math.round((result.objects[0]?.geometry.kind === 'stitches' ? result.objects[0].geometry.data.length / 3 : 0)).toLocaleString()} stitches.`
+                      ? `One line, ${stitchTotal(result).toLocaleString()} stitches.`
+                      : resultStyle === 'sfumato'
+                      ? `${result.objects.length} threads, ${stitchTotal(result).toLocaleString()} stitches.${result.full ? ' That is the most allowed, so parts of the photo are missing. Make it smaller or use less thread.' : ''}`
                       : `${result.objects.length} photo layers.`
                     : `${result.objects.length} objects: ${fills} fills, ${satins} satin.${result.dropped ? ` ${result.dropped} specks dropped.` : ''}`}
                 </p>
@@ -557,6 +589,8 @@ export function AutoDigitizeDialog({ onClose }: { onClose(): void }) {
     </Dialog>
   );
 }
+
+const stitchTotal = (r: AutoDigitizeResult) => r.objects.reduce((n, o) => n + (o.geometry.kind === 'stitches' ? Math.round(o.geometry.data.length / 3) : 0), 0);
 
 /**
  * The colours the tracer found. Click one to merge it into another colour or to leave it out

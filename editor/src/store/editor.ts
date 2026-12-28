@@ -8,6 +8,7 @@ import { booleanAreas, offsetAreas, type BoolOp } from '../engine/clip';
 import { knifeObject, knifeTouches } from '../model/knife';
 import { shadowOf, type ShadowDirection } from '../model/shadow';
 import { laydownObject } from '../model/laydown';
+import { cutworkObjects } from '../model/cutwork';
 import { nearestSwatch } from '../presets/threadPalettes';
 import { areasOf, unionBounds, type Area } from '../engine/geom';
 import type { Warning } from '../engine/warnings';
@@ -115,7 +116,7 @@ export interface EditorState {
   pickPoint: { id: string; which: 'entry' | 'exit' } | null;
   grid: GridPrefs;
   /** Shapes tool: what a drag draws. */
-  shapeKind: 'rect' | 'ellipse' | 'eyelet' | 'buttonhole';
+  shapeKind: 'rect' | 'ellipse' | 'eyelet' | 'buttonhole' | 'knot';
   /** Fill tool: draw a shape, or click inside lines and shapes to fill that area. */
   fillMode: 'draw' | 'area';
   /** Lettering object whose text is being edited in place on the canvas. */
@@ -174,7 +175,7 @@ export interface EditorState {
   /** Lettering becomes one object per letter (grouped), so parts can take other colours. */
   splitIntoLetters(id: string): number;
   setGrid(patch: Partial<GridPrefs>): void;
-  setShapeKind(k: 'rect' | 'ellipse' | 'eyelet' | 'buttonhole'): void;
+  setShapeKind(k: 'rect' | 'ellipse' | 'eyelet' | 'buttonhole' | 'knot'): void;
   setFillMode(m: 'draw' | 'area'): void;
   setSewPoint(id: string, which: 'entry' | 'exit', pt: Pt | null): void;
 
@@ -219,6 +220,10 @@ export interface EditorState {
   addEcho(count: number, spacing: number): void;
   /** A merrow edge around the selection, sewn after it. */
   addPatchEdge(width: number): void;
+  /** Cutwork: the selected shapes and lines become cut lines for four cutting needles. False when there is nothing to cut. */
+  cutSelected(bridges: number): boolean;
+  /** Ripple fill: where the rings close in (null = the shape's middle). */
+  setRippleCenter(id: string, pt: Pt | null, key?: string): void;
   regionToLine(id: string, spacing: number): void;
   /** Turn raw stitches (opened stitch files) into editable objects. */
   makeEditable(): void;
@@ -770,6 +775,27 @@ export const useEditor = create<EditorState>((set, get) => {
         return { ...p, objects };
       }, { dirty: edges.map((o) => o.id) });
       set({ selection: edges.map((o) => o.id) });
+    },
+
+    cutSelected(bridges) {
+      const project = get().project;
+      const objs = selectedObjects(get()).filter((o) => !o.locked);
+      if (!project || !objs.length) return false;
+      const cut = cutworkObjects(objs, project.threads, bridges);
+      if (!cut.objects.length) return false;
+      const gone = new Set(cut.used);
+      get().update((p) => {
+        const at = p.objects.findIndex((o) => gone.has(o.id));
+        const before = p.objects.slice(0, at);
+        const after = p.objects.slice(at).filter((o) => !gone.has(o.id));
+        return { ...p, threads: cut.threads, objects: [...before, ...cut.objects, ...after] };
+      }, { dirty: cut.objects.map((o) => o.id) });
+      set({ selection: cut.objects.map((o) => o.id) });
+      return true;
+    },
+
+    setRippleCenter(id, pt, key) {
+      get().update((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id && !o.locked ? { ...o, center: pt ?? undefined } : o)) }), { key, dirty: [id] });
     },
 
     makeEditable() {

@@ -3,6 +3,7 @@ import { underneathStitches } from './underneath';
 import { CMD, type Project, type StitchObject, type StitchPlan, type ThreadFinish } from '../model/types';
 import { areasOf } from '../engine/geom';
 import { getFabric, type FabricPreset } from '../presets';
+import { puffSides, PUFF_STEPS } from './puffLook';
 
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -72,6 +73,8 @@ interface BlockPaths {
   dents: Path2D;
   /** The dents that line up from row to row: carved lines and textures, which read as grooves. */
   grooves: Path2D;
+  /** Stitches over 3D puff foam, and their ends that slope to and from the light. */
+  raised?: { all: Path2D; lit: Path2D[]; dim: Path2D[] };
   start: number;
   end: number;
 }
@@ -137,7 +140,7 @@ function layDents(marks: number[], dents: Path2D, grooves: Path2D) {
   }
 }
 
-function buildRange(plan: StitchPlan, start: number, end: number, hex: string, finish: ThreadFinish, hidden?: Set<number>, only?: Set<number>, under?: Uint8Array): BlockPaths {
+function buildRange(project: Project, plan: StitchPlan, start: number, end: number, hex: string, finish: ThreadFinish, hidden?: Set<number>, only?: Set<number>, under?: Uint8Array): BlockPaths {
   const buckets = Array.from({ length: BUCKETS }, () => new Path2D());
   const all = new Path2D();
   const shown = new Path2D();
@@ -145,6 +148,8 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, f
   const points = new Path2D();
   const dents = new Path2D();
   const grooves = new Path2D();
+  const steps = () => Array.from({ length: PUFF_STEPS }, () => new Path2D());
+  let raised: BlockPaths['raised'];
   const marks: number[] = []; // x, y, across x, across y of each dent
   const { xs, ys, cmds, obj } = plan;
   for (let i = Math.max(1, start); i < end; i++) {
@@ -165,6 +170,17 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, f
       if (Math.hypot(x1 - x0, y1 - y0) < SUNK_STITCH) continue;
       shown.moveTo(x0, y0);
       shown.lineTo(x1, y1);
+      const o = project.objects[obj[i]];
+      if (o?.type === 'satin' && o.params.puff) {
+        raised ??= { all: new Path2D(), lit: steps(), dim: steps() };
+        raised.all.moveTo(x0, y0);
+        raised.all.lineTo(x1, y1);
+        for (const s of puffSides(plan, i)) {
+          const path = (s.light > 0 ? raised.lit : raised.dim)[s.step];
+          path.moveTo(s.x0, s.y0);
+          path.lineTo(s.x1, s.y1);
+        }
+      }
       const a = Math.atan2(y1 - y0, x1 - x0);
       // Sheen: stitches facing the light read brighter.
       const k = Math.min(BUCKETS - 1, Math.floor((Math.abs(Math.cos(a - LIGHT)) * BUCKETS)));
@@ -185,7 +201,7 @@ function buildRange(plan: StitchPlan, start: number, end: number, hex: string, f
     }
   }
   layDents(marks, dents, grooves);
-  return { hex, finish, buckets, all, shown, jumps, points, dents, grooves, start, end };
+  return { hex, finish, buckets, all, shown, jumps, points, dents, grooves, raised, start, end };
 }
 
 /**
@@ -198,7 +214,7 @@ export function buildPathCache(project: Project, plan: StitchPlan, hidden?: Set<
   const finishes = blockFinishes(project, plan);
   const starts = blockStarts(plan);
   const under = hideUnderneath ? underneathStitches(plan) : undefined;
-  const blocks = starts.map((s, i) => buildRange(plan, s, i + 1 < starts.length ? starts[i + 1] : plan.cmds.length, colors[i] ?? '#888888', finishes[i] ?? 'rayon', hidden, only, under));
+  const blocks = starts.map((s, i) => buildRange(project, plan, s, i + 1 < starts.length ? starts[i + 1] : plan.cmds.length, colors[i] ?? '#888888', finishes[i] ?? 'rayon', hidden, only, under));
   return { plan, blocks };
 }
 
@@ -231,6 +247,17 @@ export function drawBlocks(ctx: Ctx2D, blocks: BlockPaths[], style: StitchStyle,
   const w = 4.2;
   for (const b of blocks) {
     const f = FINISH[b.finish] ?? FINISH.rayon;
+    if (b.raised) {
+      // Foam lifts these stitches, so they throw a shadow down and to the right.
+      for (const [dx, dy, a] of [[6, 7, 0.2], [11, 13, 0.16]]) {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.strokeStyle = `rgba(0,0,0,${a})`;
+        ctx.lineWidth = w * 1.6;
+        ctx.stroke(b.raised.all);
+        ctx.restore();
+      }
+    }
     ctx.save();
     ctx.translate(0.6, 1);
     ctx.strokeStyle = 'rgba(0,0,0,.28)';
@@ -259,6 +286,17 @@ export function drawBlocks(ctx: Ctx2D, blocks: BlockPaths[], style: StitchStyle,
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = dark ? 'rgba(255,255,255,.3)' : 'rgba(0,0,0,.34)';
     ctx.stroke(b.grooves);
+    if (b.raised) {
+      // The column is round: the side facing the light is bright, the far side falls into shade.
+      ctx.lineWidth = w * 1.1;
+      for (let k = 0; k < PUFF_STEPS; k++) {
+        const t = (k + 1) / PUFF_STEPS;
+        ctx.strokeStyle = `rgba(255,255,255,${(dark ? 0.1 : 0.22) * t})`;
+        ctx.stroke(b.raised.lit[k]);
+        ctx.strokeStyle = `rgba(0,0,0,${0.3 * t})`;
+        ctx.stroke(b.raised.dim[k]);
+      }
+    }
   }
 }
 
@@ -268,11 +306,10 @@ export function partialBlocks(project: Project, cache: PathCache, n: number): Bl
   for (const b of cache.blocks) {
     if (b.end <= n) out.push(b);
     else if (b.start < n) {
-      out.push(buildRange(cache.plan, b.start, n, b.hex, b.finish));
+      out.push(buildRange(project, cache.plan, b.start, n, b.hex, b.finish));
       break;
     } else break;
   }
-  void project;
   return out;
 }
 
