@@ -115,6 +115,11 @@ INKSTITCH_MCP_TOKEN=... cli-anything-inkstitch mcp serve --transport http --host
 - [`cli-anything-inkstitch`](skills/cli-anything-inkstitch/SKILL.md) — agent-facing CLI usage: every command, every flag, every output format, agent gotchas.
 - [`embroidery-digitization`](skills/embroidery-digitization/SKILL.md) — the wisdom layer: per-element decision flow, fabric-specific push/pull comp tables, satin width thresholds, underlay strategies, color/needle ordering, visual failure-mode diagnosis, three full starting recipes.
 
+## Using the CLI in another project
+
+[docs/auto-update](docs/auto-update/README.md) keeps a project on the newest CLI: it runs the project's own
+sample tests on each new version and opens an update pull request.
+
 ## Status
 
 v0.1 — core surface complete. ~430 tests (428 passing, 2 xfailed) cover both pure-Python paths and binary-mocked integrations; the binary-backed commands are also live-verified against Ink/Stitch v3.2.2 on macOS.
