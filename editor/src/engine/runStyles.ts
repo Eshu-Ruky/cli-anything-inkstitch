@@ -226,6 +226,7 @@ export interface RunStyleOptions {
 /** Stitch one path in the given run style. */
 export function styledRun(points: P[], closed: boolean, o: RunStyleOptions, startNear: P | null): P[] {
   switch (o.style) {
+    // 'knot' and 'cut' are separate pieces, not one line: see generateObject.
     case 'stem':
       return stemStitches(points, closed, o.stitchLength, o.width, startNear);
     case 'chain':

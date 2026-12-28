@@ -1,6 +1,7 @@
 import { newId } from '../../model/project';
 import type { Pt, StitchObject, StitchType } from '../../model/types';
 import { ellipsePolygon } from './canvasMath';
+import { KNOT_MAX, KNOT_MIN, KNOT_SIZE } from '../../engine/knots';
 
 const ADV = { underlay: 'inherit' as const, pullComp: 'inherit' as const, tieIn: true, tieOff: true, trimBefore: false, trimAfter: false };
 
@@ -55,13 +56,14 @@ export function objectFromSatinClicks(clicks: Pt[], thread: string, n: number): 
   };
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'eyelet' | 'buttonhole';
+export type ShapeKind = 'rect' | 'ellipse' | 'eyelet' | 'buttonhole' | 'knot';
 
 export function objectFromShape(kind: ShapeKind, a: Pt, b: Pt, thread: string, n: number): StitchObject | null {
   const minX = Math.min(a[0], b[0]);
   const maxX = Math.max(a[0], b[0]);
   const minY = Math.min(a[1], b[1]);
   const maxY = Math.max(a[1], b[1]);
+  if (kind === 'knot') return knot(a, b, thread, n);
   if (maxX - minX < 10 || maxY - minY < 10) return null;
   if (kind === 'eyelet') return eyelet((minX + maxX) / 2, (minY + maxY) / 2, Math.min(maxX - minX, maxY - minY) / 2, thread, n);
   if (kind === 'buttonhole') return buttonhole(minX, minY, maxX, maxY, thread, n);
@@ -95,6 +97,16 @@ export function eyelet(cx: number, cy: number, r: number, thread: string, n: num
     rungs: 'auto',
   });
   return { ...o, params: { ...o.params, density: 3 }, advanced: { ...o.advanced, underlay: 'edge-run' } };
+}
+
+/** One French knot: a click makes the usual size, a drag makes it as big as the box. */
+export function knot(a: Pt, b: Pt, thread: string, n: number): StitchObject {
+  const box = Math.min(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  const size = box < 10 ? KNOT_SIZE : Math.round(Math.max(KNOT_MIN, Math.min(KNOT_MAX, box)));
+  const [cx, cy] = [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)];
+  // A line shorter than the knot sews one knot, in its middle (engine/knots.ts lineKnots).
+  const o = base(`French knot ${n}`, 'run', thread, { kind: 'polyline', points: [[cx - 2, cy], [cx + 2, cy]] });
+  return { ...o, params: { runStyle: 'knot', styleWidth: size } };
 }
 
 /**

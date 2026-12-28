@@ -55,6 +55,7 @@ export function translateObject(o: StitchObject, dx: number, dy: number): Stitch
     exit: o.exit ? f(o.exit) : o.exit,
     guide: o.guide ? o.guide.map(f) : o.guide,
     carve: o.carve ? o.carve.map((l) => l.map(f)) : o.carve,
+    center: o.center ? f(o.center) : o.center,
     text: o.text ? { ...o.text, x: r(o.text.x + dx), y: r(o.text.y + dy) } : undefined,
   };
 }
@@ -71,6 +72,7 @@ export function scaleObject(o: StitchObject, sx: number, sy: number, cx: number,
     exit: o.exit ? f(o.exit) : o.exit,
     guide: o.guide ? o.guide.map(f) : o.guide,
     carve: o.carve ? o.carve.map((l) => l.map(f)) : o.carve,
+    center: o.center ? f(o.center) : o.center,
     // Lettering stretched unevenly can't be described as text any more: keep its outlines.
     text:
       o.text && Math.abs(sx - sy) <= 1e-6
@@ -100,6 +102,7 @@ export function rotateObject(o: StitchObject, deg: number, cx: number, cy: numbe
     exit: o.exit ? f(o.exit) : o.exit,
     guide: o.guide ? o.guide.map(f) : o.guide,
     carve: o.carve ? o.carve.map((l) => l.map(f)) : o.carve,
+    center: o.center ? f(o.center) : o.center,
     text,
   };
 }

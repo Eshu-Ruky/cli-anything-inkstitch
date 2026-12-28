@@ -12,6 +12,8 @@ import { runStitches } from './run';
 export const TRAVEL_INSIDE_MAX = 120;
 /** Longest route along the outline (0.1 mm). */
 export const TRAVEL_EDGE_MAX = 400;
+/** The same where the fabric shows between the stitches: a longer way round beats a line across it. */
+export const TRAVEL_ROUND_MAX = 2000;
 const STEP = 25;
 
 export interface TravelContext {
@@ -86,12 +88,16 @@ export function travelStraight(ctx: TravelContext | null, from: P, to: P, max: n
   return split(from, to, STEP);
 }
 
-/** Points to stitch from `from` to `to` inside the shape (ending at `to`), or null to jump. */
-export function travelPath(ctx: TravelContext | null, from: P, to: P): P[] | null {
+/**
+ * Points to stitch from `from` to `to` inside the shape (ending at `to`), or null to jump.
+ * `edgeOnly`: along the outline or not at all.
+ */
+export function travelPath(ctx: TravelContext | null, from: P, to: P, edgeOnly = false): P[] | null {
   if (!ctx) return null;
   const d = dist(from, to);
-  if (d <= TRAVEL_INSIDE_MAX && straightInside(ctx, from, to)) return split(from, to, STEP);
-  if (d > TRAVEL_EDGE_MAX) return null;
+  if (!edgeOnly && d <= TRAVEL_INSIDE_MAX && straightInside(ctx, from, to)) return split(from, to, STEP);
+  const max = edgeOnly ? TRAVEL_ROUND_MAX : TRAVEL_EDGE_MAX;
+  if (d > max) return null;
   // Along the nearest outline ring that both ends are close to.
   let best: P[] | null = null;
   let bestLen = Infinity;
@@ -122,7 +128,7 @@ export function travelPath(ctx: TravelContext | null, from: P, to: P): P[] | nul
       if (len < bestLen) [best, bestLen] = [path, len];
     }
   }
-  if (!best || bestLen > Math.max(d * 3, d + 60) || bestLen > TRAVEL_EDGE_MAX) return null;
+  if (!best || (!edgeOnly && bestLen > Math.max(d * 3, d + 60)) || bestLen > max) return null;
   // Even stitches along the route (the outline's own vertices are far too close together).
   const st = runStitches(rdp([from, ...best, to], 4), false, STEP);
   return st.length > 1 ? st.slice(1) : [to];

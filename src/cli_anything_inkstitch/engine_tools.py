@@ -245,8 +245,13 @@ def _finish_cut_lines(tree) -> dict:
       stitch_plan.py`` in place of the document's 3 mm collapse_len): without it
       the needle *cuts* across every gap under 3 mm between two lines of the
       same needle, which removes the bridges that hold the cut-out in place.
+    * No ``cutwork_needle``. Its only reader, ``lib/elements/stroke.py color``,
+      makes a ThreadColor of it, which ``lib/elements/element.py
+      _save_cached_stitch_groups`` replaces with black ("not isinstance(...,
+      Color)"): the needles then share one colour and the machine never stops
+      between them. The line's own colour is the needle's, and that stays.
     """
-    from cli_anything_inkstitch.svg.attrs import get_inkstitch, set_inkstitch
+    from cli_anything_inkstitch.svg.attrs import del_inkstitch, get_inkstitch, set_inkstitch
     root = tree.getroot()
     taken = {e.get("id") for e in root.iter() if isinstance(e.tag, str)}
     counts: dict[str, int] = {}
@@ -262,6 +267,7 @@ def _finish_cut_lines(tree) -> dict:
         e.set("id", name)
         taken.add(name)
         set_inkstitch(e, "min_jump_stitch_length_mm", f"{CUT_JUMP_MM:g}")
+        del_inkstitch(e, "cutwork_needle")
     return {"cut_lines": sum(counts.values())} if counts else {}
 
 

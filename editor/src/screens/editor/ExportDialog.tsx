@@ -7,9 +7,10 @@ import { colorBlockStats, colorSheetPdf, downloadBytes, encodeFormat, fileBaseNa
 import { FORMATS } from '../../formats';
 import type { FileFormat } from '../../model/types';
 import { fmtInt, fmtLen, sewMinutes } from '../../model/units';
-import { FLAT_HOOPS, getMachine, hoopLabel, THREAD_CHARTS } from '../../presets';
+import { FLAT_HOOPS, getMachine, hoopLabel, LONG_HOOPS, THREAD_CHARTS } from '../../presets';
 import { generatePlan } from '../../engine/plan';
 import { sectionProject, splitDesign } from '../../model/split';
+import { planPositions, positionProject, shiftOf, shiftWords } from '../../model/positions';
 import { backgroundEngine } from '../../engine/client';
 import { designImage } from '../../render/stitchRender';
 import { SITE } from '../../brand';
@@ -23,6 +24,9 @@ import { useEditor } from '../../store/editor';
 const COMMON: FileFormat[] = ['PES', 'DST', 'JEF', 'EXP'];
 const MORE: FileFormat[] = ['VP3', 'XXX', 'HUS'];
 const ORDER: FileFormat[] = [...COMMON, ...MORE];
+
+const POSITION_HELP =
+  'Some machines put every design they open in the middle, and PES files do not say where the middle was. On such a machine, move each design on the screen by the amount above before you sew. Try it on a scrap first.';
 
 export function ExportDialog({ onClose }: { onClose(): void }) {
   const project = useEditor((s) => s.project)!;
@@ -63,16 +67,39 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   const outOfHoop = warnings.find((x) => x.kind === 'out-of-hoop');
   // A design bigger than its hoop can be sewn in several hoopings, lined up by small crosses.
   const [splitHoop, setSplitHoop] = useState<string>(project.hoop.id);
-  const hoopFor = splitHoop === project.hoop.id ? project.hoop : FLAT_HOOPS.find((x) => x.id === splitHoop);
+  // A long hoop that clips on at several places: one file for each place, and no crosses.
+  const long = LONG_HOOPS.find((x) => x.id === splitHoop);
+  const ownLong = long?.id === project.hoop.id;
+  const positions = useMemo(() => (long && (outOfHoop || ownLong) ? planPositions(project, long, ownLong ? !!project.hoopTurned : undefined) : null), [long, ownLong, outOfHoop, project]);
+  const positioned = useMemo(() => (positions && long && positions.positions.length > 1 ? positions.positions.map((p) => positionProject(project, positions, p, long)) : []), [positions, long, project]);
+  const [positionNotes, setPositionNotes] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    setPositionNotes([]);
+    if (positions && positioned.length)
+      void Promise.all(positioned.map((sp) => backgroundEngine().run(sp))).then((rs) => {
+        if (!alive) return;
+        const lines = rs.map((r, i) => {
+          const { letter } = positions.positions[i];
+          const shift = shiftWords(shiftOf(r.plan.bounds, positions.turned));
+          return `File ${i + 1}: position ${letter}${shift ? `, ${shift} from the middle` : ', in the middle'}`;
+        });
+        setPositionNotes(lines);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [positions, positioned]);
+  const hoopFor = long ? undefined : splitHoop === project.hoop.id ? project.hoop : FLAT_HOOPS.find((x) => x.id === splitHoop);
   const split = useMemo(() => (outOfHoop && hoopFor ? splitDesign(project, hoopFor) : null), [outOfHoop, project, hoopFor]);
   const splitting = !!(split && hoopFor && split.sections.length > 1);
-  const hoopChoices = [project.hoop, ...FLAT_HOOPS.filter((x) => x.id !== project.hoop.id && x.width >= project.hoop.width * 0.6)];
+  const hoopChoices = [...(LONG_HOOPS.some((x) => x.id === project.hoop.id) ? [] : [project.hoop]), ...FLAT_HOOPS.filter((x) => x.id !== project.hoop.id && x.width >= project.hoop.width * 0.6)];
   // Team names: the same design once per name, from one lettering object.
   const letterings = project.objects.filter((o) => o.visible && o.text);
   const [teamOpen, setTeamOpen] = useState(false);
   const [teamText, setTeamText] = useState(letterings[0]?.id ?? '');
   const [teamList, setTeamList] = useState('');
-  const teamNames = teamOpen && !splitting ? parseNames(teamList) : [];
+  const teamNames = teamOpen && !splitting && !positioned.length ? parseNames(teamList) : [];
   const team = teamNames.length >= 2 && letterings.some((o) => o.id === teamText);
   const machine = getMachine(project.machine.brand);
   const chart = THREAD_CHARTS.find((c) => c.id === project.threadChart)?.name ?? 'Madeira';
@@ -93,7 +120,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         // A section for another (upright) hoop is not turned.
         const sp = { ...sectionProject(project, split!, sec, hoopFor!), hoopTurned: hoopFor === project.hoop ? project.hoopTurned : undefined };
         return { project: sp, plan: generatePlan(sp) };
-      }) : [];
+      }) : positioned.map((sp) => ({ project: sp, plan: generatePlan(sp) }));
       const named = team ? await nameProjects(project, teamText, teamNames.slice(0, 100)) : [];
       const next = await exportToSite(encodeFormat('VP3', project, plan), picture, base, format, {
         project: engineDesign(project, plan),
@@ -108,7 +135,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         hoopings: sections.length ? sections.map((x) => encodeFormat('VP3', x.project, x.plan)) : undefined,
         hoopingsHus: sections.length && format === 'HUS' ? sections.map((x) => encodeFormat('HUS', x.project, x.plan)) : undefined,
       });
-      if (sheet) downloadBytes(await colorSheetPdf(project, plan, thumb), `${base}-color-sheet.pdf`, 'application/pdf');
+      if (sheet) downloadBytes(await colorSheetPdf(project, plan, thumb, positioned.length ? [...positionNotes, POSITION_HELP] : []), `${base}-color-sheet.pdf`, 'application/pdf');
       if (hasApplique && cut) {
         const svg = appliqueCutSvg(project.objects.filter((o) => o.visible));
         if (svg) downloadBytes(svg, `${base}-applique-cut.svg`, 'image/svg+xml');
@@ -140,7 +167,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
           </button>
           <button className="btn page pri" onClick={download} disabled={!plan.stitchCount || sending}>
             <Icon name="export" small />
-            {sending ? (SITE.download === 'here' ? 'Making your file…' : 'Saving your design…') : team ? `${go} ${teamNames.length} ${format} names` : splitting ? `${go} ${split!.sections.length} ${format} hoopings` : `${go} ${format}`}
+            {sending ? (SITE.download === 'here' ? 'Making your file…' : 'Saving your design…') : team ? `${go} ${teamNames.length} ${format} names` : positioned.length ? `${go} ${positioned.length} ${format} positions` : splitting ? `${go} ${split!.sections.length} ${format} hoopings` : `${go} ${format}`}
           </button>
         </>
       }
@@ -170,20 +197,41 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
               More formats (VP3, XXX, HUS)
             </button>
           )}
-          {outOfHoop && (
+          {(outOfHoop || ownLong) && (
             <div className="ex-split">
               <label htmlFor="hooping" className="ex-h">
                 Hooping
               </label>
-              <Select
+              {outOfHoop && <Select
                 id="hooping"
                 value={splitHoop}
                 onChange={setSplitHoop}
                 options={[
                   { value: 'none', label: 'One hooping (too big)' },
+                  ...LONG_HOOPS.map((x) => ({ value: x.id, label: `Long ${hoopLabel(x)} mm hoop, ${x.positions} positions` })),
                   ...hoopChoices.map((x) => ({ value: x.id, label: `Split for the ${hoopLabel(x)} mm hoop` })),
                 ]}
-              />
+              />}
+              {long && (
+                <div className="meta split-note" role="status">
+                  {!positions ? (
+                    <p>This hoop cannot reach all of the design. Make it smaller, or split it into hoopings.</p>
+                  ) : positioned.length ? (
+                    <>
+                      <p>
+                        {positioned.length} files, one for each place the hoop clips on (a is the top one). Hoop once with the design in the middle of the hoop{positions.turned ? ', lying on its side' : ''}, then move only the hoop. You get a zip with the files in sewing order.
+                      </p>
+                      {positionNotes.map((n) => (
+                        <p key={n}>{n}</p>
+                      ))}
+                      <p>{POSITION_HELP}</p>
+                      {positions.check.length > 0 && <p>{positions.check.length === 1 ? 'One object does' : `${positions.check.length} objects do`} not divide well between the positions, so check {positions.check.length === 1 ? 'it' : 'them'}: {positions.check.map((id) => project.objects.find((o) => o.id === id)?.name).join(', ')}.</p>}
+                    </>
+                  ) : (
+                    <p>Fits in one position: clip the hoop on at {positions.positions[0].letter}{positions.turned ? ', with the design lying on its side' : ''}.</p>
+                  )}
+                </div>
+              )}
               {split && (
                 <p className="meta split-note" role="status">
                   {split.sections.length === 1
@@ -194,7 +242,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
               )}
             </div>
           )}
-          {letterings.length > 0 && !splitting && (
+          {letterings.length > 0 && !splitting && !positioned.length && (
             <div className="ex-team">
               <button
                 type="button"
@@ -237,7 +285,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
               )}
             </div>
           )}
-          {outOfHoop && !splitting ? (
+          {(outOfHoop && !splitting && !positioned.length) || (long && !positions) ? (
             <div className="compat bad" role="alert">
               <Icon name="error" />
               <div>
@@ -253,7 +301,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
               <div>
                 <b>{machineFormat === format && project.machine.brand !== 'other' ? `Ready for your ${machine.name}` : `Ready to export as ${format}`}</b>
                 <p>
-                  {splitting ? `The design (${size}) is split to fit the ${hoopLabel(hoopFor!)} mm hoop. ` : `The design (${size}) fits the ${hoopLabel(project.hoop)} mm hoop. `}
+                  {positioned.length ? `The design (${size}) is shared out over the ${hoopLabel(long!)} mm hoop. ` : splitting ? `The design (${size}) is split to fit the ${hoopLabel(hoopFor!)} mm hoop. ` : `The design (${size}) fits the ${hoopLabel(project.hoop)} mm hoop. `}
                   {info.keepsColors
                     ? `${format} keeps your thread colors.`
                     : `${format} does not store thread colors, so your machine shows its own. Use the color sheet to pick threads.`}

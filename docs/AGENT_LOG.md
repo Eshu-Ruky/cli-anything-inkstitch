@@ -2039,3 +2039,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
   - Lines that avoid each other cover more than random ones: `1 - exp(-L t)` alone overshot sfumato's tone by 0.06-0.11.
 - Follow-up tasks added to ROADMAP: G-8
 - Needs Ruky to test on a machine?: sew-outs are handled in another project
+
+### G-8 — Studio stitch features, editor half
+- Date / agent: 2026-12-28 / Claude Code
+- Branch / PR: `claude/project-thread-tpi0w3` / PR pending (built on PR #110's branch)
+- Status: done
+- What changed: `editor/src/engine/{knots,ripple,cutwork,rawLines}.ts`, `editor/src/model/{cutwork,positions}.ts`, `editor/src/render/puffLook.ts`, `editor/src/importers/sfumato.ts` and their controls; `document import-design` maps trapunto (`underpath` and `fill_underlay` off) and keeps the bridges of cut lines; `tools cutwork` no longer leaves `cutwork_needle` on its lines.
+- How it was verified: unit tests next to each file, `editor/tests/e2e/openStitches.spec.ts` in a real browser, engine-backed tests in `tests/test_design_import.py` and `tests/test_studio_gaps.py`, pictures `docs/evidence/G/editor_*.png`.
+- Lessons / gotchas for future agents:
+  - `cutwork_needle` makes `Stroke.color` a ThreadColor, and `EmbroideryElement._save_cached_stitch_groups` turns every colour that is not an inkex Color black. Two needles then merge into one block with no stop. It comes and goes with the stitch cache, so a test needs a shape the cache has never seen.
+  - Sfumato must not leave out the background by default: in a portrait the skin is often the colour of the wall and the face goes with it.
+  - The sfumato port is pinned to `trace/sfumato.py thread_shares` by numbers; change both together.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: sew-outs are handled in another project

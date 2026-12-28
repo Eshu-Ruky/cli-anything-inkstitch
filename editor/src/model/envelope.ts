@@ -50,6 +50,7 @@ function mapObject(o: StitchObject, g: Geometry, f: (p: Pt) => Pt): StitchObject
     exit: o.exit ? f(o.exit) : o.exit,
     guide: o.guide ? o.guide.map(f) : o.guide,
     carve: o.carve ? o.carve.map((l) => l.map(f)) : o.carve,
+    center: o.center ? f(o.center) : o.center,
     // Bent or leaned lettering is no longer plain text (lettering has its own Slant and Warp).
     text: undefined,
     kept: undefined,

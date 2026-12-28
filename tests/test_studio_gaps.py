@@ -9,6 +9,7 @@ import io
 import itertools
 import json
 import math
+import random
 import shutil
 
 import pytest
@@ -410,6 +411,32 @@ class TestCutwork:
         r = _cli("tools", "cutwork", "--project", proj, "--ids", "sq", "--needle", "1:112-157",
                  "--needle", "2:22-66", "--keep")
         assert r["needles"] == []
+
+    @needs_engine
+    def test_the_machine_stops_between_needles(self, tmp_path):
+        """`cutwork_needle` turns a line black when the engine caches it, so two needles become one."""
+        from cli_anything_inkstitch.engine_output import read_machine_file
+
+        def stops(svg):
+            out, _err = run_extension_full(discover(), "output", str(svg), args={"format": "dst"}, capture_stdout=True)
+            (tmp_path / "o.dst").write_bytes(out)
+            return sum(s[2] & 0xFF == 5 for s in read_machine_file(str(tmp_path / "o.dst")).stitches)
+
+        def square():       # of a size the engine's stitch cache does not know
+            side = random.uniform(20, 40)
+            return f'<path id="sq" d="M10,10 h{side:.4f} v{side:.4f} h-{side:.4f} Z" fill="#1565c0"/>'
+        proj, svg = _project(tmp_path, square())
+        _cli("tools", "cutwork", "--project", proj, "--ids", "sq")
+        assert [stops(svg), stops(svg)] == [1, 1]            # cold and warm cache
+
+        proj, svg = _project(tmp_path, square())             # the control
+        _cli("tools", "cutwork", "--project", proj, "--ids", "sq")
+        tree = etree.parse(str(svg))
+        for e in tree.getroot().iter():
+            if (e.get("id") or "").startswith("cut_needle"):
+                e.set(INK + "cutwork_needle", e.get("id")[10])
+        tree.write(str(svg))
+        assert stops(svg) == 0
 
     @needs_engine
     def test_bridges_are_not_cut(self, tmp_path):

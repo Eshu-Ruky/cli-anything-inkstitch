@@ -18,6 +18,8 @@ export interface FillOptions {
   splitAbove?: number;
   /** These rows are the finished surface: moving between their sections must not cross rows already sewn. */
   top?: boolean;
+  /** Open rows (trapunto): never stitch across the shape, start a new group instead. */
+  edgeOnly?: boolean;
   startNear?: P | null;
   /** Random (but repeatable) stitch offsets per row instead of the regular brick pattern. */
   randomShift?: boolean;
@@ -229,6 +231,8 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
   const theta = (opts.angleDeg * Math.PI) / 180;
   const mode = opts.mode ?? 'tatami';
   const L = Math.max(5, opts.stitchLen);
+  // Travel under rows still to come hides it only when the rows close up over it.
+  const top = opts.top && !opts.edgeOnly;
   // Rotate so that rows are horizontal. With a guide line, work in distance-along and
   // distance-across the line instead: straight rows there are parallel copies of the line here.
   const frame = guide ? guideFrame(guide) : null;
@@ -389,7 +393,7 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
   };
 
   let goTo: { seg: Seg; dir: number } | null = null;
-  if (opts.top) {
+  if (top) {
     const first = nearestUnused();
     if (touching(first, 1).length && touching(first, -1).length) {
       // Starting halfway would leave the other half behind finished rows: go to the end first.
@@ -410,7 +414,7 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
     // Travel to the new chain: stitch along the way if the path stays inside, else jump.
     const start: P = dist(cur, [seg.x0, seg.y]) <= dist(cur, [seg.x1, seg.y]) ? [seg.x0, seg.y] : [seg.x1, seg.y];
     if (group.length > 0 && !goTo) {
-      if (travelInside(cur, start, rot) && (!opts.top || dist(cur, start) <= 15 || staysUnder(cur, [start], unsewn))) {
+      if (opts.edgeOnly ? dist(cur, start) <= 5 : travelInside(cur, start, rot) && (!top || dist(cur, start) <= 15 || staysUnder(cur, [start], unsewn))) {
         group.push(...travelPoints(cur, start, Math.min(L, 30)));
       } else {
         groups.push(group);
@@ -431,7 +435,7 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
       chain.push({ seg, from, to });
       cur = [to, seg.y];
       atX = to;
-      if (opts.top) {
+      if (top) {
         const side = sideBranch(seg, dir);
         let way = side && wayUnder(touching(seg, dir), side);
         if (side && way) {
@@ -458,6 +462,8 @@ export function fillAreas(areas: Area[], opts: FillOptions): P[][] {
       }
       const next = overlapping(seg, seg.row + dir);
       if (!next) break;
+      // The next row starts well along: straight there would cross the fabric, so go round the edge.
+      if (opts.edgeOnly && Math.min(Math.abs(atX - next.x0), Math.abs(atX - next.x1)) > Math.max(15, opts.spacing * 2)) break;
       seg = next;
     }
     if (mode === 'satin') {

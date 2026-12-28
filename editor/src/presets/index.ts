@@ -37,6 +37,18 @@ export const HOOPS: HoopPreset[] = [
   { id: 'cap-360x70', width: 3600, height: 700, label: 'Wide cap 270°', inches: '14 × 2.75 in', cap: true },
 ];
 
+/** A long hoop that clips on at several places; the machine sews one `field` of it at a time. */
+export interface PositionHoop extends HoopPreset {
+  field: { width: number; height: number };
+  positions: number;
+}
+
+/** Multi-position hoops, by the sizes they are sold under. Upright: the long side is the height. */
+export const LONG_HOOPS: PositionHoop[] = [
+  { id: 'long-100x172', width: 1000, height: 1720, label: 'Long, 3 positions', inches: '4 × 6.75 in', field: { width: 1000, height: 1000 }, positions: 3 },
+  { id: 'long-130x300', width: 1300, height: 3000, label: 'Long, 3 positions', inches: '5 × 12 in', field: { width: 1300, height: 1800 }, positions: 3 },
+];
+
 /** Flat hoops only (cap frames are chosen deliberately, never automatically). */
 export const FLAT_HOOPS = HOOPS.filter((h) => !h.cap);
 

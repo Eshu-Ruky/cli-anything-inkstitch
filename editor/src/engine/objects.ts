@@ -2,8 +2,10 @@ import type { FillPattern, FillTexture, RunStyle, StitchObject, UnderlayType } f
 import { getFabric, type FabricPreset } from '../presets';
 import { offsetAreas } from './clip';
 import { contourFill } from './contour';
+import { CUT_STITCH, cutLines } from './cutwork';
 import { fillAreas } from './fill';
-import { areasOf, pathsOf, pointInArea, principalAngle, type Area, type P } from './geom';
+import { areasOf, dist, pathsOf, pointInArea, principalAngle, type Area, type P } from './geom';
+import { KNOT_SIZE, knotPoints, lineKnots } from './knots';
 import { OPEN_PATTERNS, patternFill } from './patterns';
 import { runStitches } from './run';
 import { prongStitches, styledRun } from './runStyles';
@@ -33,6 +35,7 @@ export interface ResolvedParams {
   fadeTo: number;
   fadeReverse: boolean;
   puff: boolean;
+  trapunto: boolean;
   motif: string;
   motifSize: number;
   ownMotif?: { pts: [number, number][]; aspect: number };
@@ -43,6 +46,9 @@ export interface ResolvedParams {
   runStyle: RunStyle;
   styleWidth: number;
   knotSpacing: number;
+  cutNeedle: number;
+  cutBridges: number;
+  cutBridge: number;
   density: number;
   width: number;
   shortStitches: boolean;
@@ -73,8 +79,11 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
   const isSatin = obj.type === 'satin' || obj.type === 'applique';
   // 3D puff: foam needs dense cover and nothing under it.
   const puff = obj.type === 'satin' && !!p.puff;
+  // Open rows: an underlay would show between them.
+  const trapunto = obj.type === 'tatami' && !!p.trapunto;
+  const cut = obj.type === 'run' && p.runStyle === 'cut';
   const defaultUnderlay: UnderlayType =
-    obj.type === 'run' || obj.type === 'stitches' || (obj.type === 'tatami' && OPEN_PATTERNS.includes(p.fillPattern ?? 'rows'))
+    obj.type === 'run' || obj.type === 'stitches' || trapunto || (obj.type === 'tatami' && OPEN_PATTERNS.includes(p.fillPattern ?? 'rows'))
       ? 'none'
       : isSatin
         ? f.satinUnderlay
@@ -82,7 +91,7 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
   return {
     angleDeg: p.angleDeg ?? 45,
     fillPattern: p.fillPattern ?? 'rows',
-    patternSpacing: p.patternSpacing ?? (p.fillPattern === 'motif' ? 10 : p.fillPattern === 'stipple' ? 40 : p.fillPattern === 'x-stitch' ? 25 : p.fillPattern === 'hexagon' ? 50 : 30),
+    patternSpacing: p.patternSpacing ?? (p.fillPattern === 'motif' ? 10 : p.fillPattern === 'stipple' ? 40 : p.fillPattern === 'x-stitch' ? 25 : p.fillPattern === 'hexagon' || p.fillPattern === 'knots' ? 50 : p.fillPattern === 'ripple' ? 20 : 30),
     motif: p.motif ?? 'wave',
     motifSize: p.motifSize ?? 60,
     ownMotif: p.ownMotif,
@@ -93,12 +102,16 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
     fadeTo: p.fadeTo ?? 0,
     fadeReverse: p.fadeReverse ?? false,
     puff,
-    rowSpacing: p.rowSpacing ?? f.rowSpacing,
-    stitchLength: p.stitchLength ?? (obj.type === 'run' ? 25 : obj.type === 'contour' ? 25 : 35),
+    trapunto,
+    rowSpacing: p.rowSpacing ?? (trapunto ? TRAPUNTO_SPACING : f.rowSpacing),
+    stitchLength: cut ? CUT_STITCH : p.stitchLength ?? (obj.type === 'run' ? 25 : obj.type === 'contour' ? 25 : 35),
     repeats: p.repeats ?? 1,
     runStyle: p.runStyle ?? ((p.repeats ?? 1) >= 3 ? 'triple' : 'single'),
-    styleWidth: p.styleWidth ?? (p.runStyle === 'candlewick' ? 24 : 20),
+    styleWidth: p.styleWidth ?? (p.runStyle === 'candlewick' ? 24 : p.runStyle === 'knot' || p.fillPattern === 'knots' ? KNOT_SIZE : 20),
     knotSpacing: p.knotSpacing ?? 50,
+    cutNeedle: p.cutNeedle ?? 1,
+    cutBridges: p.cutBridges ?? 0,
+    cutBridge: p.cutBridge ?? 15,
     density: p.density ?? (puff ? Math.min(2.5, f.satinDensity) : f.satinDensity),
     width: p.width ?? 30,
     shortStitches: p.shortStitches ?? !puff,
@@ -106,8 +119,9 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
     contourSpacing: p.contourSpacing ?? p.rowSpacing ?? f.rowSpacing,
     underlay: a.underlay === undefined || a.underlay === 'inherit' ? (puff ? 'none' : defaultUnderlay) : a.underlay,
     pullComp: a.pullComp === undefined || a.pullComp === 'inherit' ? (obj.type === 'run' ? 0 : f.pullComp) : a.pullComp,
-    tieIn: a.tieIn ?? true,
-    tieOff: a.tieOff ?? true,
+    // A cutting needle has no thread to tie.
+    tieIn: !cut && (a.tieIn ?? true),
+    tieOff: !cut && (a.tieOff ?? true),
     trimBefore: a.trimBefore ?? false,
     trimAfter: a.trimAfter ?? false,
     stopBefore: !!a.stopBefore,
@@ -117,14 +131,19 @@ export function resolveParams(obj: StitchObject, fabricId: string): ResolvedPara
     satinStyle: p.satinStyle ?? 'plain',
     autoSpacing: !!p.autoSpacing,
     densityEnd: puff ? 0 : p.densityEnd ?? 0,
-    underlay2: puff ? 'none' : a.underlay2 ?? 'none',
+    underlay2: puff || trapunto ? 'none' : a.underlay2 ?? 'none',
   };
 }
+
+/** Row spacing of open rows (trapunto) unless set (0.1 mm). */
+export const TRAPUNTO_SPACING = 20;
 
 /** Generate the stitch pieces of one object. Deterministic, no DOM. */
 export interface GenerateContext {
   /** Areas sewn later on top of this object (for partial appliqué). */
   coveredBy?: Area[];
+  /** The machine holds the design a quarter turn from how it is drawn (Project.hoopTurned). */
+  turned?: boolean;
 }
 
 export function generateObject(obj: StitchObject, fabricId: string, startNear: P | null, gctx: GenerateContext = {}): Piece[] {
@@ -137,6 +156,26 @@ export function generateObject(obj: StitchObject, fabricId: string, startNear: P
     case 'run': {
       const out: Piece[] = [];
       let cur = entry;
+      if (r.runStyle === 'knot') {
+        // Each knot on its own: a line of thread between them would show.
+        for (const path of pathsOf(g)) {
+          const at = lineKnots(path.points, path.closed, r.styleWidth, r.knotSpacing);
+          if (cur && at.length > 1 && dist(cur, at[at.length - 1]) < dist(cur, at[0])) at.reverse();
+          for (const c of at) out.push({ pts: knotPoints(c, r.styleWidth) });
+          cur = at[at.length - 1] ?? cur;
+        }
+        return out;
+      }
+      if (r.runStyle === 'cut') {
+        const left = pathsOf(g).flatMap((path) => cutLines(path.points, path.closed, r.cutNeedle, r.cutBridges, r.cutBridge, gctx.turned));
+        while (left.length) {
+          const pts = takeNearest(left, (l) => [l[0], l[l.length - 1]], cur);
+          if (cur && dist(cur, pts[pts.length - 1]) < dist(cur, pts[0])) pts.reverse();
+          out.push({ pts });
+          cur = pts[pts.length - 1];
+        }
+        return out;
+      }
       for (const path of pathsOf(g)) {
         let st = styledRun(path.points, path.closed, { style: r.runStyle, stitchLength: r.stitchLength, width: r.styleWidth, knotSpacing: r.knotSpacing, motif: r.motif, motifSize: r.motifSize, ownMotif: r.ownMotif }, cur);
         if (st.length > 1 && r.pathRepeat !== 'none') st = repeatPath(st, r.pathRepeat === 'repeat' ? 3 : 2);
@@ -165,10 +204,14 @@ export function generateObject(obj: StitchObject, fabricId: string, startNear: P
               motifSize: r.motifSize,
               ownMotif: r.ownMotif,
               seed: r.seed,
+              center: obj.center,
+              knotSize: r.styleWidth,
+              edgeOnly: r.trapunto,
             })
           : obj.type === 'tatami'
           ? fillAreas(areas, {
               top: true,
+              edgeOnly: r.trapunto,
               randomShift: r.randomShift,
               texture: r.texture,
               textureSize: r.textureSize,

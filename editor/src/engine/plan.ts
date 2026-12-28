@@ -151,7 +151,7 @@ export function generatePlan(project: Project): StitchPlan {
         obj.type === 'applique' && obj.params.partialCover
           ? sewn.slice(index + 1).filter((o) => o.visible && o.type !== 'run').flatMap((o) => areasOf(o.geometry))
           : undefined;
-      pieces = generateObject(obj, project.fabricPreset, b.pos, { coveredBy });
+      pieces = generateObject(obj, project.fabricPreset, b.pos, { coveredBy, turned: project.hoopTurned });
     }
     if (r.minStitch > 0 && !isRawGeometry(obj, kept)) pieces = pieces.map((p) => ('pts' in p ? { ...p, pts: dropShortStitches(p.pts, r.minStitch) } : p));
     pieces = pieces.filter((p) => !('pts' in p) || p.pts.length > 0);
@@ -189,12 +189,16 @@ export function generatePlan(project: Project): StitchPlan {
     }
 
     const isRaw = obj.geometry.kind === 'stitches' || !!kept;
+    // Knots stand alone, and a cut line must not be carried on across its bridges.
+    const apart = !isRaw && (obj.type === 'run' ? r.runStyle === 'knot' || r.runStyle === 'cut' : obj.type === 'tatami' && r.fillPattern === 'knots');
     // Hops between this object's own parts can travel inside it instead of jumping.
     let ctx: TravelContext | null | undefined;
     let covered: ReturnType<typeof topCover> | undefined;
     const travel = (from: P, to: P, next: number): P[] | null => {
-      if (isRaw || obj.type === 'run' || obj.type === 'applique') return null;
+      if (isRaw || apart || obj.type === 'run' || obj.type === 'applique') return null;
       if (ctx === undefined) ctx = travelContext(areasOf(obj.geometry));
+      // The fabric shows between these stitches, so go round the edge.
+      if (r.trapunto || (obj.type === 'tatami' && r.fillPattern === 'ripple')) return travelPath(ctx, from, to, true);
       const route = travelPath(ctx, from, to);
       // On top of finished stitching it would show as a line across it: cut the thread instead.
       // A hop too short to cut stays stitched, because a loose thread there shows no less.
@@ -228,7 +232,7 @@ export function generatePlan(project: Project): StitchPlan {
         const needTrim = pendingTrim || d > trimAbove;
         const route =
           !pendingTrim && d > TRAVEL_STITCH_MAX ? (firstGroup ? branchRoute(b.pos, target) : travel(b.pos, target, pi)) : null;
-        if (d <= TRAVEL_STITCH_MAX && !pendingTrim && !isRaw) {
+        if (d <= (apart ? 1 : TRAVEL_STITCH_MAX) && !pendingTrim && !isRaw) {
           trimmed = false;
         } else if (route) {
           // Stitch the way there (hidden under the stitching), then carry on without a trim.

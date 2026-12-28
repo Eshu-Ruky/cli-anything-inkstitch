@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import pathlib
+import random
 from collections import Counter
 
 import pytest
@@ -170,6 +171,15 @@ class TestNothingSilent:
         assert els["m_s1"].get("d").count("L") + els["m_s1"].get("d").count(" ") >= 2
         assert els["m_s2"].get("d").startswith("M")        # starts where the jump landed
 
+    def test_what_shows_through_open_stitches_is_kept(self):
+        def below(**params):
+            els, _ = built(obj("low", "tatami", box(-300, -300, 600, 600)),
+                           obj("top", "tatami", box(-150, -150, 300, 300), params=params,
+                               sewn={"data": self.SEWN}), removeHidden=True)
+            return els["low"].get("d").count("M")
+        assert below() == 2                      # a hole under a dense fill
+        assert below(trapunto=True) == below(fillPattern="ripple") == 1
+
     def test_unedited_imported_part_keeps_its_stitches(self):
         o = obj("k", "tatami", box(0, 0, 200, 200))
         kept = {"data": self.SEWN, "type": "tatami", "geometry": o["geometry"], "params": {}}
@@ -184,6 +194,42 @@ class TestSewn:
             sewn, _ = sew(tmp_path, design(obj("f", "tatami", box(-150, -150, 300, 300), params={"angleDeg": deg},
                                                advanced={"underlay": "none"})), "--no-finish")
             assert abs(main_angle(sewn) - deg) <= 2
+
+    def test_trapunto_goes_round_the_edge(self, tmp_path):
+        """Two legs under a bar: plain rows travel across the shape, trapunto only along its edge."""
+        shape = {"kind": "polygon", "points": [[-250, -250], [250, -250], [250, 250], [100, 250], [100, -50],
+                                               [-100, -50], [-100, 250], [-250, 250]]}
+        from shapely.geometry import LineString, Polygon
+        middle = Polygon([(x / 10, y / 10) for x, y in shape["points"]]).buffer(-1.5)
+
+        def inside(**params):
+            """Thread (mm) well inside the shape that is not a level row."""
+            sewn, _ = sew(tmp_path, design(obj("f", "tatami", shape, params={"angleDeg": 0, **params},
+                                               advanced={"underlay": "none"})), "--no-finish")
+            dx, dy = 25 - max(p[0] for p in sewn if p[2] == 0), 25 - max(p[1] for p in sewn if p[2] == 0)
+            across = sum(LineString([(a[0] + dx, a[1] + dy), (b[0] + dx, b[1] + dy)]).intersection(middle).length
+                         for a, b in stitches(sewn) if abs(a[1] - b[1]) > 0.3)
+            rows = {round(a[1], 0) for a, b in stitches(sewn) if abs(a[1] - b[1]) < 0.15 and abs(a[0] - b[0]) > 1}
+            return across, len(rows)
+        plain, _ = inside(rowSpacing=20)
+        open_rows, rows = inside(trapunto=True)
+        assert plain > 10 and open_rows < 1
+        assert 20 <= rows <= 27                  # 2 mm apart over 50 mm unless set
+
+    def test_the_machine_stops_between_cutting_needles_and_bridges_stay(self, tmp_path):
+        """Bridges are 1 mm here, under the engine's 3 mm collapse_len."""
+        x0 = random.randrange(-300, 0)               # a place the engine's stitch cache does not know
+
+        def cut(oid, needle, y, thread):
+            data = [v for a, b in ((0, 100), (110, 200)) for v in
+                    (x0 + a, y, 1, *(w for x in range(a, b + 1, 10) for w in (x0 + x, y, 0)))]
+            return obj(oid, "run", line((x0, y), (x0 + 200, y)), thread=thread,
+                       params={"runStyle": "cut", "cutNeedle": needle}, sewn={"data": data})
+        d = design(cut("a", 1, 0, "red"), cut("b", 3, 50, "blue"))
+        for _cache in ("cold", "warm"):
+            sewn, _ = sew(tmp_path, d, "--no-finish", fmt="dst")
+            assert sum(p[2] == 5 for p in sewn) == 1
+            assert sum(math.dist(a[:2], b[:2]) for a, b in stitches(sewn)) == pytest.approx(38, abs=0.5)
 
     def test_a_turned_hoop_is_turned_back(self, tmp_path):
         def shape(**more):
@@ -260,15 +306,17 @@ class TestFromTheEditor:
         own = [o["why"] for o in report["objects"] if o["as"] == "editor stitches"]
         assert own == {"own-stitches": ["motif fill", "diamond texture", "appliqué", "chain line stitch"],
                        "patch-stitches": ["merrow satin", "hexagon fill", "rope2 line stitch", "rope3 line stitch"],
+                       "open-stitches": ["ripple fill", "knots fill", "knot line stitch",
+                                         "cut line stitch", "cut line stitch"],
                        }.get(path.name.split(".")[0], [])
 
     @needs_binary
-    @pytest.mark.parametrize("name", ["heart", "own-stitches", "patch-stitches"])
+    @pytest.mark.parametrize("name", ["heart", "own-stitches", "patch-stitches", "open-stitches"])
     def test_it_sews_the_same_size_as_in_the_editor(self, tmp_path, name):
         path = next(p for p in FROM_EDITOR if p.name.startswith(name))
         d = json.loads(path.read_text(encoding="utf-8"))
         sewn, _ = sew(tmp_path, d)
-        drawn = [(o["sewn"]["data"][i] / 10, o["sewn"]["data"][i + 1] / 10) for o in d["objects"]
+        drawn = [(o["sewn"]["data"][i] / 10, o["sewn"]["data"][i + 1] / 10) for o in d["objects"] if o["visible"]
                  for i in range(0, len(o["sewn"]["data"]), 3) if o["sewn"]["data"][i + 2] == 0]
         for axis in (0, 1):
             ours = [p[axis] for p in sewn if p[2] == 0]

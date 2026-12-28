@@ -312,6 +312,7 @@ Passed on from Digitize Studio (Ruky, 2026-12-28: "All seven"). Each has a CLI h
 - [x] **G-5** Hoops with fixed positions: `multihoop positions` (CLI half). Offsets are worked out from the hoop's sizes; no maker's table was found, so check them on the hoop.
 - [x] **G-6** Cutwork: `tools cutwork` (CLI half).
 - [x] **G-7** Sfumato: `photo sfumato` (CLI half).
-- [ ] **G-8** The editor halves of G-1 to G-7. Start from `editor/`, not from Digitize Studio's own copy.
+- [x] **G-8** The editor halves of G-1 to G-7, in `editor/`: puff drawn raised, trapunto switch, ripple and French knot fills, knot lines and single knots, cut lines for four needles, long hoops with positions, sfumato photos.
+- [x] **G-8a** `tools cutwork` and `document import-design` could lose the machine's stop between two cutting needles (the engine's stitch cache paints `cutwork_needle` lines black). The lines keep their needle's colour and no longer carry that setting.
 
 Left out: sequins (only DST carries them through our file library), beads, chenille and Wi-Fi sending, which need machine hardware.

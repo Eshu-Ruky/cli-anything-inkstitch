@@ -43,7 +43,7 @@ export function downloadProjectJson(project: Project) {
 }
 
 /** Printable worksheet: picture, size, stitch count, colors in order and the sewing order. jsPDF loads on demand. */
-export async function colorSheetPdf(project: Project, plan: StitchPlan, thumbnail?: string): Promise<Uint8Array> {
+export async function colorSheetPdf(project: Project, plan: StitchPlan, thumbnail?: string, notes: string[] = []): Promise<Uint8Array> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const chart = THREAD_CHARTS.find((c) => c.id === project.threadChart)?.name ?? 'Madeira';
@@ -85,6 +85,19 @@ export async function colorSheetPdf(project: Project, plan: StitchPlan, thumbnai
     y += 6.5;
   }
   y = Math.max(y, 104) + 6;
+  if (notes.length) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('Hoop positions', 18, y);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    y += 7;
+    for (const line of doc.splitTextToSize(notes.join('\n'), 174) as string[]) {
+      doc.text(line, 18, y);
+      y += 5.5;
+    }
+    y += 6;
+  }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.text(`Thread order · ${chart}`, 18, y);

@@ -2,7 +2,8 @@ import { ANGLED_PATTERNS } from '../../engine/patterns';
 import { withGroups } from '../../model/arrange';
 import { colorBlocks, soloHiddenIds } from '../../model/project';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { geometryBounds, type P } from '../../engine/geom';
+import { areasOf, geometryBounds, type P } from '../../engine/geom';
+import { rippleCenters } from '../../engine/ripple';
 import { MAX_OBJECT_SIZE } from '../../engine/plan';
 import { columnFromRails } from '../../engine/satin';
 import { defaultTextSpec, layoutText, loadSpecFont, makeTextObject } from '../../importers/lettering';
@@ -43,6 +44,7 @@ type Drag =
   | { kind: 'move'; start: P; orig: StitchObject[]; b0: Bounds | null; lines: SnapLines | null }
   | { kind: 'marquee'; start: P; end: P; additive: boolean }
   | { kind: 'angle'; ids: string[]; center: P }
+  | { kind: 'center'; id: string }
   | { kind: 'scale'; anchor: P; startDist: number; orig: StitchObject[]; b0: Bounds | null; lines: SnapLines | null }
   | { kind: 'rotate'; center: P; start: P; orig: StitchObject[] }
   | { kind: 'node'; id: string; key: string }
@@ -425,6 +427,10 @@ export function Canvas({ readOnly, onImportFile, onImportClick, onOpenStitchFile
   const angleBounds = angleObjs ? objectsBounds(angleObjs) : null;
   const angleCenter: P | null = angleBounds ? [(angleBounds.minX + angleBounds.maxX) / 2, (angleBounds.minY + angleBounds.maxY) / 2] : null;
 
+  // The dot a ripple fill closes in on. One part only: with several, each has its own middle.
+  const rippleObj = single && single.type === 'tatami' && single.params.fillPattern === 'ripple' && !single.locked ? single : null;
+  const rippleCenter = useMemo(() => (rippleObj ? rippleObj.center ?? (rippleCenters(areasOf(rippleObj.geometry))[0] as P | undefined) ?? null : null), [rippleObj]);
+
   const ensureActiveThread = () => useEditor.getState().ensureActiveThread();
 
   /** Click-to-fill: fill the area the click is in; the Fill tool stays on for the next one. */
@@ -547,6 +553,10 @@ export function Canvas({ readOnly, onImportFile, onImportClick, onOpenStitchFile
       const h = handle.getAttribute('data-handle')!;
       if (h === 'angle' && angleObjs && angleCenter) {
         setDrag({ kind: 'angle', ids: angleObjs.map((o) => o.id), center: angleCenter });
+        return;
+      }
+      if (h === 'center' && rippleObj) {
+        setDrag({ kind: 'center', id: rippleObj.id });
         return;
       }
       if (h === 'rotate') {
@@ -704,6 +714,9 @@ export function Canvas({ readOnly, onImportFile, onImportClick, onOpenStitchFile
         return;
       case 'angle':
         s.setParams(drag.ids, { angleDeg: angleFromDrag(drag.center, wp) }, 'angle-drag');
+        return;
+      case 'center':
+        s.setRippleCenter(drag.id, toPt(wp), 'center-drag');
         return;
       case 'scale': {
         // Uniform scale about the opposite corner, always from the original objects.
@@ -1045,6 +1058,16 @@ export function Canvas({ readOnly, onImportFile, onImportClick, onOpenStitchFile
           );
         }
       }
+    }
+    if (!dragging && rippleCenter && tool === 'select') {
+      const [cx, cy] = toScreen(v, rippleCenter);
+      overlays.push(
+        <g key="center">
+          <title>Ripple center: drag it</title>
+          <circle cx={cx} cy={cy} r={11} fill="none" stroke="#fff" strokeWidth={1.4} pointerEvents="none" />
+          <circle data-handle="center" cx={cx} cy={cy} r={7} fill="var(--sb-accent)" stroke="#fff" strokeWidth={1.6} className="h-grab" />
+        </g>,
+      );
     }
     if (!dragging && single && single.geometry.kind === 'satin' && (view === 'objects' || view === 'artwork')) {
       const g = single.geometry;
