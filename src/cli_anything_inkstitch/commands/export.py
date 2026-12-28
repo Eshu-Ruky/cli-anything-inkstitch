@@ -233,7 +233,9 @@ def _engine_check(ctx, binary, svg_path, ids):
 def worksheet_cmd(ctx, project_path, out, fmt, title, spm, knockout, overlay):
     """Write a one-page production worksheet PDF for the machine operator (P7-6).
 
-    Thread order with swatches, names and numbers, stitches per thread, total
+    The thread weight and needle size to use (T-1: `document
+    set-thread-weight`, or picked from the design when that was not run),
+    thread order with swatches, names and numbers, stitches per thread, total
     stitches, trims, colour changes, sewn size, run time, the hoop or cap frame
     with the design drawn in it to scale, fabric and backing (from
     `document set-context`; anything not recorded is left as a line to write
@@ -248,6 +250,7 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm, knockout, overlay):
         read_pattern,
         thread_blocks,
     )
+    from cli_anything_inkstitch.embroidery.thread_weight import sheet_advice
     from cli_anything_inkstitch.engine_output import engine_message
 
     out = require_absolute(out, "out")
@@ -286,6 +289,8 @@ def worksheet_cmd(ctx, project_path, out, fmt, title, spm, knockout, overlay):
         sheet = ws.build(threadlist, machine, proj.session,
                          title=title or Path(proj.svg_path).stem, fmt=fmt, spm=spm,
                          laydown=ws.laydown_thread(_tree.getroot()) if _tree is not None
+                         else None,
+                         weights=sheet_advice(_tree, proj.session) if _tree is not None
                          else None)
         # thread as sewn: stitches, split stitches and untrimmed travel; not
         # frame moves after a cut (needle_path.py)
