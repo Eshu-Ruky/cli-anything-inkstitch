@@ -61,6 +61,37 @@ def engine_message(stderr: str | bytes | None, limit: int = 500) -> str:
     return text[:limit]
 
 
+def writable_formats() -> list[dict]:
+    """The formats the engine can write, as pyembroidery describes them.
+
+    lib/output.py write_embroidery_file hands the file to pystitch.write, which
+    only writes a format that has a writer; for the others in the list it
+    fails with "Error writing". Tried one by one on 3.3.0: the 19 with a
+    writer work, the 31 without fail (AU-8).
+    """
+    from pyembroidery.PyEmbroidery import supported_formats
+    return [f for f in supported_formats() if "writer" in f]
+
+
+# lib/extensions/zip.py Zip.__init__: formats that get a --format-<ext> option
+# must be of these categories; the rest are its own.
+ZIP_CATEGORIES = ("embroidery", "color", "image", "stitch", "quilting")
+ZIP_EXTRAS = ("svg", "threadlist", "png-realistic", "png-simple")
+
+
+def require_writable(formats: list[str], in_zip: bool = False) -> None:
+    """Refuse a format the engine would only fail on, and say what works."""
+    from cli_anything_inkstitch.errors import UserError
+    known = [f["extension"] for f in writable_formats()
+             if not in_zip or f.get("category") in ZIP_CATEGORIES]
+    if in_zip:
+        known += [x for x in ZIP_EXTRAS if x not in known]
+    bad = [f for f in formats if f.lower() not in known]
+    if bad:
+        raise UserError(f"Ink/Stitch cannot write {', '.join(bad)}"
+                        f"{' in a zip' if in_zip else ''}; it can write: {', '.join(known)}")
+
+
 def _pyembroidery_reader(fmt: str):
     """pyembroidery's reader for an extension, or None (png/svg/txt are write-only)."""
     from pyembroidery.PyEmbroidery import supported_formats
@@ -333,6 +364,17 @@ def attribute_issue_ids(binary: str, svg_path: str, issues: list[dict],
             i.setdefault("id", None)
 
 
+def harmless_issues(svg_path: str, issues: list[dict]) -> int:
+    """svg/validation.py mark_harmless on a file; 0 when it can't be read."""
+    from cli_anything_inkstitch.svg.validation import mark_harmless
+    if not issues:
+        return 0
+    try:
+        return mark_harmless(etree.parse(svg_path).getroot(), issues)
+    except Exception:  # noqa: BLE001 - a convenience: the warnings stay as they are
+        return 0
+
+
 def engine_check(binary: str, svg_path: str, ids: list[str] | None = None) -> dict:
     """The engine's own validation of what is being exported, for the export
     payload (AUDIT H4). Never raises: export does not block on it.
@@ -364,13 +406,16 @@ def engine_check(binary: str, svg_path: str, ids: list[str] | None = None) -> di
     except Exception as e:  # noqa: BLE001
         return {"checked": False, "reason": f"troubleshoot output unreadable: {e}"}
     attribute_issue_ids(binary, svg_path, parsed["issues"], ids=ids)
-    issues = [{k: i[k] for k in ("category", "name", "id", "id_candidates", "label", "x_mm", "y_mm")
+    harmless = harmless_issues(svg_path, parsed["issues"])
+    issues = [{k: i[k] for k in ("category", "name", "id", "id_candidates", "label", "x_mm", "y_mm",
+                                 "harmless")
                if k in i}
               for i in parsed["issues"]]
     return {"checked": True,
             "errors": len(parsed["errors"]),
             "warnings": len(parsed["warnings"]),
             "type_warnings": len(parsed["type_warnings"]),
+            "harmless": harmless,
             "issues": issues}
 
 

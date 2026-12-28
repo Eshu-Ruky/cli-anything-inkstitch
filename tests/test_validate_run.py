@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
-import pytest
 from click.testing import CliRunner
 
 from cli_anything_inkstitch.cli import root
@@ -157,7 +156,8 @@ def test_validate_run_parses_extension_output(fixture_svg, project_path):
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
     assert data["ok"] is False
-    assert data["counts"] == {"errors": 1, "warnings": 1, "type_warnings": 0}
+    assert data["counts"] == {"errors": 1, "warnings": 1, "type_warnings": 0,
+                              "harmless": 0}
     assert data["errors"][0]["label"] == "logo_outline"
     assert data["errors"][0]["x_mm"] == 25.4
 

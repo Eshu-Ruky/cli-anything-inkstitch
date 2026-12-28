@@ -14,6 +14,8 @@ from cli_anything_inkstitch.engine_output import (
     engine_check,
     long_stitches,
     readable_member,
+    require_writable,
+    writable_formats,
 )
 from cli_anything_inkstitch.errors import BinaryError, UserError
 from cli_anything_inkstitch.export_knockout import engine_svg, knockout_options, wanted
@@ -29,11 +31,12 @@ def export():
 @export.command("formats")
 @click.pass_context
 def formats(ctx):
-    """List supported export formats (introspected from pyembroidery)."""
+    """List the formats `export file` can write (from pyembroidery).
+
+    `schema list-machine-formats` has the read-only ones too."""
     try:
-        from pyembroidery.PyEmbroidery import supported_formats
         rows = []
-        for f in supported_formats():
+        for f in writable_formats():
             rows.append({
                 "extension": f.get("extension"),
                 "description": f.get("description", ""),
@@ -60,6 +63,7 @@ def formats(ctx):
 @click.pass_context
 def file_cmd(ctx, project_path, fmt, out, ids, require_gate, engine_check_on, knockout, overlay):
     out = require_absolute(out, "out")
+    require_writable([fmt])
     if require_gate:
         from cli_anything_inkstitch.artifact.gate import require_gate as _require
         from cli_anything_inkstitch.commands._helpers import get_project_path
@@ -129,7 +133,8 @@ def zip_cmd(ctx, project_path, fmts, out, png_realistic, include_svg, threadlist
             png_simple, png_simple_line_width_mm, dpi_realistic, dpi_simple, x_repeats, y_repeats,
             x_spacing_mm, y_spacing_mm, engine_check_on, knockout, overlay):
     out = require_absolute(out, "out")
-    args = {f"format-{f.strip()}": "true" for f in fmts.split(",") if f.strip()}
+    args = {f"format-{f.strip().lower()}": "true" for f in fmts.split(",") if f.strip()}
+    require_writable([k[len("format-"):] for k in args], in_zip=True)
     if png_realistic:
         # lib/extensions/zip.py Zip.__init__ reads --format-png-realistic (dest
         # png_realistic); generate_output_files writes <base>_realistic.png via
@@ -207,11 +212,12 @@ def _engine_check(ctx, binary, svg_path, ids):
     check = engine_check(binary, svg_path, ids)
     if ctx.obj and ctx.obj.get("json"):
         return check
-    if check.get("checked") and (check["errors"] or check["warnings"]):
+    left = check.get("warnings", 0) - check.get("harmless", 0)
+    if check.get("checked") and (check["errors"] or left):
         names = sorted({i["name"] for i in check["issues"]
-                        if i["category"] in ("error", "warning")})
+                        if i["category"] in ("error", "warning") and not i.get("harmless")})
         click.echo(f"warning: file written, but Ink/Stitch reports {check['errors']} error(s), "
-                   f"{check['warnings']} warning(s): {', '.join(names)} "
+                   f"{left} warning(s): {', '.join(names)} "
                    f"(see engine_check; `validate run` for detail)", err=True)
     elif not check.get("checked"):
         click.echo(f"warning: file written, but the engine check did not run: {check['reason']}",

@@ -563,3 +563,6 @@ the reference designs (`docs/evidence/P7-9/`):
     closed the eyes of "e" and "&". A plan too thin for a fill was kept although half the letter was
     bare: cut its junctions another way first. The checks per letter passed all but the last, so look
     at the whole word, in more than one font.
+53. **A sliver of transparency is a crop, not a background** (AU-11): a logo on a white page, cut out
+    a pixel or two too wide, had its page sewn white, because any see-through pixel counted as the
+    background. Ask how deep the clear part reaches, and what colour lies next to it.

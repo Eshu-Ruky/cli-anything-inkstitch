@@ -178,6 +178,8 @@ def reduce_colors(rgb, colors: int, min_color_frac: float = MIN_COLOR_FRAC,
     """
     import numpy as np
     from PIL import Image, ImageFilter
+
+    from cli_anything_inkstitch.trace.raster import unique_rgb
     if colors < 1:
         raise ValueError("colors must be >= 1")
     smooth = rgb.filter(ImageFilter.MedianFilter(3))
@@ -186,7 +188,7 @@ def reduce_colors(rgb, colors: int, min_color_frac: float = MIN_COLOR_FRAC,
     fit = arr[~clr] if clr is not None else arr
     if len(fit) == 0:
         raise ValueError("image is fully transparent")
-    uniq, inv_counts = np.unique(fit, axis=0, return_counts=True)
+    uniq, _, inv_counts = unique_rgb(fit)
     lab_u = srgb_to_lab(uniq)
     centers = kmeans_colors(lab_u, inv_counts.astype(np.float64), colors)
     # merge centers the eye can't tell apart
@@ -200,8 +202,8 @@ def reduce_colors(rgb, colors: int, min_color_frac: float = MIN_COLOR_FRAC,
         return np.argmin(((lab_px[:, None, :] - cs[None]) ** 2).sum(-1), 1)
 
     # assign every distinct color once, then map pixels through it
-    all_u, all_inv = np.unique(arr, axis=0, return_inverse=True)
-    lbl = assign(srgb_to_lab(all_u), centers)[all_inv.reshape(-1)]
+    all_u, all_inv, _ = unique_rgb(arr)
+    lbl = assign(srgb_to_lab(all_u), centers)[all_inv]
 
     w, h = rgb.size
     kc = None
@@ -283,7 +285,8 @@ def edge_mixtures(lbl, centers, max_frac: float = MIX_MAX_FRAC,
     Returns [(c, a, b)].
     """
     import numpy as np
-    from PIL import Image, ImageFilter
+
+    from cli_anything_inkstitch.trace.raster import grow
     k = len(centers)
     counts = np.bincount(lbl.reshape(-1), minlength=k)
     total = counts.sum()
@@ -291,9 +294,7 @@ def edge_mixtures(lbl, centers, max_frac: float = MIX_MAX_FRAC,
 
     def near_mask(i):
         if i not in near:
-            m = Image.fromarray(((lbl == i) * 255).astype(np.uint8), "L")
-            near[i] = np.asarray(m.filter(
-                ImageFilter.MaxFilter(2 * near_px + 1))) > 0
+            near[i] = grow(lbl == i, 2 * near_px + 1)
         return near[i]
 
     out = []
@@ -334,13 +335,14 @@ def fold_slivers(lbl, k, size: int = SLIVER_OPEN_PX):
     """
     import numpy as np
     from PIL import Image, ImageFilter
+
+    from cli_anything_inkstitch.trace.raster import grow, shrink
     survive = np.zeros(lbl.shape, dtype=bool)
     near = np.zeros(lbl.shape, dtype=np.int32)
     for c in range(k):
-        m = Image.fromarray(((lbl == c) * 255).astype(np.uint8), "L")
-        o = m.filter(ImageFilter.MinFilter(size)).filter(ImageFilter.MaxFilter(size))
-        survive |= np.asarray(o) > 0
-        near += np.asarray(m.filter(ImageFilter.MaxFilter(2 * size - 1))) > 0
+        m = lbl == c
+        survive |= grow(shrink(m, size), size)
+        near += grow(m, 2 * size - 1)
     # Only a sliver that sits between two OTHER colors is a blend.  A star
     # tip or a thin real line touches one other color only and keeps its
     # pixels (folding them blunted a star's tips by ~3 px).
@@ -397,7 +399,10 @@ def layer_masks(index, palette, background, overlap_px: int = 0, first=()):
     pixels of LATER layers within overlap_px of itself (they are stitched
     on top, so the underlap stays hidden and the seam can't open).
     """
-    from PIL import ImageChops, ImageFilter
+    import numpy as np
+    from PIL import Image, ImageChops
+
+    from cli_anything_inkstitch.trace.raster import grow
     hist = index.histogram()
     order = sorted((i for i in range(len(palette))
                     if i != background and hist[i] > 0),
@@ -412,7 +417,7 @@ def layer_masks(index, palette, background, overlap_px: int = 0, first=()):
             later = masks[order[n + 1]]
             for j in order[n + 2:]:
                 later = ImageChops.lighter(later, masks[j])
-            grown = m.filter(ImageFilter.MaxFilter(2 * overlap_px + 1))
+            grown = Image.fromarray(grow(np.asarray(m), 2 * overlap_px + 1), "L")
             m = ImageChops.lighter(m, ImageChops.multiply(grown, later))
         out.append((i, hist[i], m))
     return out
@@ -463,9 +468,10 @@ def merge_specks(index, palette, min_area_px: float, min_width_px: float,
     Returns (new index image, [{"color", "area_px", "bbox_px", "reason"}]).
     """
     import numpy as np
-    from PIL import Image, ImageFilter
+    from PIL import Image
     from scipy import ndimage
 
+    from cli_anything_inkstitch.trace.raster import grow, shrink
     lbl = np.asarray(index).astype(np.int32).copy()
     k = len(palette)
     size = max(1, 2 * round((min_width_px - 1) / 2) + 1)
@@ -479,9 +485,7 @@ def merge_specks(index, palette, min_area_px: float, min_width_px: float,
                 continue
             areas = np.bincount(comp.ravel())[1:]
             if size > 1:
-                m = Image.fromarray(((lbl == c) * 255).astype(np.uint8), "L")
-                opened = np.asarray(m.filter(ImageFilter.MinFilter(size))
-                                    .filter(ImageFilter.MaxFilter(size))) > 0
+                opened = grow(shrink(lbl == c, size), size)
                 keeps = np.bincount(comp[opened].ravel(), minlength=n + 1)[1:]
             else:
                 keeps = areas
@@ -889,12 +893,19 @@ def import_image(image_path, colors=6, width_mm=None, height_mm=None,
                  simplify_mm=SIMPLIFY_MM, sew_first=(), keep_details=True):
     """Whole pipeline. Returns (tree, kd, ImportResult).
 
-    background: "auto" (transparent, else dominant border color), "none"
+    background: "auto" (transparent, else dominant border color; a clear
+    sliver round a white page is not one, raster.paper_with_clear_edge), "none"
     (stitch every color), or a "#rrggbb" color to drop.  sew_first:
     "#rrggbb" colors (nearest layer each) that sew first, in that order;
     the shapes that should look in front sew last.
     """
+    import numpy as np
+
+    from cli_anything_inkstitch.trace.raster import paper_with_clear_edge
     rgb, clear = load_flat(image_path)
+    if (background == "auto" and clear is not None
+            and paper_with_clear_edge(np.asarray(rgb), np.asarray(clear) > 0)):
+        clear = None        # flattened onto white, the edge is more of the page
     index, palette = reduce_colors(rgb, colors, min_color_frac, clear)
     if background == "auto":
         bg = pick_background(index, palette)
@@ -904,6 +915,10 @@ def import_image(image_path, colors=6, width_mm=None, height_mm=None,
         want = _parse_hex(background)
         real = [i for i, c in enumerate(palette) if c is not None]
         bg = min(real, key=lambda i: _dist2(palette[i], want))
+        if palette[-1] is None:         # what is see-through is not sewn either
+            gone = len(palette) - 1
+            index = index.point(lambda v: bg if v == gone else v)
+            palette = palette[:-1]
     # px per mm of the source at the requested physical size
     src_w, src_h = rgb.size
     if width_mm is not None:

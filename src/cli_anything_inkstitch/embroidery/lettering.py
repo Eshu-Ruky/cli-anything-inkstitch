@@ -18,11 +18,10 @@ Engine contract (readers cited — the format is the engine's, not ours):
 * shipped fonts live under <binary>/../Resources/fonts/src, each file
   optionally .xz-compressed (font.json.xz, ltr.svg.xz).
 
-Shipped fonts are NOT laid out here: the engine does that itself
-(embroidery/lettering_engine.py), because it also handles ligatures,
-right-to-left text, commands, clips, markers and the upgrade of old params.
-This module composes the fonts the engine cannot look up by name: a font
-folder, or a custom font. It lays out one character at a time.
+The engine lays out the text itself where it can (embroidery/lettering_engine.py),
+because it also handles ligatures, right-to-left text, commands, clips, markers
+and the upgrade of old params. `compose` here is what is left for a font folder
+when no engine is installed or it cannot read the font: one character at a time.
 
 Scaling multiplies geometry only. Params like zigzag_spacing_mm stay
 physical — correct: density shouldn't change with letter size — which is

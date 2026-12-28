@@ -52,7 +52,7 @@ class TestEngineCheckNeverRaises:
     def test_clean_document(self):
         c = self._with(return_value=(CLEAN_SVG, "All selected shapes are valid!"))
         assert c == {"checked": True, "errors": 0, "warnings": 0, "type_warnings": 0,
-                     "issues": []}
+                     "harmless": 0, "issues": []}
 
     def test_empty_answer_is_not_clean(self):
         c = self._with(return_value=(b"", "boom"))

@@ -15,6 +15,7 @@ from cli_anything_inkstitch.project import ProjectFile, project_lock, require_ab
 from cli_anything_inkstitch.svg.document import (
     all_addressable_elements,
     load_svg,
+    rename_quoted_ids,
     save_svg,
 )
 from cli_anything_inkstitch.svg.elements import classify, element_summary, sewn_elements
@@ -58,6 +59,7 @@ def open_cmd(ctx, project_path, svg_path, force):
             )
         # Load, stamp inkstitch_svg_version if missing, write back.
         tree = load_svg(svg_path)
+        renamed = rename_quoted_ids(tree.getroot())
         proj.svg_sha256 = save_svg(tree, svg_path)
         proj.svg_path = svg_path
         proj.save()
@@ -72,7 +74,11 @@ def open_cmd(ctx, project_path, svg_path, force):
     }
     if unit_warning:
         payload["unit_warning"] = unit_warning
-    emit(ctx, payload, human=f"opened {svg_path} in {project_path}")
+    human = f"opened {svg_path} in {project_path}"
+    if renamed:         # an apostrophe in an id stops the engine
+        payload["renamed_ids"] = renamed
+        human += "\nrenamed " + ", ".join(f"{a} -> {b}" for a, b in renamed.items())
+    emit(ctx, payload, human=human)
 
 
 @document.command("import-image")
@@ -830,7 +836,6 @@ def set_fabric(ctx, fabric, project_path, from_fabric, thread_weight, percent, o
         ctx_obj = _ensure_context(proj)
         done = apply_fabric(proj, tree, fabric, from_fabric=from_fabric, overwrite=overwrite,
                             thread_weight=int(thread_weight), percent=percent, dry_run=dry_run)
-        changes = done["recalculated"]
         warnings = []
         cap = ctx_obj.get("cap_style")
         if cap and cap != "beanie" and fabric != "cap":

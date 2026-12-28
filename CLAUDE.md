@@ -125,6 +125,7 @@ return None, so engine tests skip through their own `discover() is None` marks; 
 needs nothing extra. In CI only the `pytest (engine, py3.12)` job installs Ink/Stitch; the other jobs
 skip every engine test, so a red engine job is the only CI signal that a rule stopped reaching the
 engine. Mark a test `@pytest.mark.slow` only if it takes over ~10 s without the engine.
+`ruff check` must pass (CI runs it): undefined and unused names only, rules in `pyproject.toml`.
 The letter census plans in worker processes (`regress census --jobs`, default one per CPU).
 
 ## Code layout
@@ -170,7 +171,7 @@ src/cli_anything_inkstitch/
         needle_path.py      # thread path per colour block from a machine file; DST split
                             # stitches (jump + stitch) labelled "split", not travel
         lettering.py        # font compose: font lookup + layout of font folders / custom fonts;
-                            # lettering_engine.py sets the SHIPPED fonts through the engine's Batch Lettering
+                            # lettering_engine.py sets fonts (shipped and folders) through the engine's Batch Lettering
         artwork_check.py    # compare + score (calibration: docs/evidence/A-1; re-run it after any change)
         artwork_fix.py      # the fix loop, on a private copy; OUTSIDE_CHECKS can veto a pass
         artwork_batch.py    # folder run + report.html

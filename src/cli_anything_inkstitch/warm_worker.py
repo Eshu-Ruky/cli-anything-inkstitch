@@ -32,7 +32,6 @@ except ImportError:
 os.chdir(SRC)
 _argv = sys.argv
 sys.argv = [os.path.join(SRC, 'inkstitch.py'), '--extension=noop']
-import logging  # noqa: E402
 import lib.debug.logging as debug_logging  # noqa: E402
 from pathlib import Path  # noqa: E402
 debug_logging.activate_logging(True, {}, Path(SRC))   # "frozen" mode: no development log file in the source dir
@@ -226,11 +225,8 @@ def _editor_plan_class():
     """stitch_plan_preview + the machine command stream (csv) from ONE stitch plan: the editor needs both after every
     edit (the plan SVG for drawing, the commands for which needle-up moves are trims), and computing the plan twice
     was half of each /stitches call. Output: 4-byte length + plan SVG, then the csv bytes."""
-    import tempfile
     from lib.extensions.stitch_plan_preview import StitchPlanPreview
     from lib.stitch_plan import stitch_groups_to_stitch_plan as _sg2sp
-    from lib.output import write_embroidery_file
-    from lib.threads import ThreadCatalog
     import lib.extensions.stitch_plan_preview as spp
 
     class EditorPlan(StitchPlanPreview):
@@ -260,7 +256,7 @@ def _command_lines(plan, svg, metadata):
     import pystitch
     import lib.output as out
     from pystitch.EmbPattern import EmbPattern
-    from pystitch.EmbFunctions import get_common_name_dictionary, COMMAND_MASK
+    from pystitch.EmbFunctions import get_common_name_dictionary
     from lib.threads import ThreadCatalog
     ThreadCatalog().match_and_apply_palette(plan, metadata['thread-palette'])
     captured = {}

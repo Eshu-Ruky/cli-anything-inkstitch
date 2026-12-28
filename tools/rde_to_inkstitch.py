@@ -841,7 +841,7 @@ def convert(path):
         if len(layers.get(obj['color'], ())) > before:
             pending = (obj['color'], stitches[-1])
 
-    out = [f'<?xml version="1.0" encoding="UTF-8"?>',
+    out = ['<?xml version="1.0" encoding="UTF-8"?>',
            f'<svg xmlns="http://www.w3.org/2000/svg" '
            f'xmlns:inkstitch="{INKSTITCH_NS}" '
            f'xmlns:inkscape="{INKSCAPE_NS}" '

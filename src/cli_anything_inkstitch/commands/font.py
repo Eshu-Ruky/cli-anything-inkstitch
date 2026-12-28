@@ -18,7 +18,7 @@ from pathlib import Path
 import click
 from lxml import etree
 
-from cli_anything_inkstitch.errors import UserError
+from cli_anything_inkstitch.errors import BinaryError, UserError
 from cli_anything_inkstitch.output import emit
 from cli_anything_inkstitch.svg.attrs import INKSCAPE_NS, SVG_NS
 
@@ -312,8 +312,8 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
     """Compose text from a pre-digitized Ink/Stitch font into the design.
 
     Glyphs are finished satin/stroke elements — this is layout, not
-    digitization. Ink/Stitch itself lays out the fonts it ships; a font
-    folder or custom font is laid out here from the same font.json metrics.
+    digitization. Ink/Stitch itself lays out the text; without it, a font
+    folder is laid out here from the same font.json metrics.
     Elements land in one labeled group, fully editable in the artifact
     editor like anything else.
     """
@@ -328,7 +328,7 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         resolve_font,
     )
     from cli_anything_inkstitch.embroidery.lettering_engine import (
-        compose_shipped,
+        compose_engine,
         insert_placement,
         is_shipped,
     )
@@ -359,13 +359,26 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
         ax = ay = 10.0
     where = {"height_mm": height_mm, "at_px": (ax * PX_PER_MM, ay * PX_PER_MM),
              "tracking_em": tracking_em, "trim": trim}
-    if is_shipped(fdir, binary):
-        placement = compose_shipped(binary, fdir, text, **where)
+    routed = is_shipped(fdir, binary)
+    if routed:
+        placement = compose_engine(binary, fdir, text, **where)
     else:
         fobj = load_font(fdir)
         if not fobj.glyphs:
             raise UserError(f"{fdir} has no glyph layers")
-        placement = compose(fobj, text, **where)
+        failed = None
+        if binary:
+            try:
+                placement = compose_engine(binary, fdir, text, **where)
+                routed = True
+            except BinaryError as exc:
+                failed = str(exc)
+        if not routed:
+            placement = compose(fobj, text, **where)
+            if failed:
+                placement.warnings.append(
+                    "Ink/Stitch could not set this font, so it was laid out one letter at a time "
+                    f"(no ligatures, trims or clips of the font's own): {failed[:300]}")
     if not placement.elements:
         raise UserError("nothing to place — no glyph in this font matched")
     if color:
@@ -403,7 +416,7 @@ def font_compose(ctx, project_path, font_ref, text, height_mm, at_mm,
                    "font": meta.get("name") or fdir.name,
                    "width_mm": round(placement.width_px / PX_PER_MM, 2),
                    "warnings": placement.warnings}
-        if meta.get("auto_satin") and not is_shipped(fdir, binary):   # the engine has already routed its own
+        if meta.get("auto_satin") and not routed:   # the engine routes as it sets the text
             payload["note"] = ("this font expects routing: run "
                                f"`tools auto-satin --ids {','.join(ids[:1])},…`"
                                " over the group's elements for engine-order "

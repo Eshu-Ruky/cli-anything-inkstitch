@@ -161,6 +161,51 @@ def sha256_of(path: str | Path) -> str:
     return h.hexdigest()
 
 
+def rename_quoted_ids(root) -> dict[str, str]:
+    """Take the apostrophes out of ids, and out of everything that points at them.
+
+    The engine asks for an element's commands with its id in single quotes
+    (lib/commands.py find_commands, xpath ``connection-start='#{id}'``), so an
+    id such as ``it's`` -- a layer name from a drawing program -- ends every
+    run in "XPathEvalError: Invalid predicate" and no file (AU-9).
+    Returns {old id: new id}.
+    """
+    taken = {el.get("id") for el in root.iter() if isinstance(el.tag, str)}
+    renamed: dict[str, str] = {}
+    for el in root.iter():
+        old = el.get("id") if isinstance(el.tag, str) else None
+        if not old or "'" not in old:
+            continue
+        if old not in renamed:
+            base = new = old.replace("'", "_")
+            n = 2
+            while new in taken:
+                new, n = f"{base}_{n}", n + 1
+            taken.add(new)
+            renamed[old] = new
+        el.set("id", renamed[old])
+    if not renamed:
+        return renamed
+
+    def follow(text: str) -> str:
+        # href="#it's", url(#it's), connection-start="#it's"; `#it\'s` in CSS.
+        # Longest first: an id can begin with another one.
+        for old in sorted(renamed, key=len, reverse=True):
+            for spelled in (old, old.replace("'", "\\'")):
+                text = text.replace("#" + spelled, "#" + renamed[old])
+        return text
+
+    for el in root.iter():
+        if not isinstance(el.tag, str):
+            continue
+        for name, value in el.attrib.items():
+            if "#" in value and "'" in value:
+                el.set(name, follow(value))
+        if etree.QName(el).localname == "style" and el.text:
+            el.text = follow(el.text)
+    return renamed
+
+
 def find_by_id(tree, svg_id: str):
     root = tree.getroot()
     matches = root.xpath("//*[@id=$id]", id=svg_id)

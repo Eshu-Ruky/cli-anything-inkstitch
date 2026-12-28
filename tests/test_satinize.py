@@ -11,7 +11,6 @@ from __future__ import annotations
 import math
 
 from cli_anything_inkstitch.trace.satinize import (
-    branch_to_rails,
     distance_transform,
     extract_branches,
     rails_to_satin_d,
@@ -188,7 +187,6 @@ class TestRungDensity:
         assert 3 <= len(rungs) <= 5, f"expected ~4 rungs on 100u rail, got {len(rungs)}"
 
     def test_auto_spacing_is_sparse(self):
-        from cli_anything_inkstitch.artifact.gate import flatten_path
         from cli_anything_inkstitch.trace.satinize import rails_to_satin_d
         rail_a = [(float(x), 0.0) for x in range(0, 101, 2)]
         rail_b = [(float(x), 6.0) for x in range(0, 101, 2)]

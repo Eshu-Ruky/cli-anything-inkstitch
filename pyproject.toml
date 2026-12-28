@@ -58,6 +58,8 @@ dev = [
     "pytest-cov>=4.1",
     # run the suite on every core: `pytest -n auto` (35.8 -> 13.1 min on 4 cores, 2026-12-13)
     "pytest-xdist>=3.5",
+    # `ruff check` (rules in [tool.ruff.lint]); pinned, so a new release cannot turn CI red
+    "ruff==0.16.9",
     # the engine's color library: tests/test_thread_match.py checks our
     # nearest-thread math against it (embroidery/thread_match.py)
     "colormath2>=3.0",
@@ -88,6 +90,14 @@ packages = ["src/cli_anything_inkstitch"]
 # skill:// resources (mcp_server.skills_dir) outside a repo checkout
 [tool.hatch.build.targets.wheel.force-include]
 "skills" = "cli_anything_inkstitch/_skills"
+
+# `ruff check`, run by CI (AU-10): names that do not exist, imports and variables
+# nobody uses, syntax a supported Python cannot read. Style is not checked.
+[tool.ruff]
+include = ["src/**/*.py", "tests/**/*.py", "tools/**/*.py", "scripts/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

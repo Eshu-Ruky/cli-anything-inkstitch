@@ -104,3 +104,84 @@ def _extract_label_from_text(tspan_text: str, problem_name: str) -> str:
             return rest[1:-1]
     m = re.search(r"\(([^)]+)\)\s*$", stripped)
     return m.group(1) if m else ""
+
+
+# lib/elements/satin_column.py validation_warnings: a satin of two rails alone
+# always gets the first, and the second when the flattened rails differ in
+# points, though the engine pairs their drawn nodes.
+RUNG_WARNINGS = frozenset({"Satin has no rungs", "Unequal number of points"})
+
+# How much longer than the column is wide a pair may be. Lettering columns
+# read 1.0, at most 1.44 at a corner; a stitch lying 48 degrees over reads 1.5.
+PAIR_SLANT_MAX = 1.5
+
+
+def mark_harmless(root, issues: list[dict]) -> int:
+    """Set ``harmless: True`` on the missing-rung warnings that change nothing.
+
+    The lettering commands write satins as two rails with matching nodes, so
+    one line of text brought 27-43 of these and could bury a real one (AU-7).
+    Drawing the rungs in gives the same stitches (docs/evidence/P1-22), as
+    long as the pairs the engine makes are the obvious ones: see
+    _pairs_square. A satin it would sew slanted or twisted keeps its warning.  Issues need their ``id``
+    (engine_output.attribute_issue_ids).  Returns how many were marked.
+    """
+    by_id = {el.get("id"): el for el in root.iter() if isinstance(el.tag, str) and el.get("id")}
+    verdict: dict[str, bool] = {}
+    n = 0
+    for issue in issues:
+        eid = issue.get("id")
+        if issue["name"] not in RUNG_WARNINGS or eid not in by_id:
+            continue
+        if eid not in verdict:
+            verdict[eid] = _pairs_square(by_id[eid])
+        if verdict[eid]:
+            issue["harmless"] = True
+            n += 1
+    return n
+
+
+def _pairs_square(elem) -> bool:
+    """Whether the rungs the engine draws into a two-rail satin sit square
+    across it, one after the other.
+
+    lib/elements/satin_column.py _synthesize_rungs joins node i of one rail
+    to node i of the other, ends left out, 1.1x as long; flattened_sections
+    skips one that meets the rails more than twice. So: as many nodes on both
+    rails, no rung crossing another, none skipped, none far off square.
+    """
+    try:
+        from shapely import affinity
+        from shapely.geometry import LineString, MultiLineString, Point
+    except ImportError:         # the [satin] extra: without it nothing is waved through
+        return False
+    from cli_anything_inkstitch.svg.curvefit import parse_segments
+    from cli_anything_inkstitch.svg.path import flatten_path, split_subpaths
+    from cli_anything_inkstitch.svg.route_repair import _rails_opposite
+    subs = [s for s in split_subpaths(elem.get("d")) if len(flatten_path(s)) > 1]
+    if len(subs) != 2:
+        return False
+    nodes = []
+    for s in subs:
+        start, segs, _closed = parse_segments(s)
+        nodes.append([start] + [seg[-1] for seg in segs])
+    if len(nodes[0]) != len(nodes[1]):
+        return False
+    rails = [LineString(flatten_path(s)) for s in subs]
+    if _rails_opposite(elem, *rails):
+        nodes[1].reverse()
+    both = MultiLineString(rails)
+    rungs = []
+    for a, b in list(zip(*nodes))[1:-1]:
+        pair = LineString((a, b))
+        if pair.length == 0:
+            continue
+        across = max(rails[1].distance(Point(a)), rails[0].distance(Point(b)))
+        if pair.length > PAIR_SLANT_MAX * across:
+            return False
+        rung = affinity.scale(pair, 1.1, 1.1)
+        met = rung.intersection(both)
+        if len(getattr(met, "geoms", [met])) > 2 or any(rung.crosses(r) for r in rungs):
+            return False
+        rungs.append(rung)
+    return True

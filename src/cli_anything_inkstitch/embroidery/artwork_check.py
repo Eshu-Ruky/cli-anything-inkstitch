@@ -113,6 +113,7 @@ def load_art(path: str, background: str = "auto") -> Art:
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     from cli_anything_inkstitch.trace.image_import import _parse_hex, srgb_to_lab
+    from cli_anything_inkstitch.trace.raster import paper_with_clear_edge
     page = None
     if Path(path).suffix.lower() in (".svg", ".svgz"):
         import resvg_py
@@ -139,6 +140,8 @@ def load_art(path: str, background: str = "auto") -> Art:
         mask = solid
     elif background != "auto":
         bg = _parse_hex(background)
+    elif paper_with_clear_edge(rgb, ~solid):     # as import-image reads it
+        bg = (255, 255, 255)
     elif border.mean() > 1 - BORDER_SHARE:       # opaque up to the edge: look for one colour
         edge = np.concatenate([a.reshape(-1, 3) for a in (rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1])])
         vals, n = np.unique(edge // 8, axis=0, return_counts=True)

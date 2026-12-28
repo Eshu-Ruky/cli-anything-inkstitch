@@ -582,13 +582,18 @@ def subject_mask(image_path, size_px, work_mm: float = WORK_MM,
     from scipy import ndimage
 
     from cli_anything_inkstitch.trace.image_import import srgb_to_lab
-    from cli_anything_inkstitch.trace.raster import open_image
+    from cli_anything_inkstitch.trace.raster import open_image, paper_with_clear_edge
     im = open_image(image_path)
     W, H = size_px
     how = "surround"
     if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
-        alpha = np.asarray(im.convert("RGBA").resize((W, H), Image.BILINEAR))[..., 3]
-        if alpha.min() < 128:
+        rgba = im.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.getchannel("A"))
+        alpha = np.asarray(rgba.resize((W, H), Image.BILINEAR))[..., 3]
+        if paper_with_clear_edge(np.asarray(flat), np.asarray(rgba)[..., 3] < 128):
+            im = flat           # a white page: its paper is the surround
+        elif alpha.min() < 128:
             mask, how = alpha >= 128, "alpha"
     if how == "surround":
         rgb = im.convert("RGB").resize((W, H), Image.LANCZOS)

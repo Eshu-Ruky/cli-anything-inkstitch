@@ -95,7 +95,7 @@ class TestRouteWalk:
         assert all(r["exposed"] == 0.0 for r in recs)
 
     def test_bare_travel_is_a_jump_covered_travel_is_not(self):
-        shapely = pytest.importorskip("shapely")
+        pytest.importorskip("shapely")
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
         from cli_anything_inkstitch.trace.glyph_columns import (
