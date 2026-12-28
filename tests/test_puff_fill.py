@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Point, Polygon, box  # noqa: E402
 from cli_anything_inkstitch.embroidery import puff as pf  # noqa: E402
 from cli_anything_inkstitch.embroidery import puff_check as pc  # noqa: E402
 from cli_anything_inkstitch.embroidery import puff_fill as fl  # noqa: E402
-from tests.test_puff_check import INK, _cli, _found, _project, engine  # noqa: E402
+from test_puff_check import INK, _cli, _found, _project, engine  # noqa: E402
 
 
 def _star(n, big, small, c=30.0):
@@ -143,7 +143,7 @@ class TestEngine:
 
     def test_the_check_sees_an_open_fill_and_a_missing_border(self, tmp_path):
         """The control: the same design made worse must not pass."""
-        from tests.test_puff_check import _edit
+        from test_puff_check import _edit
         proj, svg = _project(tmp_path, DISC)
         _cli("tools", "puff", "--project", proj, "--ids", "s", "--fills")
         _edit(proj, svg, lambda by: by["s"].set(f"{INK}row_spacing_mm", "2"))

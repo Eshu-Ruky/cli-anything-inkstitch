@@ -11,9 +11,9 @@ from shapely.geometry import LineString, box  # noqa: E402
 
 from cli_anything_inkstitch.embroidery import puff as pf  # noqa: E402
 from cli_anything_inkstitch.embroidery import puff_check as pc  # noqa: E402
-from tests.test_glyph_columns import FONT  # noqa: E402
-from tests.test_puff_check import _cli, _found, _project, _sat, engine  # noqa: E402
-from tests.test_route_repair import INK, _doc  # noqa: E402
+from test_glyph_columns import FONT  # noqa: E402
+from test_puff_check import _cli, _found, _project, _sat, engine  # noqa: E402
+from test_route_repair import INK, _doc  # noqa: E402
 
 # the foot of a V: 9 mm wide, 3 mm long, slanted; both rails drawn top to bottom
 FOOT_A, FOOT_B = [(10, 10), (13.5, 13)], [(19, 10), (16.5, 13)]
