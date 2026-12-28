@@ -1959,7 +1959,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 ### U-1 — Updater for projects that use the CLI
 - Date / agent: 2026-12-28 / Claude Code (project thread "Update other projects automatically", which supplied this text)
 - Branch / PR: PRs #105 and #106
-- Status: built, not yet run on real GitHub Actions
+- Status: done; first full run on GitHub passed 2026-12-28 (Model Studio, CLI 2c43003). The live API then returned the same puff stitch file as a local run.
 - What changed: scripts/cli_update.py, .github/workflows/update-cli.yml, docs/auto-update/.
 - How it was verified: tests/test_cli_update.py (32 tests, fake GitHub, real git). The workflow's shell steps were also run on a throwaway project with GitHub simulated on the project side.
 - Lessons / gotchas for future agents: only src/ and pyproject.toml count as a change; skills/ is left out because the lessons file moves with nearly every merge.
