@@ -30,7 +30,7 @@ less of the letter is bare than before (W 11.6 to 3.2 mm2).
 
 The first version used the new rules for every letter: X, V and Anton "6" got worse and serif "D" crossed itself. Now
 only letters with a column 3 mm wide or more are looked at again, and another plan replaces the old one only if the
-old one failed, or the new costs clearly less (`_heavy_cost`: bare mm2 + a fifth of the mm2 sewn twice), or as little
+old one failed, or the new costs clearly less (`_heavy_cost`: bare mm2 + mm2 sewn outside the letter + a fifth of the mm2 sewn twice), or as little
 in fewer pieces; one that crosses itself never does.
 
 ## Flat lettering
@@ -38,3 +38,8 @@ in fewer pieces; one that crosses itself never does.
 30 letters each, main against this change. 8 mm: DejaVu Serif Bold all the same; Archivo Black 3 & m and Lato
 Black g changed, all four failed to plan before. Archivo Black 15 mm: 4 letters that fell back to fill (3 8 W &) are satin. DejaVu Sans Bold 25 mm:
 18 changed, e.g. "B" 8.9 to 0.4 mm2 bare, "W" 50 to 5 mm2 sewn twice. Heavy letters take about 1 s more each to plan.
+
+Letter census (13 fonts, 8 and 15 mm; C059 Bold and Nimbus Sans Bold not installed here, so not measured): about 30
+letters better. Five differ for the worse in one fault and were taken into the baseline after looking at them:
+DejaVu Sans Bold 15 mm R 3 8 and Inter Bold m have more "fans" because a bowl is one column that turns, not pieces;
+DejaVu Sans Bold 5 sews 0.9 % more outside the outline and far less twice.

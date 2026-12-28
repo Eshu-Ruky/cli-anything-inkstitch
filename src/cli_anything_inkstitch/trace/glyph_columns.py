@@ -1326,6 +1326,7 @@ def flag_stacked(planned: PlannedLetter, max_share: float = STACKED_SHARE_MAX) -
 HEAVY_MM = 3.0            # the median width of a letter's widest column (puff's own lower limit)
 COVERED_SHARE = 0.9       # a column with this much of it under the others is left out...
 COVERED_BARE_MM2 = 2.0    # ...if that bares no more than this
+HEAVY_OUTSIDE_MM = 0.1    # further out than this is outside the letter (_heavy_cost)
 HEAVY_GAIN = 0.8          # another plan replaces a letter's own at this share of its cost (_heavy_cost)...
 HEAVY_GAIN_MM2 = 1.0      # ...and this much less
 
@@ -1349,7 +1350,10 @@ def _better_joins(planned: PlannedLetter, cols, bare_tol: float = 0.15) -> Plann
 
 
 def _heavy_cost(planned: PlannedLetter) -> float:
-    """What is wrong with a heavy letter's plan, in mm2: bare fabric, and a fifth of what is sewn twice."""
+    """What is wrong with a heavy letter's plan, in mm2: bare fabric, ink sewn outside the letter, and a
+    fifth of what is sewn twice."""
+    from shapely.ops import unary_union
+
     from cli_anything_inkstitch.trace import joins
 
     outline = joins._outline(planned.contours)
@@ -1357,7 +1361,8 @@ def _heavy_cost(planned: PlannedLetter) -> float:
         return 0.0
     shapes = [column_shape(c) for c in planned.columns]
     twice = sum(a.intersection(b).area for i, a in enumerate(shapes) for b in shapes[i + 1:])
-    return joins._bare(outline, planned.columns) + 0.2 * twice
+    outside = unary_union(shapes).difference(outline.buffer(HEAVY_OUTSIDE_MM)).area
+    return joins._bare(outline, planned.columns) + outside + 0.2 * twice
 
 
 def _clearly_better(new: PlannedLetter, old: PlannedLetter) -> bool:

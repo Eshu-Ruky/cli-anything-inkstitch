@@ -2078,6 +2078,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
   - The outline check runs before `ease_letter_ends`: a round foot cut to a point passed every check. Look at the whole alphabet.
   - `_plan_glyph` spacing comes from the letter height (`plan_text`), not the stitch spacing; a probe with another value plans other letters.
 - Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: sew-outs are handled in another project
 
 ### SL-1b, M-5b and stale entries — small serif lettering finished, shapes-to-satin split
 - Date / agent: 2026-12-28 / Claude Code
