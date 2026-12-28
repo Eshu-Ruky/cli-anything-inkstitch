@@ -164,6 +164,10 @@ from cli_anything_inkstitch.commands import gradient as _gradient  # noqa: E402
 root.add_command(_gradient.gradient, "gradient")
 from cli_anything_inkstitch.commands import machine_import as _machine_import  # noqa: E402
 _document.document.add_command(_machine_import.import_machine, "import-machine")
+from cli_anything_inkstitch.commands import design_import as _design_import  # noqa: E402
+_document.document.add_command(_design_import.import_design, "import-design")
+from cli_anything_inkstitch.commands import editor as _editor  # noqa: E402
+root.add_command(_editor.editor, "editor")
 from cli_anything_inkstitch.commands import motif as _motif  # noqa: E402
 root.add_command(_motif.motif, "motif")
 root.add_command(_motif.fishbone, "fishbone")

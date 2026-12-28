@@ -143,6 +143,7 @@ src/cli_anything_inkstitch/
         tools_layout.py     #   laydown/overlap/knockout/letter-spacing/wide-satins,
         tools_lineart.py    #   digitize-lineart
         validate.py
+        editor.py           # editor install (logic: editor_install.py): editor_app/ onto a site
         artwork.py          # check / fix / batch: the stitches against the original artwork
         open_fills.py       # tools trapunto / ripple-fill; cutwork.py: tools cutwork; knots.py: knots group
         learn.py            # mistakes / propose / approve / list / rollback
@@ -182,6 +183,7 @@ src/cli_anything_inkstitch/
         puff_relief.py      # the raised look of puff in previews (G-1); knots.py: French knots (G-4)
         thread_weight.py    # thread weight per colour + needle size (T-1), spacing to match; sources in its docstring
         coverage.py         # thread coverage of the art (preview density)
+        design_import.py    # browser-editor design (tatami-project JSON) → engine elements (ED-1)
         machine_import.py   # machine file → editable design (recognisers); machine_replan.py holds
                             # the replan check + engine pipeline (re-exported)
     font_format/            # Pure logic: Ink/Stitch font directory format (no Click)
@@ -216,6 +218,11 @@ src/cli_anything_inkstitch/
                             # read_machine_file is the ONE pyembroidery reader (JEF settings)
     repl.py                 # Interactive REPL loop
 ```
+
+The browser editor's source is `editor/` (TypeScript, its own tests; read `editor/README.md` and
+`editor/NOTICE.md`: it is not under this repository's license). After a change there run
+`npm run build:site`, which writes `src/cli_anything_inkstitch/editor_app/`, and commit both. Never
+edit `editor_app/` by hand. `tests/fixtures/editor/` is written by the editor's tests.
 
 ## Dependencies worth knowing
 

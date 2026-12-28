@@ -1980,6 +1980,44 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Branch / PR: My-Digitize-Studio PR #54, no CLI code change
 - Status: done. On a 100 x 65 mm sample, `set-thread-weight 40` after `auto` gave back the original DST stitch for stitch.
 
+### ED-1a — The engine stitches designs from the browser editor
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
+- Status: done
+- What changed: `document import-design` (embroidery/design_import.py, commands/design_import.py).
+- How it was verified: tests/test_design_import.py sews designs and measures angle, spacing, width, thread length, colours and trims; docs/evidence/ED-1a has one design with every supported kind, looked at whole.
+- Lessons / gotchas for future agents: the editor's pull compensation is for both sides together, the engine's is per side. `shapes-to-satin` keeps some bold letters (R, B) as fills, so those get satin-like rows across. A PES file holds only the nearest chart colours: check colours in VP3.
+- Follow-up tasks added to ROADMAP: ED-1b to ED-1f
+- Needs Ruky to test on a machine?: no
+
+### ED-1b — The browser editor lives here
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
+- Status: done
+- What changed: `editor/` is a copy of My-Digitize-Studio's `studio/` at c8e624a (first commit unchanged). Then: site names and wording moved into a per-site file (`src/brand.ts`), `editor install`, the design sent on save (`src/export/engineDesign.ts`), a CI job.
+- How it was verified: its 515 unit tests passed on the unchanged copy, and its 98 browser tests after the site settings were split out. The 14 templates were sewn through `document import-design` and looked at.
+- Lessons / gotchas for future agents: the built copy has `/__EDITOR_BASE__/` where a site's address goes; `editor install` fills it in, so never serve `editor_app/` directly.
+- Needs Ruky to test on a machine?: no
+
+### ED-1c — Two faults in the editor's stitch engine
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #109
+- Status: done
+- What changed: `editor/scripts/site-check.mjs` (a site's check of an installed editor, also run in CI); `editor/src/engine/fill.ts` (`sideBranch`, `wayUnder`), `plan.ts` (hops between parts), `render/stitchRender.ts` (`layDents`).
+- How it was verified: `visibleTravel.test.ts` measures travel that shows, with a line sewn on top as its control; the old engine fails 6 of its cases. Swoosh, E and seven letters looked at, plus carved and textured fills in three thread colours. All unit tests and 98 browser tests pass.
+- Lessons / gotchas for future agents: refusing visible travel alone doubled the thread cuts on some templates. The order of the rows is the real fix: side parts first, then the body over the travel.
+- Needs Ruky to test on a machine?: no
+
+---
+
+### ED-1e — Model Studio's features in the shared editor
+- Status: done (PR #109)
+- Files changed: editor/src/engine/{patterns,runStyles,satin,objects}.ts, editor/src/model/{arrange,fit,types}.ts, editor/src/render/stitchRender.ts, editor/src/host.ts, editor/src/site.ts, editor/src/screens/editor/PlaceButton.tsx, editor/scripts/site-check.mjs, editor_install.py, tests/fixtures/editor/patch-stitches.tatami.json
+- What was done: honeycomb fill, 2 and 3 strand rope lines, merrow patch edge and thread finishes, written for this editor (Model Studio's versions drew every honeycomb cell and rope strand as its own thread, with a trim between). The engine has no equal for these three stitches, so `document import-design` sews the editor's own. Pages can hold the editor and place a design on their product.
+- How it was verified: editor/src/engine/patchStitches.test.ts, editor/src/host.test.ts and tests/e2e/host.spec.ts in a real browser; the CLI sews tests/fixtures/editor/patch-stitches.tatami.json to the size drawn; the whole design looked at in docs/evidence/ED-1e.
+- Decisions and deviations from the plan: the first merrow edge put 9 needle holes in one spot inside sharp corners (the editor's own needle-break check caught it), so bites there stop at different depths and are not bound. Finish only changes the picture, not the stitches.
+- Follow-up tasks added to ROADMAP: none
+
 ### G-1 to G-7 — Studio stitch features, CLI half
 - Date / agent: 2026-12-28 / Claude Code
 - Branch / PR: `claude/project-thread-tpi0w3` / PR #108

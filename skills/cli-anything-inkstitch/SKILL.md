@@ -230,7 +230,8 @@ under the group's heading. Every command takes `--project` unless noted.
 **document**: `new`, `open` (`--svg`, `--force` to resync), `prep`
 (ids, inline CSS fills, Illustrator rings), `import-image` (PNG/JPG logo to
 traced fills; `trace` extra), `import-machine` (DST/PES/... back to editable
-satins, fills and runs, with a re-sew `check`), `info`, `json`, `save`,
+satins, fills and runs, with a re-sew `check`), `import-design` (a design
+drawn in the browser editor, stitched by the engine), `info`, `json`, `save`,
 `set-context` / `get-context`, `set-fabric FABRIC` (standard, twill, knit,
 fleece, towel, cap; reversible), `set-thread-weight` (picks 40 or 60 weight
 per colour and spaces the stitches for it; run it last, before the worksheet),
@@ -316,6 +317,8 @@ context): `brand` `create`, `list`, `show`, `apply`; thread schemes per design:
 `set|info|clear|blocks` · **motif** `list|run|fill` · **knots** `run|fill|place` · **fishbone** `apply` ·
 **photo** `stitch|paint|engrave|sfumato` · **regress** `run|compare|versus`.
 
+**editor** `install`: put the shared browser editor on a site
+(`--out`, `--base`, `--site` for its own name, logo and colours).
 **doctor** (`--smoke`): engine, schema, engine debug files, Inkscape and
 `mcp` checks with a fix for each; run it first on a new machine.
 
