@@ -26,22 +26,22 @@ def site(tmp_path, **more):
 def test_the_page_finds_its_files_and_has_the_sites_look(tmp_path):
     out = tmp_path / "site"
     install("--out", out, "--base", "embroidery/editor", "--site", site(tmp_path))
-    page = (out / "index.html").read_text()
+    page = (out / "index.html").read_text(encoding="utf-8")
     assert "<title>Design Studio — Thread &amp; Co</title>" in page
     links = re.findall(r'(?:src|href)="(/[^"]+)"', page)
     assert len(links) >= 5
     for link in links:
         assert link.startswith("/embroidery/editor/")
         assert (out / link.removeprefix("/embroidery/editor/")).is_file(), link
-    assert '"--sb-accent": "#0a0"' in (out / "site.js").read_text()
-    assert (out / "favicon.svg").read_text().startswith("<svg")
+    assert '"--sb-accent": "#0a0"' in (out / "site.js").read_text(encoding="utf-8")
+    assert (out / "favicon.svg").read_text(encoding="utf-8").startswith("<svg")
     left = [p for p in out.rglob("*") if p.is_file() and b"__EDITOR_BASE__" in p.read_bytes()]
     assert left == []
 
 
 def test_the_credit_goes_with_it(tmp_path):
     install("--out", tmp_path / "site")
-    assert "Anam Ahmed" in (tmp_path / "site" / "NOTICE.md").read_text()
+    assert "Anam Ahmed" in (tmp_path / "site" / "NOTICE.md").read_text(encoding="utf-8")
     assert any("tatami.ninja by Anam Ahmed" in p.read_text(encoding="utf-8") for p in (APP / "assets").glob("*.js"))
 
 
@@ -50,7 +50,7 @@ def test_an_update_removes_only_its_own_old_files(tmp_path):
     install("--out", out)
     (out / "assets" / "old-1.js").write_text("old")
     record = out / ".editor-files.json"
-    record.write_text(json.dumps([*json.loads(record.read_text()), "assets/old-1.js", "../keep.txt"]))
+    record.write_text(json.dumps([*json.loads(record.read_text(encoding="utf-8")), "assets/old-1.js", "../keep.txt"]))
     (out / "robots.txt").write_text("the site's own")
     (tmp_path / "keep.txt").write_text("outside")
     again = install("--out", out)
