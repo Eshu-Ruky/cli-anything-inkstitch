@@ -5,7 +5,7 @@ Run by .github/workflows/update-cli.yml inside the project that uses the CLI, ne
 in this repository. Setup and behaviour: docs/auto-update/README.md. Standard library
 plus `git` and `gh`, both of which GitHub's runners ship.
 
-    cli_update.py check   --pin-file F     is there an update to test? (writes step outputs)
+    cli_update.py check   --pin-file F [--go-live]   is there an update to test? (writes step outputs)
     cli_update.py apply   --pin-file F --commit SHA
     cli_update.py propose --pin-file F --commit SHA [--go-live] [--deploy-workflow W]
     cli_update.py failed  --commit SHA     tell the owner once, and do not test it again
@@ -18,8 +18,8 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
+from urllib.parse import quote
 
 CLI_REPO = "Eshu-Ruky/cli-anything-inkstitch"
 CLI_BRANCH = "main"
@@ -126,6 +126,13 @@ def failure_issues(repo: str) -> list[dict]:
     return gh(f"repos/{repo}/issues?labels={LABEL}&state=open&per_page=100")
 
 
+def taken_before(repo: str, pin_file: Path, commit: str) -> bool:
+    """The project already took this version. When the pin is older again, someone undid
+    the update, and it must not come back by itself."""
+    log = gh(f"repos/{repo}/commits?path={quote(pin_file.as_posix())}&per_page=100")
+    return any(marker(commit) in c["commit"]["message"] for c in log)
+
+
 def edited_by_hand(repo: str, pull: dict) -> bool:
     """Someone added their own commits to the update branch. Merges from the main
     branch (the "Update branch" button) do not count."""
@@ -134,7 +141,7 @@ def edited_by_hand(repo: str, pull: dict) -> bool:
                for c in commits)
 
 
-def check(repo: str, pin_file: Path) -> tuple[str | None, str]:
+def check(repo: str, pin_file: Path, go_live: bool = False) -> tuple[str | None, str]:
     """(commit to test or None, reason in words)."""
     old = read_pin(pin_file.read_text(encoding="utf-8"))
     new = gh(f"repos/{CLI_REPO}/commits/{CLI_BRANCH}")["sha"]
@@ -150,8 +157,11 @@ def check(repo: str, pin_file: Path) -> tuple[str | None, str]:
     problem = cli_ci_problem(new)
     if problem:
         return None, f"CLI {short} is waiting: {problem}."
+    if taken_before(repo, pin_file, new):
+        return None, f"CLI {short} was used here before and undone. The next CLI version is tried again."
     for pull in update_pulls(repo):
-        if marker(new) in (pull.get("body") or ""):
+        waiting_for_owner = pull["state"] == "open" and not go_live
+        if marker(new) in (pull.get("body") or "") and (waiting_for_owner or pull["state"] != "open"):
             state = "is open" if pull["state"] == "open" else "was already merged or closed"
             return None, f"Pull request {pull['number']} for CLI {short} {state}."
         if pull["state"] == "open" and edited_by_hand(repo, pull):
@@ -192,17 +202,25 @@ def close_failure_issues(repo: str, keep: int | None = None) -> None:
             gh(f"repos/{repo}/issues/{issue['number']}", "PATCH", {"state": "closed"})
 
 
+def commit_pin(pin_file: Path, commit: str, text: str) -> None:
+    git("add", "--", str(pin_file))
+    git("-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}", "commit", "-q",
+        "-m", update_title(commit), "-m", text, "-m", marker(commit))
+
+
+def update_title(commit: str) -> str:
+    return f"Update the embroidery CLI to {commit[:7]}"
+
+
 def propose(repo: str, pin_file: Path, commit: str, run_url: str) -> dict:
     """Push the update branch and open its pull request, or move the open one on."""
     old = read_pin(pin_file.read_text(encoding="utf-8"))
     apply_pin(pin_file, commit)
     git("checkout", "-q", "-B", BRANCH)
-    git("add", "--", str(pin_file))
-    title = f"Update the embroidery CLI to {commit[:7]}"
-    git("-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}", "commit", "-q", "-m", title)
+    commit_pin(pin_file, commit, f"This project's sample tests passed on it: {run_url}")
     # the branch belongs to this script; check() stops when someone else committed to it
     git("push", "-q", "--force", "origin", f"HEAD:refs/heads/{BRANCH}")
-    content = {"title": title, "body": pull_body(old, commit, run_url)}
+    content = {"title": update_title(commit), "body": pull_body(old, commit, run_url)}
     open_pull = next((p for p in update_pulls(repo) if p["state"] == "open"), None)
     if open_pull:
         pull = gh(f"repos/{repo}/pulls/{open_pull['number']}", "PATCH", content)
@@ -220,24 +238,29 @@ def propose(repo: str, pin_file: Path, commit: str, run_url: str) -> dict:
     return pull
 
 
-def go_live(repo: str, pull: dict, deploy_workflow: str, wait: float = 5) -> None:
-    info = gh(f"repos/{repo}")
-    method = next((m for m, key in (("squash", "allow_squash_merge"), ("merge", "allow_merge_commit"),
-                                    ("rebase", "allow_rebase_merge")) if info.get(key)), "merge")
-    head = git("rev-parse", "HEAD")  # merge exactly what was tested
-    for attempt in range(5):  # GitHub needs a moment to work out that a new PR can merge
+def go_live(repo: str, pin_file: Path, commit: str, run_url: str, deploy_workflow: str) -> str:
+    """Save the update straight to the project's main branch and return its address. No
+    pull request, so the project needs no permission to let GitHub Actions open one."""
+    branch = gh(f"repos/{repo}")["default_branch"]
+    for attempt in range(3):  # someone may push between our fetch and our push
+        git("fetch", "-q", "origin", branch)
+        git("checkout", "-q", "--detach", "FETCH_HEAD")
+        apply_pin(pin_file, commit)
+        commit_pin(pin_file, commit, f"This project's sample tests passed on it: {run_url}")
         try:
-            gh(f"repos/{repo}/pulls/{pull['number']}/merge", "PUT",
-               {"merge_method": method, "sha": head})
+            git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
             break
-        except ApiError:
-            if attempt == 4:
+        except UpdateError:
+            if attempt == 2:
                 raise
-            time.sleep(wait)
+    for pull in update_pulls(repo):  # one left from before go-live was switched on
+        if pull["state"] == "open":
+            gh(f"repos/{repo}/pulls/{pull['number']}", "PATCH", {"state": "closed"})
+    close_failure_issues(repo)
     if deploy_workflow:
-        # a merge made with the workflow's own token starts no other workflow
-        gh(f"repos/{repo}/actions/workflows/{deploy_workflow}/dispatches", "POST",
-           {"ref": info["default_branch"]})
+        # a push made with the workflow's own token starts no other workflow
+        gh(f"repos/{repo}/actions/workflows/{deploy_workflow}/dispatches", "POST", {"ref": branch})
+    return f"https://github.com/{repo}/commit/{git('rev-parse', 'HEAD')}"
 
 
 def failed(repo: str, commit: str, run_url: str) -> dict:
@@ -284,13 +307,13 @@ def main(argv: list[str] | None = None) -> int:
         run_url = (f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}"
                    f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}")
         if a.command == "check":
-            commit, reason = check(repo, a.pin_file)
+            commit, reason = check(repo, a.pin_file, a.go_live)
             report(reason, commit=commit or "")
         elif a.command == "propose":
-            pull = propose(repo, a.pin_file, a.commit, run_url)
             if a.go_live:
-                go_live(repo, pull, a.deploy_workflow)
-            report(f"{'Merged' if a.go_live else 'Ready to merge'}: {pull['html_url']}")
+                report(f"Live: {go_live(repo, a.pin_file, a.commit, run_url, a.deploy_workflow)}")
+            else:
+                report(f"Ready to merge: {propose(repo, a.pin_file, a.commit, run_url)['html_url']}")
         else:
             report(f"Told the owner: {failed(repo, a.commit, run_url)['html_url']}")
     except UpdateError as e:
