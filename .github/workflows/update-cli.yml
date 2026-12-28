@@ -18,11 +18,11 @@ on:
         type: string
         default: ""
       go-live:
-        description: Merge the update by itself once the tests pass
+        description: Save the update straight to the main branch once the tests pass
         type: boolean
         default: false
       deploy-workflow:
-        description: With go-live, a workflow file to start after the merge (e.g. deploy.yml)
+        description: With go-live, a workflow file to start after the update (e.g. deploy.yml)
         type: string
         default: ""
 
@@ -31,6 +31,7 @@ concurrency:
 
 env:
   PIN_FILE: ${{ inputs.pin-file }}
+  GO_LIVE: ${{ inputs.go-live && 'yes' || '' }}
 
 jobs:
   check:
@@ -48,7 +49,7 @@ jobs:
           sparse-checkout: scripts
           persist-credentials: false
       - id: check
-        run: python3 .cli-updater/scripts/cli_update.py check --pin-file "$PIN_FILE"
+        run: python3 .cli-updater/scripts/cli_update.py check --pin-file "$PIN_FILE" ${GO_LIVE:+--go-live}
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -90,7 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - *updater
-      - name: Open the update pull request
+      - name: Open the update pull request, or go live
         run: |
           python3 .cli-updater/scripts/cli_update.py propose --pin-file "$PIN_FILE" --commit "$CLI_COMMIT" \
             --deploy-workflow "$DEPLOY_WORKFLOW" ${GO_LIVE:+--go-live}
@@ -98,7 +99,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLI_COMMIT: ${{ needs.check.outputs.commit }}
           DEPLOY_WORKFLOW: ${{ inputs.deploy-workflow }}
-          GO_LIVE: ${{ inputs.go-live && 'yes' || '' }}
 
   failed:
     needs: [check, test]

@@ -20,5 +20,5 @@ jobs:
       pin-file: cli-version.txt
       test-command: bash scripts/test-cli.sh
       # sample-files: smoke-out/**/*.png  # previews to look at before merging
-      # go-live: true               # merge by itself once the tests pass
+      # go-live: true               # no pull request: live once the tests pass
       # deploy-workflow: deploy.yml # only if the project deploys from a GitHub workflow

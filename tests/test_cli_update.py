@@ -31,7 +31,7 @@ class FakeGitHub:
         self.pulls, self.issues, self.calls = [], [], []
         self.pull_commits = [{"commit": {"author": {"email": cu.BOT_EMAIL}}, "parents": [1]}]
         self.may_open_pulls = True
-        self.merge_refusals = 0
+        self.pin_log = []
 
     def __call__(self, path, method="GET", body=None):
         self.calls.append((method, path, body))
@@ -64,10 +64,9 @@ class FakeGitHub:
                 return item
         if re.fullmatch(r"pulls/\d+/commits\?per_page=100", rest):
             return self.pull_commits
-        if rest.endswith("/merge") and self.merge_refusals:
-            self.merge_refusals -= 1
-            raise cu.ApiError("not mergeable yet")
-        if rest.endswith("/merge") or rest.endswith("/dispatches"):
+        if rest.startswith("commits?path="):
+            return [{"commit": {"message": m}} for m in self.pin_log]
+        if rest.endswith("/dispatches"):
             return None
         raise AssertionError(f"unexpected call: {method} {path}")
 
@@ -161,6 +160,18 @@ class TestCheck:
         github.main = NEWER
         assert cu.check(REPO, pin)[0] == NEWER
 
+    def test_an_undone_update_does_not_come_back(self, github, pin):
+        github.pin_log = ["Undo it", f"Update\n\n{cu.marker(NEW)}"]
+        assert cu.check(REPO, pin, go_live=True)[0] is None
+        github.main = NEWER
+        assert cu.check(REPO, pin, go_live=True)[0] == NEWER
+
+    def test_go_live_takes_over_a_waiting_pull_request_but_not_a_closed_one(self, github, pin):
+        github.pulls = [{"number": 1, "state": "open", "body": cu.marker(NEW)}]
+        assert cu.check(REPO, pin, go_live=True)[0] == NEW
+        github.pulls[0]["state"] = "closed"
+        assert cu.check(REPO, pin, go_live=True)[0] is None
+
     def test_leaves_a_pull_request_edited_by_hand(self, github, pin):
         github.pulls = [{"number": 1, "state": "open", "body": cu.marker(OTHER)}]
         mine = {"commit": {"author": {"email": "me@example.test"}}, "parents": [1]}
@@ -195,20 +206,41 @@ class TestPropose:
         assert self.remote_file() == NEWER
         assert len(github.pulls) == 1 and cu.marker(NEWER) in github.pulls[0]["body"]
         assert cu.git("rev-list", "--count", f"origin/main..origin/{cu.BRANCH}") == "1"
-        assert not [c for c in github.calls if c[1].endswith("/merge")]
 
     def test_says_which_setting_is_off(self, github, project):
         github.may_open_pulls = False
         with pytest.raises(cu.UpdateError, match="Settings > Actions"):
             cu.propose(REPO, Path("cli-version.txt"), NEW, RUN)
 
-    def test_go_live_merges_what_was_tested_then_deploys(self, github, project):
-        github.merge_refusals = 1
-        pull = cu.propose(REPO, Path("cli-version.txt"), NEW, RUN)
-        cu.go_live(REPO, pull, "deploy.yml", wait=0)
-        merge, deploy = github.calls[-2:]
-        assert merge[2] == {"merge_method": "squash", "sha": cu.git("rev-parse", "HEAD")}
-        assert deploy[1].endswith("workflows/deploy.yml/dispatches") and deploy[2] == {"ref": "main"}
+
+class TestGoLive:
+    def test_saves_to_main_without_a_pull_request(self, github, project, tmp_path):
+        github.may_open_pulls = False
+        github.pulls = [{"number": 1, "state": "open", "body": cu.marker(NEW)}]
+        # someone else pushed after this checkout was made
+        other = tmp_path / "other"
+        subprocess.run(["git", "clone", "-q", str(tmp_path / "remote.git"), str(other)], check=True)
+        (other / "page.html").write_text("hi")
+        for cmd in (["add", "."], ["-c", "user.name=me", "-c", "user.email=me@example.test",
+                                   "commit", "-q", "-m", "page"], ["push", "-q", "origin", "main"]):
+            subprocess.run(["git", "-C", str(other), *cmd], check=True)
+
+        cu.go_live(REPO, Path("cli-version.txt"), NEW, RUN, "deploy.yml")
+        cu.git("fetch", "-q", "origin", "main")
+        assert cu.git("show", "FETCH_HEAD:cli-version.txt") == NEW
+        assert cu.git("show", "FETCH_HEAD:page.html") == "hi"
+        assert cu.marker(NEW) in cu.git("log", "-1", "--format=%B", "FETCH_HEAD")
+        assert github.pulls[0]["state"] == "closed"
+        assert github.calls[-1][1].endswith("workflows/deploy.yml/dispatches")
+        assert github.calls[-1][2] == {"ref": "main"}
+
+    def test_a_refused_push_starts_no_deploy(self, github, project, tmp_path):
+        hook = tmp_path / "remote.git" / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        with pytest.raises(cu.UpdateError, match="git push failed"):
+            cu.go_live(REPO, Path("cli-version.txt"), NEW, RUN, "deploy.yml")
+        assert not [c for c in github.calls if c[1].endswith("/dispatches")]
 
 
 def test_a_new_failure_replaces_the_old_issue(github):

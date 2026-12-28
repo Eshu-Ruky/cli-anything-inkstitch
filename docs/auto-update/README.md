@@ -35,11 +35,16 @@ It is for private use: nothing is published, and the CLI is installed from GitHu
 
 ## Going live without waiting
 
-Set `go-live: true` and the pull request merges itself once the sample tests pass. The sample tests are
-then the only check, so switch it on only where they are good. If the project deploys from a GitHub
-workflow, also set `deploy-workflow` and allow `actions: write`: GitHub starts no workflow for a merge made
-by another workflow. That deploy workflow needs a `workflow_dispatch` trigger. Hosts that watch the
-repository themselves need neither.
+Set `go-live: true` and an update that passes the sample tests is saved straight to the main branch, with
+no pull request. Step 4 above is then not needed. The sample tests are the only check, so switch it on only
+where they are good. To undo an update, revert its commit: that CLI version is not taken again, the next one is.
+
+A host that watches the repository, such as Google Cloud Run with "Connect to repo", deploys the update by
+itself. If the project deploys from a GitHub workflow, set `deploy-workflow` and allow `actions: write`:
+GitHub starts no workflow for a push made by another workflow. That deploy workflow needs a
+`workflow_dispatch` trigger.
+
+If the main branch is protected so that nobody can push to it, go-live cannot save the update and the run fails.
 
 ## Good to know
 
