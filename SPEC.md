@@ -207,6 +207,7 @@ document set-fabric [FABRIC] --project <abs> [--from <fabric>] [--thread-weight 
 document set-thread-weight [auto|30|40|60] --project <abs> [--dry-run]   # thread weight per colour, spacing to match, needle size (T-1)
 document resize     --project <abs>  (--scale <f>|--width-mm <f>|--height-mm <f>|--fit WxH) [--fabric auto|standard|twill|knit|fleece|towel|cap] [--thread-weight 30|40|60|100] [--percent <f>] [--no-recalc] [--overwrite] [--dry-run]   # scale + recalc size-made settings (P6-6)
 document import-machine --project <abs> --file <machine file> [--svg-out <abs>] [--exact] [--no-check] [--force]   # DST/PES/... back into editable satins, fills, runs; `check` = re-sew vs file (P8-10, see docs/evidence/P8-10)
+document import-design --project <abs> --design <file.tatami.json> [--svg-out <abs>] [--no-finish] [--allow-missing] [--force]   # a browser-editor design as engine elements, sewing order and settings kept (ED-1)
 ```
 
 **Reads**: project JSON, SVG.

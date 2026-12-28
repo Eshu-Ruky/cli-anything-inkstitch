@@ -1979,3 +1979,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Date / agent: 2026-12-28 / Claude Code (project thread "Use thread weight on Digitize Studio", which supplied this text)
 - Branch / PR: My-Digitize-Studio PR #54, no CLI code change
 - Status: done. On a 100 x 65 mm sample, `set-thread-weight 40` after `auto` gave back the original DST stitch for stitch.
+
+### ED-1a — The engine stitches designs from the browser editor
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #108
+- Status: done
+- What changed: `document import-design` (embroidery/design_import.py, commands/design_import.py).
+- How it was verified: tests/test_design_import.py sews designs and measures angle, spacing, width, thread length, colours and trims; docs/evidence/ED-1a has one design with every supported kind, looked at whole.
+- Lessons / gotchas for future agents: the editor's pull compensation is for both sides together, the engine's is per side. `shapes-to-satin` keeps some bold letters (R, B) as fills, so those get satin-like rows across. A PES file holds only the nearest chart colours: check colours in VP3.
+- Follow-up tasks added to ROADMAP: ED-1b to ED-1f
+- Needs Ruky to test on a machine?: no
