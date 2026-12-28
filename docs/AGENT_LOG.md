@@ -1926,3 +1926,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: lesson 52.
 - Follow-up tasks added to ROADMAP: SL-1a
 - Needs Ruky to test on a machine?: no
+
+### M-7 — A refused MCP request is read before it is answered
+- Date / agent: 2026-12-28 / Claude Code (project thread "Fix badly sewn small lettering")
+- Branch / PR: `claude/project-thread-jwkslo` / PR #101
+- Status: done
+- What changed: `mcp_server._bearer_guard` reads the request (up to 1 MB) before it sends the 401.
+- How it was verified: a new test that no answer comes before the body is in; it fails on the old code. The reset itself only shows on Windows, so it was not reproduced here.
+- Lessons / gotchas for future agents: a server that closes with unread input resets the connection; Linux usually still delivers the answer, Windows may not.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

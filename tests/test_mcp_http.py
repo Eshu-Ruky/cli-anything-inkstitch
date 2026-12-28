@@ -142,3 +142,27 @@ def test_non_loopback_without_token_is_refused():
                             if k != "INKSTITCH_MCP_TOKEN"})
     assert r.returncode != 0
     assert "token" in (r.stderr + r.stdout)
+
+
+def test_a_refused_request_is_read_before_the_answer():
+    """The refusal must reach a client whose body arrives after its headers.
+
+    Answering first closes the connection with the body unread, and the
+    operating system then resets it: the client sees an aborted connection
+    instead of the 401 (Windows CI, 2026-12-28). Linux still delivers the 401,
+    so what is checked is the order: no answer until the body is in.
+    """
+    proc, url = _start(env={"INKSTITCH_MCP_TOKEN": "s3cret"})
+    try:
+        port = int(url.split(":")[2].split("/")[0])
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as s:
+            s.sendall(b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"
+                      b"Content-Type: application/json\r\nContent-Length: 2\r\n\r\n")
+            s.settimeout(1)
+            with pytest.raises(TimeoutError):
+                s.recv(4096)
+            s.settimeout(10)
+            s.sendall(b"{}")
+            assert s.recv(4096).startswith(b"HTTP/1.1 401")
+    finally:
+        _stop(proc)
