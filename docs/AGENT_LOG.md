@@ -2069,7 +2069,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### SL-1b, M-5b and stale entries — small serif lettering finished, shapes-to-satin split
 - Date / agent: 2026-12-28 / Claude Code
-- Branch / PR: `claude/project-thread-yn2u14` / PR pending
+- Branch / PR: `claude/project-thread-yn2u14` / PR #114
 - Status: done
 - What changed: `trace/thin_parts.py` (upright bars, `close_foot_gaps`, `unhook`, `drop_doubled`, `add_ends`), `embroidery/shapes_plan.py` and `shapes_write.py` out of `commands/tools_lettering.py`, `engine_output.engine_message` names the exception of an engine crash. ROADMAP: M-4 and P1-26 closed, P1-19 updated.
 - How it was verified: 1,260 letter plans before and after, looked at; four lines through the engine (docs/evidence/SL-1b); the letter census (bold and plain fonts unchanged); shapes-to-satin compared byte for byte with main over 31 runs; tests/test_thin_parts.py, tests/test_shapes_plan.py, tests/test_empty_plan.py.
