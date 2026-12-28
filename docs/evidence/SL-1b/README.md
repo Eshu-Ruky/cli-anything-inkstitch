@@ -13,7 +13,8 @@ A-Z, a-z, 0-9 and "&" (63 letters) in the five serif fonts of SL-1a at 4, 5, 6 a
 | area of those pieces, mm² | 92.8 | 51.5 |
 | letters sewn as a fill (the plan failed) | 31 | 26 |
 
-"Before" is 251 here and 226 in SL-1a's table: this count also takes in the letters whose plan failed.
+"Before" is 251 here and 226 in SL-1a's table: this count also takes in the letters whose plan failed
+(221 without them; the two counts clean up edge slivers slightly differently).
 No letter that was satin became a fill, and none sews more stitches across itself.
 
 Letter census (13 fonts, 8 and 15 mm): only Lora, Liberation Serif, Caladea and DejaVu Serif change, at
