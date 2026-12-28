@@ -121,14 +121,18 @@ test.describe('editor', () => {
     // Machine files are paid, the first one free: the studio hands the design (as VP3, which keeps
     // the real thread colors) to the site's API, then goes to the site's preview page.
     await page.route('**/studio-config', (r) => r.fulfill({ json: { apiUrl: '', everythingFree: false } }));
-    let sent: { format?: string; name?: string; magic?: string } = {};
+    let sent: { format?: string; name?: string; magic?: string; parts?: number; sewn?: boolean } = {};
     await page.route('**/api/studio/export', async (r) => {
       const body = r.request().postDataBuffer() ?? Buffer.alloc(0);
       const text = body.toString('latin1');
+      // The design for the site's stitch engine, with the editor's own stitches beside each part.
+      const design = JSON.parse(text.match(/filename="design\.tatami\.json"[^{]*?\r\n\r\n(.*?)\r\n--/s)![1]);
       sent = {
         format: text.match(/name="output_format"\r\n\r\n(\w+)/)?.[1],
         name: text.match(/name="name"\r\n\r\n([^\r]+)/)?.[1],
         magic: text.includes('filename="design.vp3"') ? 'vp3' : undefined,
+        parts: design.objects.length,
+        sewn: design.objects.every((o: { sewn?: { data: number[] } }) => o.sewn!.data.length > 30),
       };
       await r.fulfill({ json: { job_id: 'job-123' } });
     });
@@ -145,7 +149,7 @@ test.describe('editor', () => {
     await dialog.getByRole('button', { name: 'Continue to download PES' }).click();
     expect((await sheet).suggestedFilename()).toBe('harbor-club-badge-color-sheet.pdf');
     await page.waitForURL(/\/preview\/job-123$/);
-    expect(sent).toEqual({ format: 'pes', name: 'harbor-club-badge', magic: 'vp3' });
+    expect(sent).toEqual({ format: 'pes', name: 'harbor-club-badge', magic: 'vp3', parts: 4, sewn: true });
   });
 
   test('a design too big for the hoop is split into hoopings, and VP3, XXX and HUS are under More formats', async ({ page }) => {

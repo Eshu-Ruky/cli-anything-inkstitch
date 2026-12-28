@@ -785,6 +785,12 @@ All `params` and `schema` commands consult the cache. If missing, they auto-trig
 
 ## 4. Implementation Notes
 
+### 4.0 `editor` group
+
+```
+editor install --out <dir> [--base /studio/] [--site <file.json>] [--force]   # the shared browser editor, with a site's own look (ED-1)
+```
+
 ### 4.1 Language and dependencies
 
 - **Python 3.10+** (matches inkstitch's modern minimum).

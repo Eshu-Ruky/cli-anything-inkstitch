@@ -163,3 +163,31 @@ jobs:
 
       - name: Run tests
         run: pytest -n auto
+
+  editor:
+    name: browser editor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: editor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # The sites take the built copy, so it must match the source.
+      - run: npm run build:site
+      - name: Built copy is up to date
+        run: |
+          git add -N ../src/cli_anything_inkstitch/editor_app
+          git diff --exit-code --stat -- ../src/cli_anything_inkstitch/editor_app || {
+            echo "Run 'npm run build:site' in editor/ and commit src/cli_anything_inkstitch/editor_app."; exit 1; }
+      - run: npx playwright install --with-deps chromium
+      # Opens the editor, draws, letters, traces and saves, in a real browser.
+      - run: npm run test:e2e

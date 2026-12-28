@@ -12,6 +12,8 @@ import { generatePlan } from '../../engine/plan';
 import { sectionProject, splitDesign } from '../../model/split';
 import { backgroundEngine } from '../../engine/client';
 import { designImage } from '../../render/stitchRender';
+import { SITE } from '../../brand';
+import { engineDesign } from '../../export/engineDesign';
 import { exportToSite, siteConfig } from '../../site';
 import { nameProjects, parseNames } from '../../export/batch';
 import { useEditor } from '../../store/editor';
@@ -92,10 +94,12 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
       }) : [];
       const named = team ? await nameProjects(project, teamText, teamNames.slice(0, 100)) : [];
       const next = await exportToSite(encodeFormat('VP3', project, plan), picture, base, format, {
+        project: engineDesign(project, plan),
+        hoopingProjects: sections.length ? sections.map((x) => engineDesign(x.project, x.plan)) : undefined,
         team: named.length
           ? named.map((x) => {
               const pl = generatePlan(x.project);
-              return { name: x.name, vp3: encodeFormat('VP3', x.project, pl), hus: format === 'HUS' ? encodeFormat('HUS', x.project, pl) : undefined };
+              return { name: x.name, project: engineDesign(x.project, pl), vp3: encodeFormat('VP3', x.project, pl), hus: format === 'HUS' ? encodeFormat('HUS', x.project, pl) : undefined };
             })
           : undefined,
         hus: format === 'HUS' ? encodeFormat('HUS', project, plan) : undefined,
@@ -261,7 +265,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
             <Icon name="check-circle" small />{' '}
             {allFree
               ? 'Every machine file is free while we test the site. Sign in to download.'
-              : "Your first machine file is free when you sign in. You'll see the price, if any, before you pay."}
+              : (SITE.notes?.saving ?? 'Next: see your design and download the file.')}
           </p>
           <label className="check">
             <input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} />

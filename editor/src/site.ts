@@ -1,5 +1,5 @@
 /**
- * The studio's link to the My Digitize Studio site and API.
+ * The editor's link to the site it runs on, and that site's API.
  *
  * Ruky's rule (2026-12-21): uploading art and editing it are free; saving a
  * machine file is paid, and the first one is free. So:
@@ -11,6 +11,8 @@
  * The studio is served from the site (same origin), so it shares the site's
  * guest token, which ties these jobs to the customer when they sign in.
  */
+
+import type { EngineDesign } from './export/engineDesign';
 
 const SESSION_KEY = 'dm_session_token';
 
@@ -111,15 +113,22 @@ export async function engineStitchFile(id: string, baseName: string): Promise<Fi
 
 /** Extra files for the site's export: HUS (the site has no HUS writer) and the hoopings of a split design. */
 export interface SiteExportExtras {
+  /**
+   * The design itself, for the site's stitch engine to make the final stitches from. The stitch
+   * files sent with it are the same design as the editor sews it; a site uses those if its engine can't.
+   */
+  project?: EngineDesign;
   hus?: Uint8Array;
   /** Each hooping as VP3, in sewing order. */
   hoopings?: Uint8Array[];
   /** The same hoopings as HUS (only for a HUS export). */
   hoopingsHus?: Uint8Array[];
+  hoopingProjects?: EngineDesign[];
   /** Team names: the design once per name (VP3), with each name. */
-  team?: { name: string; vp3: Uint8Array; hus?: Uint8Array }[];
+  team?: { name: string; vp3: Uint8Array; hus?: Uint8Array; project?: EngineDesign }[];
 }
 
+const designBlob = (d: EngineDesign) => new Blob([JSON.stringify(d)], { type: 'application/json' });
 const stitchBlob = (b: Uint8Array) => new Blob([b as BlobPart], { type: 'application/octet-stream' });
 
 /** Hand the design to the site for saving: returns the preview page to go to. */
@@ -128,10 +137,13 @@ export async function exportToSite(vp3: Uint8Array, picture: Blob | null, name: 
   // VP3 carries the real thread colours (the studio's PES keeps only Brother chart colours).
   form.set('design', stitchBlob(vp3), 'design.vp3');
   if (picture) form.set('preview', picture, 'preview.png');
+  if (extras.project) form.set('project', designBlob(extras.project), 'design.tatami.json');
   if (extras.hus) form.set('hus', stitchBlob(extras.hus), 'design.hus');
   extras.hoopings?.forEach((h, i) => form.append('hooping', stitchBlob(h), `hooping-${i + 1}.vp3`));
   extras.hoopingsHus?.forEach((h, i) => form.append('hooping_hus', stitchBlob(h), `hooping-${i + 1}.hus`));
+  extras.hoopingProjects?.forEach((d, i) => form.append('hooping_project', designBlob(d), `hooping-${i + 1}.tatami.json`));
   extras.team?.forEach((t, i) => {
+    if (t.project) form.append('team_project', designBlob(t.project), `name-${i + 1}.tatami.json`);
     form.append('team', stitchBlob(t.vp3), `name-${i + 1}.vp3`);
     form.append('team_name', t.name);
     if (t.hus) form.append('team_hus', stitchBlob(t.hus), `name-${i + 1}.hus`);

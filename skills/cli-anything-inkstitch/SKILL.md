@@ -316,6 +316,8 @@ context): `brand` `create`, `list`, `show`, `apply`; thread schemes per design:
 `set|info|clear|blocks` · **motif** `list|run|fill` · **fishbone** `apply` ·
 **photo** `stitch|paint` · **regress** `run|compare|versus`.
 
+**editor** `install`: put the shared browser editor on a site
+(`--out`, `--base`, `--site` for its own name, logo and colours).
 **doctor** (`--smoke`): engine, schema, engine debug files, Inkscape and
 `mcp` checks with a fix for each; run it first on a new machine.
 

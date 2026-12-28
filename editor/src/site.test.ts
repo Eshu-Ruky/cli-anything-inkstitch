@@ -39,12 +39,14 @@ describe('site link', () => {
     const calls = fakeFetch({ '/studio-config': { apiUrl: 'https://api.test' }, '/api/studio/export': { job_id: 'j9' } });
     const { exportToSite } = await import('./site');
     const b = new Uint8Array([1]);
-    await exportToSite(b, null, 'Big', 'HUS', { hus: b, hoopings: [b, b, b], hoopingsHus: [b, b, b] });
+    await exportToSite(b, null, 'Big', 'HUS', { hus: b, hoopings: [b, b, b], hoopingsHus: [b, b, b], project: { name: 'Big' } as never, hoopingProjects: [{}, {}, {}] as never });
     const form = calls.find((c) => c.url === 'https://api.test/api/studio/export')!.init!.body as FormData;
     expect(form.get('output_format')).toBe('hus');
     expect((form.get('hus') as File).name).toBe('design.hus');
     expect((form.getAll('hooping') as File[]).map((f) => f.name)).toEqual(['hooping-1.vp3', 'hooping-2.vp3', 'hooping-3.vp3']);
     expect(form.getAll('hooping_hus')).toHaveLength(3);
+    expect((form.get('project') as File).name).toBe('design.tatami.json');
+    expect(form.getAll('hooping_project')).toHaveLength(3);
   });
 
   it('reuses the site guest token when there is one', async () => {

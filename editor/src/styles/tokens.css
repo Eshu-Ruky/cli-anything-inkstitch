@@ -1,5 +1,4 @@
-/* Design tokens: the main site's white, orange and ink (web/app/tokens.css) on tatami.ninja's layout.
-   One light theme. The accent is the darker orange because white text on it has to pass 4.5:1. */
+/* Design tokens. A site puts its own colours over these (brand.ts, `theme`). The accent is the darker orange because white text on it has to pass 4.5:1. */
 :root {
   /* Surfaces */
   --sb-bg-app: #F4F5F7;

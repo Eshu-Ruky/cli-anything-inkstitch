@@ -1,3 +1,5 @@
+import { SITE } from '../../brand';
+
 export interface TourStep {
   id: string;
   /** Small label above the title. */
@@ -79,8 +81,8 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'export',
     kicker: 'Export',
     title: 'Ready for your machine',
-    body: 'Get PES, DST, JEF or EXP with a printable color sheet. Your first machine file is free when you sign in. Save .xtatami files to keep editing later.',
-    chips: ['4 machine formats', 'Color sheet', 'First file free', '.xtatami files'],
+    body: `Get PES, DST, JEF or EXP with a printable color sheet. ${SITE.notes?.tour ? `${SITE.notes.tour} ` : ''}Save .xtatami files to keep editing later.`,
+    chips: ['4 machine formats', 'Color sheet', ...(SITE.notes?.tourChip ? [SITE.notes.tourChip] : []), '.xtatami files'],
     image: 'export.jpg',
     alt: 'The export dialog with file formats and the thread order',
   },

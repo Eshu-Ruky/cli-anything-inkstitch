@@ -484,6 +484,15 @@ The planner regression suite (`regress run` writes a results JSON and contact sh
 | `versus` | Our planner next to the contender, per case, from a `run --versus` results file: stitches, trims, untrimmed moves over 3 mm, longest stitch, time. |
 | `census` | Letter census: every letter and digit of a fixed font list planned as satin at 8 and 15 mm (plan-level, minutes), per-letter faults (`filled`, `folds`, `pinch_clusters` (fold groups deeper than a joint overlap: knots, not seam touches), `bare_pct`, `off_pct`, `piled`, `seams`, `fans`, `travel_mm`) checked against the ratchet file `regress/census_baseline.json`; exits 1 and names each letter that got worse. `--fonts`, `--sizes`, `--chars`, `--sheets DIR` (contact sheets, worse letters framed red), `--out`, `--update` (take improvements and new letters; plans every letter at nine tiny input nudges, a tripwire: since P1-27a the planner plans every letter the same under them, and the ratchet holds each letter's worst value over them), `--envelope` (the same without updating), `--accept-worse` (re-baseline), `--baseline`, `--jobs N` (worker processes, one font and size each; default one per CPU, `1` plans in turn; same result). Also fails any joined letter that folds, and lists each fill fallback with its reason. Faults include `micro` (columns under 0.5 mm long). |
 
+## Editor
+
+The browser embroidery editor both sites run (`editor/`, built copy in the package). Built on tatami.ninja by Anam Ahmed, used with permission; not under this repository's license (`editor/NOTICE.md`).
+
+| Command | Description |
+|---------|-------------|
+| `install` | ED-1: write the built editor into a site's folder: `--out DIR`, `--base /studio/` (its address on the site), `--site F` (JSON: `name`, `product`, `url`, `title`, `description`, `logo`, `theme`, `notes`; see `editor/README.md`). Run it again after a CLI update: it replaces and removes only files it wrote. Refuses a folder with other files unless `--force`. Payload `files`, `changed`, `removed`. |
+
+
 ## MCP server
 
 `mcp serve` runs every command as an MCP tool on stdio (`pip install -e '.[mcp]'`, `mcp>=2.3`). Claude Desktop / Claude Code config:

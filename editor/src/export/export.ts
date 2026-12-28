@@ -1,3 +1,4 @@
+import { BRAND_NAME } from '../brand';
 import { FORMATS } from '../formats';
 import { serializeProject, slugify } from '../model/project';
 import { fmtInt, fmtLen, sewMinutes } from '../model/units';
@@ -55,7 +56,7 @@ export async function colorSheetPdf(project: Project, plan: StitchPlan, thumbnai
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text('Worksheet · My Digitize Studio', 18, 28);
+  doc.text(`Worksheet · ${BRAND_NAME}`, 18, 28);
   doc.setTextColor(20);
   if (thumbnail) {
     try {

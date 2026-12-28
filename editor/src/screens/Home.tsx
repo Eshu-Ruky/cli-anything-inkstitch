@@ -15,7 +15,7 @@ import { openFromDisk, persistNew, persistOpened, pickArtwork, projectFromFile, 
 import { EngineImportDialog } from './EngineImportDialog';
 import { artworkKind } from '../importers/files';
 import { pictureIfSvgHoldsOne } from '../importers/svgPicture';
-import { BRAND_NAME, PRODUCT_NAME } from '../brand';
+import { BRAND_NAME, PRODUCT_NAME, SITE } from '../brand';
 
 const TEMPLATE_ICONS: Record<TemplateInfo['id'], JSX.Element> = {
   'round-patch': (
@@ -200,7 +200,7 @@ export function Home() {
         <section className="hero">
           <div className="hero-text">
             <h1>Your designs</h1>
-            <p>Saved in this browser. Free to design and edit; your first machine file is free too.</p>
+            <p>{SITE.notes?.home ?? 'Saved in this browser.'}</p>
           </div>
           <div className="hero-actions">
             <button className="btn page cta" onClick={() => open(openFromDisk)} disabled={busy}>

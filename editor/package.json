@@ -2,7 +2,7 @@
   "name": "design-studio",
   "private": true,
   "version": "1.0.0",
-  "description": "My Digitize Studio Design Studio: embroidery design in the browser.",
+  "description": "The embroidery editor both sites share.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5182 --strictPort",
@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "build:site": "tsc -b && vite build --base /studio/ --outDir ../web/public/studio --emptyOutDir"
+    "build:site": "tsc -b && vite build --base /__EDITOR_BASE__/ --outDir ../src/cli_anything_inkstitch/editor_app --emptyOutDir && node scripts/copy-notice.mjs"
   },
   "dependencies": {
     "clipper-lib": "^6.4.2",

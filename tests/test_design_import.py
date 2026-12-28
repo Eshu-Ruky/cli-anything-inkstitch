@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import pathlib
 from collections import Counter
 
 import pytest
@@ -239,3 +240,36 @@ class TestSewn:
             obj("up", "satin", bar(0, 0, 200, 45), params={"puff": True}, thread="blue")))
         assert [s["stitch"] for s in out["satin_shapes"].values()] == ["satin", "satin"]
         assert [c["id"] for c in out["puff"]["columns"]] == ["up"]
+
+
+# Written by the editor's own tests (editor/src/export/engineDesign.test.ts): the designs its
+# templates make, as it sends them on save. A change of the design format shows up here.
+FROM_EDITOR = sorted((pathlib.Path(__file__).parent / "fixtures" / "editor").glob("*.tatami.json"))
+
+
+class TestFromTheEditor:
+    def test_there_are_some(self):
+        assert len(FROM_EDITOR) >= 10
+
+    @pytest.mark.parametrize("path", FROM_EDITOR, ids=lambda p: p.name.split(".")[0])
+    def test_every_part_is_made(self, path):
+        d = di.read_design(path.read_text(encoding="utf-8"))
+        _, report = di.build(d)
+        assert report["unsupported"] == []
+        assert len(report["objects"]) == sum(o["visible"] for o in d["objects"])
+        own = [o["why"] for o in report["objects"] if o["as"] == "editor stitches"]
+        assert own == (["motif fill", "diamond texture", "appliqué", "chain line stitch"]
+                       if path.name.startswith("own-stitches") else [])
+
+    @needs_binary
+    @pytest.mark.parametrize("name", ["heart", "own-stitches"])
+    def test_it_sews_the_same_size_as_in_the_editor(self, tmp_path, name):
+        path = next(p for p in FROM_EDITOR if p.name.startswith(name))
+        d = json.loads(path.read_text(encoding="utf-8"))
+        sewn, _ = sew(tmp_path, d)
+        drawn = [(o["sewn"]["data"][i] / 10, o["sewn"]["data"][i + 1] / 10) for o in d["objects"]
+                 for i in range(0, len(o["sewn"]["data"]), 3) if o["sewn"]["data"][i + 2] == 0]
+        for axis in (0, 1):
+            ours = [p[axis] for p in sewn if p[2] == 0]
+            theirs = [p[axis] for p in drawn]
+            assert max(ours) - min(ours) == pytest.approx(max(theirs) - min(theirs), abs=1.0)

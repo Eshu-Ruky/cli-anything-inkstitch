@@ -1989,3 +1989,12 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: the editor's pull compensation is for both sides together, the engine's is per side. `shapes-to-satin` keeps some bold letters (R, B) as fills, so those get satin-like rows across. A PES file holds only the nearest chart colours: check colours in VP3.
 - Follow-up tasks added to ROADMAP: ED-1b to ED-1f
 - Needs Ruky to test on a machine?: no
+
+### ED-1b — The browser editor lives here
+- Date / agent: 2026-12-28 / Claude Code (project thread "Merge both embroidery editors into one")
+- Branch / PR: `claude/project-thread-b7b2k3` / PR #108
+- Status: done
+- What changed: `editor/` is a copy of My-Digitize-Studio's `studio/` at c8e624a (first commit unchanged). Then: site names and wording moved into a per-site file (`src/brand.ts`), `editor install`, the design sent on save (`src/export/engineDesign.ts`), a CI job.
+- How it was verified: its 515 unit tests passed on the unchanged copy, and its 98 browser tests after the site settings were split out. The 14 templates were sewn through `document import-design` and looked at.
+- Lessons / gotchas for future agents: the built copy has `/__EDITOR_BASE__/` where a site's address goes; `editor install` fills it in, so never serve `editor_app/` directly.
+- Needs Ruky to test on a machine?: no

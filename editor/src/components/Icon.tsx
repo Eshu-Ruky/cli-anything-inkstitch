@@ -1,3 +1,5 @@
+import { BRAND_LOGO } from '../brand';
+
 const files = import.meta.glob('../assets/icons/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 /** Inner markup of each design icon, keyed by file name. */
@@ -91,8 +93,9 @@ export function hasIcon(name: string): boolean {
   return name in ICONS || name in EXTRA;
 }
 
-/** My Digitize Studio mark: the thread box in gold line, as on the main site. */
+/** The site's mark (brand.ts), or a plain ring of thread. */
 export function Logo({ size = 24 }: { size?: number }) {
+  if (BRAND_LOGO) return <img src={`data:image/svg+xml,${encodeURIComponent(BRAND_LOGO)}`} width={size} height={size} alt="" aria-hidden="true" />;
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="#111315" />

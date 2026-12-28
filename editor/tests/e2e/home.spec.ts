@@ -3,13 +3,14 @@ import { chooseFile, LOGO_SVG, makePng, stitchFile, withoutFilePickers } from '.
 
 test.describe('home and pages', () => {
   test('shows the home page with links to the main site, help and about', async ({ page }) => {
+    await page.route('**/site.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'EDITOR_SITE = { name: "Thread Shop", url: "https://shop.example" }' }));
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Your designs' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Main site' })).toHaveAttribute('href', '/');
     await expect(page.getByText(/Built on tatami\.ninja by Anam Ahmed, used with permission/)).toBeVisible();
     await page.getByRole('link', { name: 'Help' }).click();
     await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /mydigitizestudio\.com/ })).toHaveAttribute('href', 'https://mydigitizestudio.com');
+    await expect(page.getByRole('link', { name: /shop\.example/ })).toHaveAttribute('href', 'https://shop.example');
     await page.getByRole('link', { name: 'About' }).click();
     await expect(page.getByRole('heading', { name: 'About the Design Studio' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Built on tatami.ninja' })).toBeVisible();

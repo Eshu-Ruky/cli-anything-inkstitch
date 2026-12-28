@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageFooter, PageHeader } from '../components/PageChrome';
 import { openTour } from '../components/tour/tourState';
-import { BASED_ON, BRAND_NAME, BRAND_SITE, PRODUCT_NAME } from '../brand';
+import { BASED_ON, BRAND_NAME, BRAND_SITE, PRODUCT_NAME, SITE } from '../brand';
 
 declare const __APP_VERSION__: string;
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '1.0.0';
@@ -33,6 +33,7 @@ function InfoLayout({ title, lead, children }: { title: string; lead: string; ch
 }
 
 function ContactCard() {
+  if (!BRAND_SITE) return null;
   return (
     <section className="contact-card" aria-labelledby="contact">
       <h2 id="contact">Get in touch</h2>
@@ -41,7 +42,7 @@ function ContactCard() {
           <Icon name="info" />
           <span>
             <b>{BRAND_NAME}</b>
-            <span className="meta">mydigitizestudio.com</span>
+            <span className="meta">{BRAND_SITE.replace(/^https?:\/\//, '')}</span>
           </span>
         </a>
       </div>
@@ -285,8 +286,7 @@ export function AboutPage() {
         <h2>Where your designs live</h2>
         <p>
           Designs you make here are saved in this browser, and the editor's stitches are made on your device. Artwork you import goes to our digitizing engine,
-          which sends the stitches back to edit here. When you save a machine file, the design goes to My Digitize Studio so you can download it (your first
-          one is free).
+          which sends the stitches back to edit here. {SITE.notes?.about ?? `When you save a machine file, the design goes to ${BRAND_NAME}, where you download it.`}
         </p>
       </section>
       <section className="info-section">
