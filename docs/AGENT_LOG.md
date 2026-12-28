@@ -1955,3 +1955,27 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - How it was verified: simulated only; `docs/evidence/puff-strength/NOTES.md`.
 - Lessons / gotchas for future agents: lesson 54.
 - Needs Ruky to test on a machine?: sew-outs are done in another project
+
+### U-1 — Updater for projects that use the CLI
+- Date / agent: 2026-12-28 / Claude Code (project thread "Update other projects automatically", which supplied this text)
+- Branch / PR: PRs #105 and #106
+- Status: done; first full run on GitHub passed 2026-12-28 (Model Studio, CLI 2c43003). The live API then returned the same puff stitch file as a local run.
+- What changed: scripts/cli_update.py, .github/workflows/update-cli.yml, docs/auto-update/.
+- How it was verified: tests/test_cli_update.py (32 tests, fake GitHub, real git). The workflow's shell steps were also run on a throwaway project with GitHub simulated on the project side.
+- Lessons / gotchas for future agents: only src/ and pyproject.toml count as a change; skills/ is left out because the lessons file moves with nearly every merge.
+- Needs Ruky to test on a machine?: no
+
+### SL-1a — Small light serif letters set from a font keep their feet
+- Date / agent: 2026-12-28 / Claude Code (project thread "Fix small light serif lettering")
+- Branch / PR: `claude/project-thread-t04cti` / PR #107
+- Status: done
+- What changed: `trace/thin_parts.py`, called at the end of `plan_text`: a letter with a lost thin piece is planned again by the SL-1 artwork rules with columns that end at 0.2 mm, then feet get a bar of their own and pieces still lost are planned as small shapes. Each step is kept only if more of the letter is sewn with no more crossings or fans. The printed worksheet no longer names a CLI command when no palette is set; the JSON note is unchanged.
+- How it was verified: docs/evidence/SL-1a (plans of 1,260 letters before and after, four lines of text through the engine, looked at whole); the letter census: only light serif fonts changed, plus one bold letter that got better. tests/test_thin_parts.py.
+- Lessons / gotchas for future agents: lesson 55. The census ratchet was re-based for the four serif fonts: sewing the feet adds columns, so `piled` and `travel_mm` rise where `bare_pct` falls.
+- Follow-up tasks added to ROADMAP: SL-1b
+- Needs Ruky to test on a machine?: no
+
+### T-1a — Digitize Studio uses the thread weight
+- Date / agent: 2026-12-28 / Claude Code (project thread "Use thread weight on Digitize Studio", which supplied this text)
+- Branch / PR: My-Digitize-Studio PR #54, no CLI code change
+- Status: done. On a 100 x 65 mm sample, `set-thread-weight 40` after `auto` gave back the original DST stitch for stitch.

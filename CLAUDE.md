@@ -194,7 +194,7 @@ src/cli_anything_inkstitch/
                             # engine resolves it; never read `fill`/`stroke` off the element alone
         attrs.py            # engine_bool: booleans as get_boolean_param reads them
     trace/                  # image/glyph → stitchable geometry (glyph_columns + its split-outs
-                            # glyph_svg/glyph_route, satinize, rungs,
+                            # glyph_svg/glyph_route, thin_parts (feet of light serifs), satinize, rungs,
                             # image_import, photo_stitch, engrave, lineart); raster.py open_image is
                             # THE picture opener (EXIF turn, plain error for a wrong file)
     planner/                # satin column planning for lettering (columns + its split-outs caps/

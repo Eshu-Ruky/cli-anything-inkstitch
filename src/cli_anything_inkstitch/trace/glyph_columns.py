@@ -238,7 +238,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
               join_seams: bool = True,
               clamp_pinches: bool = True,
               drop_micro: bool = True,
-              ball_dots: bool = True) -> list[PlannedLetter]:
+              ball_dots: bool = True,
+              thin_parts: bool = True) -> list[PlannedLetter]:
     """Plan `text` (one line) as satin columns, centred on (0, 0), mm, y up.
 
     height_mm is the font's capital height (the sCapHeight in its OS/2
@@ -264,6 +265,8 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     fabric (drop_micro_columns, P1-26e).
     ball_dots: a column that is mostly fan (a ball terminal: C059 Bold "J") is sewn as a satin dot
     across the ball instead (dot_ball_columns, P1-26h).
+    thin_parts: a letter left without a serif foot, a hairline join or a tail is planned again to
+    sew them (trace/thin_parts.py, SL-1a).
     """
     ac, col = require_planner()
     font_path = with_cap_height(font_path)
@@ -310,10 +313,11 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
     glyphs = {ch: native for ch, _moved, _box, native, _x in raw}
     plans = _plan_glyphs(glyphs, height_mm, spacing, ac, col, search_junctions)
 
-    def finish(ch, planned):
+    def finish(ch, planned, thin=False):
         native, nbox = glyphs[ch], _ink_box(glyphs[ch])
         if join_seams and planned.ok:
-            planned = _join_text_seams(native, nbox, ch, height_mm, spacing, ac, col, planned) or planned
+            planned = _join_text_seams(native, nbox, ch, height_mm, spacing, ac, col, planned,
+                                       thin=thin) or planned
         if drop_micro and planned.ok:
             planned = drop_micro_columns(planned)
         if clamp_pinches and planned.ok:
@@ -329,6 +333,27 @@ def plan_text(font_path: str | Path, text: str, height_mm: float, *,
         plans[ch] = finish(ch, planned)
     if search_junctions:
         _recut_crossed(plans, glyphs, height_mm, spacing, ac, col, finish)
+    if thin_parts:
+        from cli_anything_inkstitch.trace import thin_parts as tp
+
+        def by_thin_rules(ch, contours):
+            try:
+                lt, check = _plan_glyph(contours, _ink_box(contours), ch, height_mm, spacing, ac, col, thin=True)
+            except Exception:  # noqa: BLE001 - the letter keeps the plan it has
+                return None
+            return flag_stacked(_from_letter(lt, bool(check["ok"]), check))
+
+        def replan(ch):
+            planned = by_thin_rules(ch, glyphs[ch])
+            return finish(ch, planned, thin=True) if planned and planned.ok else None
+
+        def piece_columns(contours):
+            import numpy as np
+            planned = by_thin_rules("piece", [np.array(c, float) for c in contours])
+            return planned.columns if planned and planned.ok else None
+        for ch, planned in plans.items():
+            if not isinstance(planned, str):
+                plans[ch] = tp.complete(planned, lambda ch=ch: replan(ch), piece_columns)
     out = []
     for sh, (ch, _moved, _box, _native, x) in zip(shells, raw):
         planned = plans[ch]
@@ -443,15 +468,18 @@ def _in_processes(fn, tasks: list[tuple]) -> list:
     return [fn(*t) for t in tasks]
 
 
-def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, options_out=None, seen=None):
+def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, options_out=None, seen=None,
+                thin=False):
     """One glyph's columns and flat check, in its own font frame (plan_text's steps per letter,
     mirroring art_columns.text_columns: letter_strokes -> tuck_order -> letter_columns (flat,
     tucked) -> trim_tips -> flat_check). choices: junction cuts other than the planner's own rule
     (autostrokes.letter_strokes). seen: stroke sets already planned for this glyph; returns None for
-    one of them (the columns follow from the strokes alone), else adds this one."""
+    one of them (the columns follow from the strokes alone), else adds this one. thin: the rules for
+    traced artwork, with columns that run on into the letter's thin parts (_trim_thin, SL-1a)."""
     from cli_anything_inkstitch.planner.autostrokes import letter_strokes
 
-    strokes = letter_strokes(native, height_mm, overlap_feet=True, choices=choices, options_out=options_out)
+    strokes = letter_strokes(native, height_mm, overlap_feet=True, choices=choices, options_out=options_out,
+                             art=thin)
     if seen is not None:
         key = tuple((tuple((float(u), float(v)) for u, v in s.path), s.smooth, s.closed, s.start_cut, s.end_cut)
                     for s in strokes)
@@ -461,9 +489,17 @@ def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, o
     strokes = col.tuck_order(strokes, native, nbox)
     cols = col.letter_columns(strokes, native, nbox, spacing,
                               col.RING_OVERLAP_MM, col.BUTT_OVERLAP_MM, tuck=True)
-    lt = col.Letter(char, [ac.trim_tips(c) for c in cols], native, nbox,
+    trim = _trim_thin if thin else ac.trim_tips
+    lt = col.Letter(char, [trim(c) for c in cols], native, nbox,
                     strokes, butt_overlap=col.BUTT_OVERLAP_MM)
     return lt, ac.flat_check(lt)
+
+
+def _trim_thin(c):
+    from cli_anything_inkstitch.planner import art_columns as ac
+    from cli_anything_inkstitch.trace.thin_parts import THIN_TIP_MM
+
+    return ac.trim_tips(c, THIN_TIP_MM, share=ac.TIP_SHARE)
 
 
 # Hard seams in lettering (P1-26b). The planner can cut one stroke into two columns that meet end to
@@ -490,12 +526,13 @@ def _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=None, o
 JOIN_SEWN_GATE = True     # False only to measure what the gate rejects (docs/evidence/P1-26c)
 
 
-def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -> PlannedLetter | None:
+def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned,
+                     thin=False) -> PlannedLetter | None:
     from cli_anything_inkstitch.trace import column_checks as cc
 
     choices = planned.check.get("junction_choices")
     choices = {tuple(map(int, k.split(":"))): tuple(v) for k, v in choices.items()} if choices else None
-    lt, _chk = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices)
+    lt, _chk = _plan_glyph(native, nbox, char, height_mm, spacing, ac, col, choices=choices, thin=thin)
     if len(lt.columns) < 2 or len(lt.strokes) != len(lt.columns):
         return None
     cols = [[(tuple(map(float, a)), tuple(map(float, b))) for a, b in c.pairs] for c in lt.columns]
@@ -523,7 +560,7 @@ def _join_text_seams(native, nbox, char, height_mm, spacing, ac, col, planned) -
     try:
         new_cols = col.letter_columns(strokes, native, nbox, spacing,
                                       col.RING_OVERLAP_MM, col.BUTT_OVERLAP_MM, tuck=True)
-        new_cols = [ac.trim_tips(c) for c in new_cols]
+        new_cols = [(_trim_thin if thin else ac.trim_tips)(c) for c in new_cols]
     except Exception:  # noqa: BLE001 - a chain the planner can't carry through is no candidate
         return None
     if len(new_cols) != len(groups):
