@@ -351,13 +351,15 @@ When the engine has something to say, the payload carries it as `engine_message`
 
 ```
 tools auto-overlap   --project <abs> [--id <svg-id>…] [--fabric <preset>] [--margin-mm M] [--touch-mm 0.2] [--dry-run]
-tools auto-knockout  --project <abs> [--id <svg-id>…] [--fabric <preset>] [--margin-mm M] [--min-area-mm2 4]
+tools auto-knockout  --project <abs> [--id <svg-id>…] [--fabric <preset>] [--margin-mm M] [--min-area-mm2 4] [--min-width-mm W]
+tools thicken        --project <abs> --ids a,b,… [--min-mm 0.9] [--max-grow-mm 0.2] [--dry-run]
                      [--verify/--no-verify] [--dry-run]
 ```
 
 Pure geometry in `embroidery/overlap.py` (no engine extension); one `document_replace` history entry each. Document order is stitch order (`lib/elements/utils/nodes.py iterate_nodes`), so "under" means "sewn earlier". The margin is `max(fabric joint_overlap_mm, 2 × pull_compensation_mm)`, the element's own pull compensation or the preset's, whichever is larger; `--fabric` defaults to `session.context.fabric`, else `standard`.
 
 * `auto-overlap` grows each fill under every later element of another colour within `--touch-mm` of it: `A ∪ (A ⊕ m ∩ B)`, never outside B. Payload `changes[]` (`id`, `action: grow`, `margin_mm`, `neighbours`, `area_before_mm2`, `area_after_mm2`); satins and clipped or multi-piece fills that touch are listed in `skipped` with a reason.
+* `thicken` grows the named fills, all by one amount, until the middle one's stroke (2 × area / perimeter) is `--min-mm` wide, at most `--max-grow-mm` a side: under 0.8 mm `shapes-to-satin` sews a stroke as one running line. Payload `{stroke_mm, grow_mm, changed, skipped}`.
 * `auto-knockout` cuts each fill back to what shows under later covering elements plus the margin band beside it (`A ∩ (visible ⊕ m)`); with nothing in view it is removed (`action: remove`). Covering = row fills at `row_spacing_mm ≤ 0.6` and satins at `zigzag_spacing_mm ≤ 0.6`; meander, tartan, cross-stitch and e-stitch hide nothing. With `--verify` (default) each cut is kept only if the engine then plans fewer stitches for that element (`stitches_before`/`stitches_after`); the rest are under `not_worth_it`. A result in several pieces is written as several paths (`<id>`, `<id>_part1`, …): the engine reads a fill's largest subpath as its shell and the rest as holes (`lib/elements/fill_stitch.py original_shape`).
 
 #### Wide satins without a seam (P7-9d)
@@ -445,6 +447,7 @@ artwork check   [--project <abs>] [--file <machine file>] [--art <svg|png|jpg>] 
                 [--tolerance-mm F] [--min-spot-mm2 F] [--background auto|none|#rrggbb] [--strict]
 artwork fix     --project <abs> [--art ...] [--fabric F] [--target 8] [--tries 4] [--out <png>] [--log <jsonl>] [--dry-run] [--strict]
 artwork batch   FOLDER --out DIR [--fabric F] [--width-mm 100] [--colors 6] [--format dst] [--limit N] [--jobs N] [--timeout S]
+artwork redraw  --redraw <svg> --art <png|jpg> --out <svg> [--fonts-dir DIR] [--details <json>] [--render <png>] [--strict]
 learn mistakes | propose | approve N [--by NAME] | list | rollback ID [--reason TEXT]
 ```
 
@@ -453,6 +456,8 @@ learn mistakes | propose | approve N [--by NAME] | list | rollback ID [--reason 
 `artwork fix` (embroidery/artwork_fix.py) works on a private copy: plan, score, fix, score again, until `--target` or `--tries`. A round is kept only when the score rises and no high pull risk is added. The best version is written to the project as one undo step, `--fabric` included. `status` is `passed` or `needs_review` with the reasons in `review`: a score under the target, a high pull risk, or an error from an outside check. It never deletes a shape. Outside checks are named in `OUTSIDE_CHECKS`; each takes the project file, writes nothing, and can veto a pass without changing the score.
 
 `artwork batch` runs import-image, set-fabric, shapes-to-satin, artwork fix and export on every PNG, JPG and SVG of a folder, each design in processes of its own, and writes `report.html` and `report.json`. An optional `designs.csv` (`file,width_mm,fabric,colors`) sets those per design. Nothing schedules it.
+
+`artwork redraw` (trace/redraw.py) takes the SVG an AI model such as Unlimited-SVG drew of a picture, and the picture. It writes a copy to sew: cropped to the picture, gradients as one colour, no shadows, `<text>` as outlines in the closest font of `--fonts-dir`, no page, page-coloured shapes cut out, one plain path per shape. It then compares the result with the picture. Payload: `{accepted, reason, match, worst_patch_miss, limits, svg, size, colors, fabric, shaded, dropped, lettering [{text, font, match, recolored, ids, straight, style}]}`. Under 0.90 `match` or over 0.25 `worst_patch_miss` it is refused: exit 0 (`--strict`: 4), `accepted: false`, nothing written to `--out`. `--details` lists each line of lettering with the picture's own letters as a 1-bit PNG (`letters_png`, base64) of `region`. The model is not part of this package and nothing here calls it. Needs the `artwork` and `satin` extras.
 
 `artwork fix` logs mistakes and fixes to `$XDG_CONFIG_HOME/cli-anything-inkstitch/mistakes.jsonl` (`INKSTITCH_CLI_MISTAKES`: another file, or `off`). `learn propose` reads it: a spacing or pull compensation that a fix set on at least 3 designs, and that worked in 80% of the tries, on the same fabric, kind and width band. Only `learn approve` writes `data/learned_defaults.json` (`INKSTITCH_CLI_LEARNED`: another file), one entry per change with reason and scores; `document set-fabric` lays the active ones over the fabric's settings and `learn rollback` switches one off. The shipped file is empty.
 

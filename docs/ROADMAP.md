@@ -301,6 +301,12 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
   - [x] **ED-1e** Model Studio's own features in the shared editor (PR #109): merrow patch edge (satin style, and Arrange > Patch edge round any shape), honeycomb fill, rope lines of 2 or 3 strands, rayon, matte and metallic thread. A page of the site can hold the editor, open a design in it and get the sewn one back for a place on its product (`editor/src/host.ts`), shown only where the site's profile lists places. docs/evidence/ED-1e.
   - [x] **ED-1f** Model Studio uses the shared editor (PR #110, Model-studio PR #23). *Needs: ED-1e*
 
+## AI redraw of a picture (R)
+
+- [x] **R-1** One copy of the AI redraw's clean-up and check for both sites (Ruky, 2026-12-28): `artwork redraw` and `tools thicken`, moved here from My-Digitize-Studio; `auto-knockout --min-width-mm`. The model itself (Unlimited-SVG, 6.7 GB, needs a graphics card) stays a service in My-Digitize-Studio (`vectorizer/`), off until Ruky turns it on. (PR #113)
+- [ ] **R-1a** Both sites use R-1: My-Digitize-Studio through its PR #63; Model Studio's API gets `/api/redraw`, with no button on the site yet (Model-studio PR #25). *Needs: R-1*
+- [ ] **R-1b** First run on a real graphics card: speed, memory and how many real logos pass the match limits, which were set on six test logos.
+
 ## Stitch features the browser studio lists (G)
 
 Passed on from Digitize Studio (Ruky, 2026-12-28: "All seven"). Each has a CLI half, built here, and an editor half, still to do in `editor/` (PR #108). Pictures: `docs/evidence/G`. Simulated only, not sewn.

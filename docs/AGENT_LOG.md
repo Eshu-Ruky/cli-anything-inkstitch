@@ -2053,3 +2053,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
   - The sfumato port is pinned to `trace/sfumato.py thread_shares` by numbers; change both together.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: sew-outs are handled in another project
+
+### R-1 — AI redraw clean-up shared by both sites
+- Date / agent: 2026-12-28 / Claude Code
+- Branch / PR: `claude/project-thread-jsvvus` / PR #113
+- Status: done (CLI half; the sites are R-1a)
+- What changed: `trace/redraw.py` + `artwork redraw`, `embroidery/overlap.py thicken` + `tools thicken`, `tools auto-knockout --min-width-mm`.
+- How it was verified: Digitize Studio's own tests for the code moved with it and pass here, with its fonts too; a badge with curved and level lettering run through its whole pipeline before and after; `tests/test_redraw.py` sews small lettering with and without `thicken` on the engine.
+- Lessons / gotchas for future agents:
+  - A refused redraw exits 0 with `accepted: false`: read that, not the exit code.
+  - The comparison is drawn with resvg, not Inkscape; both pictures are shrunk to 160 px and softened first, so the renderer makes no difference to it.
+  - White parts of a picture with a clear background vanish on a white page. Put such a picture on a page of another colour before the model sees it (Model Studio's `app/redraw.py on_page`).
+- Follow-up tasks added to ROADMAP: R-1a, R-1b
+- Needs Ruky to test on a machine?: no

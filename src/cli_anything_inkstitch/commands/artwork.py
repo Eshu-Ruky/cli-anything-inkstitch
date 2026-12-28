@@ -3,6 +3,7 @@ fix them (embroidery/artwork_check.py, artwork_fix.py, artwork_batch.py)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import click
@@ -337,3 +338,82 @@ def batch(ctx, folder, out_dir, fabric, target, tries, log_path, width_mm, color
                       f"{report['needs_review']} need a look, {report['failed']} failed")
         console.print(report["report"])
     emit(ctx, report, human=human)
+
+
+@artwork.command("redraw")
+@click.option("--redraw", "redraw_path", required=True, type=click.Path(),
+              help="The SVG an AI model drew of the picture, as it came from the model.")
+@click.option("--art", "art_path", required=True, type=click.Path(),
+              help="The picture it was drawn from (PNG, JPG).")
+@click.option("--out", "out_path", required=True, type=click.Path(),
+              help="SVG to open with `document open`. Written only when the redraw is accepted.")
+@click.option("--fonts-dir", type=click.Path(), default=None,
+              help="Folder of TTF fonts to rebuild lettering with. Default: the few fonts "
+                   "shipped with the browser editor.")
+@click.option("--details", "details_path", type=click.Path(), default=None,
+              help="JSON file: each line of lettering, where the picture's own letters are, and "
+                   "their shape as a PNG.")
+@click.option("--render", "render_path", type=click.Path(), default=None,
+              help="PNG of the cleaned redraw, the picture that was compared.")
+@click.option("--strict", is_flag=True, help="Exit non-zero when the redraw is refused.")
+@click.pass_context
+def redraw(ctx, redraw_path, art_path, out_path, fonts_dir, details_path, render_path, strict):
+    """Clean an AI redraw of a picture for sewing, and check it is still the same picture.
+
+    For a model that answers a picture with an SVG, such as Unlimited-SVG. The
+    model runs elsewhere; this command makes no network call. Gradients become
+    one colour, shadows go, lettering becomes outlines in the closest font,
+    the page is left out, and every shape becomes one plain path. Then the
+    result is compared with the picture: under 90% the same, or one patch more
+    than 25% off, and it is refused (`accepted: false` with the `reason`).
+    Trace the picture instead then (`document import-image`).
+
+    Next: document open, document resize, tools thicken for each line of
+    lettering, tools auto-knockout on the wide fills, tools shapes-to-satin
+    --keep-order.
+    """
+    try:
+        import numpy  # noqa: F401
+        import resvg_py  # noqa: F401
+        import shapely  # noqa: F401
+        import svgelements  # noqa: F401
+        from fontTools import ttLib  # noqa: F401
+    except ImportError as e:
+        raise UserError("this needs the artwork and satin extras: "
+                        "pip install 'cli-anything-inkstitch[artwork,satin]'") from e
+    from cli_anything_inkstitch.trace import redraw as rd
+    from cli_anything_inkstitch.trace.raster import open_image
+    paths = {name: require_absolute(p, name) if p else None for name, p in
+             (("redraw", redraw_path), ("art", art_path), ("out", out_path), ("fonts-dir", fonts_dir),
+              ("details", details_path), ("render", render_path))}
+    if not Path(paths["redraw"]).is_file():
+        raise UserError(f"redraw not found: {paths['redraw']}")
+    if fonts_dir and not Path(paths["fonts-dir"]).is_dir():
+        raise UserError(f"fonts folder not found: {paths['fonts-dir']}")
+    got = rd.judge(Path(paths["redraw"]).read_bytes(), open_image(paths["art"]),
+                   Path(paths["fonts-dir"]) if fonts_dir else None)
+    cleaned = got["cleaned"]
+    payload = {"accepted": got["accepted"], "reason": got["reason"], "match": got["match"],
+               "worst_patch_miss": got["worst_patch_miss"],
+               "limits": {"match": rd.MIN_MATCH, "worst_patch_miss": rd.MAX_PATCH_MISS},
+               "svg": paths["out"] if got["accepted"] else None}
+    if cleaned is not None:
+        payload.update(size=[cleaned.width, cleaned.height], colors=cleaned.colors,
+                       fabric=cleaned.fabric, shaded=cleaned.shaded, dropped=cleaned.dropped,
+                       lettering=[{**row, "ids": line.ids, "straight": line.straight, "style": line.style}
+                                  for row, line in zip(cleaned.lettering, cleaned.lines)])
+    if got["accepted"]:
+        Path(paths["out"]).write_bytes(cleaned.sewing_svg)
+        if details_path:
+            Path(paths["details"]).write_text(json.dumps({"lines": rd.line_details(cleaned)}), encoding="utf-8")
+    if render_path and got["render"] is not None:
+        got["render"].save(paths["render"])
+        payload["render"] = paths["render"]
+
+    def human(console):
+        if got["match"] is not None:
+            console.print(f"{got['match']:.0%} the same, worst patch {got['worst_patch_miss']:.0%} off")
+        console.print(f"accepted: {paths['out']}" if got["accepted"] else f"refused: {got['reason']}")
+    emit(ctx, payload, human=human)
+    if strict and not got["accepted"]:
+        raise ValidationError(f"redraw refused: {got['reason']}")
