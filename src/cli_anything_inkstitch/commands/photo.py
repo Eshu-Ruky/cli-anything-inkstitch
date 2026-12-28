@@ -1,6 +1,6 @@
 """`photo` command group: photo stitch (P8-8), layered thread painting
-(P8-9) and engraving (P9-2m).  Logic: trace/photo_stitch.py and
-trace/engrave.py (the tone models, their measurements and the engine
+(P8-9), engraving (P9-2m) and sfumato (G-7).  Logic: trace/photo_stitch.py,
+trace/engrave.py and trace/sfumato.py (the tone models, their measurements and the engine
 readers they write for)."""
 
 from __future__ import annotations
@@ -371,3 +371,91 @@ def engrave_cmd(ctx, **kw):
         }
     emit(ctx, payload, human=(
         f"{payload['rows']} rows, {payload['needle_points']} stitches -> {svg_out}"))
+
+
+@photo.command("sfumato")
+@click.option("--project", "project_path", required=True, type=click.Path())
+@click.option("--image", "image_path", required=True, type=click.Path(),
+              help="Source photo (PNG/JPG/...).")
+@click.option("--svg-out", type=click.Path(), default=None,
+              help="Where to write the SVG (default: next to the project).")
+@click.option("--width-mm", type=float, default=None)
+@click.option("--height-mm", type=float, default=None,
+              help="Physical size; give one, the other follows the aspect.")
+@click.option("--threads", default=None,
+              help="Comma-separated #rrggbb threads [default: picked from the photo].")
+@click.option("--colors", "n_threads", type=click.IntRange(1, 8), default=6, show_default=True,
+              help="How many threads to pick when --threads is not given.")
+@click.option("--gray", is_flag=True, help="Black and white: shades of grey thread.")
+@click.option("--fabric", default="#ffffff", show_default=True,
+              help="Fabric colour: shows between the lines, so it is part of every tone.")
+@click.option("--density", type=click.FloatRange(0.4, 1.6), default=1.0, show_default=True,
+              help="Thread laid, of what the tone model asks: less is softer and quicker.")
+@click.option("--blur-mm", type=click.FloatRange(0, 5), default=None,
+              help="Smooth the photo first [default: 0.4].")
+@click.option("--remove-background", is_flag=True,
+              help="Leave a plain or transparent surround bare.")
+@click.option("--seed", type=int, default=0, show_default=True, help="Another wander.")
+@click.option("--preview", "preview_path", type=click.Path(), default=None,
+              help="PNG: resampled source | predicted thread-on-fabric.")
+@click.option("--check", "check_path", type=click.Path(), default=None,
+              help="Run the engine and write a render of its stitch plan here; the payload "
+                   "then has Delta-E against the prediction.")
+@click.option("--force", is_flag=True,
+              help="Overwrite an existing SVG / re-point an attached project.")
+@click.pass_context
+def sfumato_cmd(ctx, **kw):
+    """Sfumato: a photo drawn by thin running lines that wander (G-7).
+
+    Every thread is a meandering running stitch, close where the photo needs
+    that colour and open where it does not; the shades cross and blend, light
+    first and dark on top, with no rows or edges to see. Best from about
+    100 mm wide. It is dense where the photo is dark: use a stable fabric with
+    firm backing.
+    """
+    from lxml import etree
+
+    from cli_anything_inkstitch.commands.tools import run_tool_core
+    from cli_anything_inkstitch.trace import sfumato as sf
+
+    if (kw["width_mm"] is None) == (kw["height_mm"] is None):
+        raise UserError("give exactly one of --width-mm / --height-mm")
+    project_path, image_path, svg_out = _paths(kw)
+    threads = [t.strip() for t in (kw["threads"] or "").split(",") if t.strip()] or None
+    try:
+        result = sf.sfumato(image_path, kw["width_mm"], kw["height_mm"], threads=threads,
+                            n_threads=kw["n_threads"], gray=kw["gray"], fabric=kw["fabric"],
+                            density=kw["density"], seed=kw["seed"],
+                            blur_mm=sf.BLUR_MM if kw["blur_mm"] is None else kw["blur_mm"],
+                            remove_background=kw["remove_background"])
+        tree = sf.build_document(result)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
+    proj, created = _attach(project_path, svg_out, tree, kw["force"])
+    # lines of one thread are apart: the engine's own Jump to Trim, as _run
+    run_tool_core(ctx, project_path, "jump_to_trim", [],
+                  {"minimum-jump-length": 3.0, "maximum-jump-length": 0,
+                   "command": "trim", "use-command-symbols": "false"})
+    trims = sum(1 for el in etree.parse(svg_out).getroot().iter()
+                if el.get("{http://inkstitch.org/namespace}trim_after") in ("true", "True"))
+    payload = {"project": project_path, "svg": svg_out, "created_project": created,
+               "mode": "sfumato", **sf.summary(result), "trims_added": trims}
+    if kw["preview_path"]:
+        sf.preview_png(result, kw["preview_path"])
+        payload["preview"] = str(kw["preview_path"])
+    if kw["check_path"]:
+        from cli_anything_inkstitch.binary import require
+        from cli_anything_inkstitch.trace import photo_stitch as ps
+        binary = require(ctx.obj.get("binary_override") if ctx.obj else None, proj.session)
+        blocks = ps.plan_blocks(svg_out, binary, threads=result.threads)
+        size = (result.size[0] * result.mm_per_px, result.size[1] * result.mm_per_px)
+        render = ps.render_plan(blocks, size, result.fabric)
+        render.save(kw["check_path"])
+        payload["check"] = {
+            "render": str(kw["check_path"]),
+            "stitches": sum(len(p) for b in blocks for p in b["paths"]),
+            "color_blocks": len(blocks),
+            "fidelity": ps.fidelity(result, render),
+        }
+    emit(ctx, payload, human=(
+        f"{len(result.threads)} thread(s), {payload['stitches']} stitches -> {svg_out}"))

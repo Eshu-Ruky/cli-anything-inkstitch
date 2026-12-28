@@ -300,3 +300,18 @@ Fixed before this list was written: `params set` on a fill marked `tatami_fill` 
   - [ ] **ED-1d** Digitize Studio uses the shared editor and saves through the CLI (My-Digitize-Studio PR #62, merges after #109). *Needs: ED-1a, ED-1b*
   - [x] **ED-1e** Model Studio's own features in the shared editor (PR #109): merrow patch edge (satin style, and Arrange > Patch edge round any shape), honeycomb fill, rope lines of 2 or 3 strands, rayon, matte and metallic thread. A page of the site can hold the editor, open a design in it and get the sewn one back for a place on its product (`editor/src/host.ts`), shown only where the site's profile lists places. docs/evidence/ED-1e.
   - [ ] **ED-1f** Model Studio uses the shared editor. *Needs: ED-1d, ED-1e*
+
+## Stitch features the browser studio lists (G)
+
+Passed on from Digitize Studio (Ruky, 2026-12-28: "All seven"). Each has a CLI half, built here, and an editor half, still to do in `editor/` (PR #108). Pictures: `docs/evidence/G`. Simulated only, not sewn.
+
+- [x] **G-1** Raised look for 3D puff in `preview realistic --raised` and `preview cap-mockup` (CLI half).
+- [x] **G-2** Trapunto: `tools trapunto` (CLI half).
+- [x] **G-3** Ripple on filled shapes with a movable centre: `tools ripple-fill` (CLI half).
+- [x] **G-4** French knots, single, along a line or scattered: `knots` (CLI half).
+- [x] **G-5** Hoops with fixed positions: `multihoop positions` (CLI half). Offsets are worked out from the hoop's sizes; no maker's table was found, so check them on the hoop.
+- [x] **G-6** Cutwork: `tools cutwork` (CLI half).
+- [x] **G-7** Sfumato: `photo sfumato` (CLI half).
+- [ ] **G-8** The editor halves of G-1 to G-7. Start from `editor/`, not from Digitize Studio's own copy.
+
+Left out: sequins (only DST carries them through our file library), beads, chenille and Wi-Fi sending, which need machine hardware.

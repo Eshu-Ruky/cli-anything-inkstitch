@@ -2018,3 +2018,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Decisions and deviations from the plan: the first merrow edge put 9 needle holes in one spot inside sharp corners (the editor's own needle-break check caught it), so bites there stop at different depths and are not bound. Finish only changes the picture, not the stitches.
 - Follow-up tasks added to ROADMAP: none
 
+### G-1 to G-7 — Studio stitch features, CLI half
+- Date / agent: 2026-12-28 / Claude Code
+- Branch / PR: `claude/project-thread-tpi0w3` / PR #108
+- Status: done (CLI half; the editor half is G-8)
+- What changed: `preview realistic --raised`, `cap-mockup` shades puff; `tools trapunto`, `ripple-fill`, `cutwork`; `knots run|fill|place`; `multihoop positions`; `photo sfumato`. `multihoop` no longer warns that every PES is outside the field (PES drops the origin; now `origin_kept: false` and judged by size).
+- How it was verified: `tests/test_studio_gaps.py`, `tests/test_sfumato.py` (differential, on the engine), pictures in `docs/evidence/G`.
+- Lessons / gotchas for future agents:
+  - The engine's Cutwork segmentation sews (cuts) straight across any gap under 3 mm between two lines of one needle, so bridges vanish: `collapse_len`. `engine_tools._finish_cut_lines` sets `min_jump_stitch_length_mm` and the ids the engine leaves out.
+  - Ripple stitch honours a `clip-path`, holes included, and travels along its edge. A second subpath does not make a hole: the ripple is spun between the two.
+  - Digitize Studio shades puff on its own copy of `preview realistic`, so `--raised` must stay opt-in there.
+  - Lines that avoid each other cover more than random ones: `1 - exp(-L t)` alone overshot sfumato's tone by 0.06-0.11.
+- Follow-up tasks added to ROADMAP: G-8
+- Needs Ruky to test on a machine?: sew-outs are handled in another project
