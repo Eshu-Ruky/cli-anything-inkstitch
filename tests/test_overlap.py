@@ -209,6 +209,19 @@ def _points(block):
     return [tuple(q) for path in block["paths"] for q in path]
 
 
+def test_min_width_leaves_a_ring_whole_and_still_cuts_the_wide_fill(tmp_path):
+    p, svg = _proj(tmp_path, HEAD + """
+<path id="wide" d="M2,2 L42,2 L42,32 L2,32 Z" fill="#00ff00"/>
+<path id="bar" d="M5,14 L40,14 L40,18 L5,18 Z" fill="#ff0000"/>
+<path id="top" d="M15,8 L30,8 L30,25 L15,25 Z" fill="#0000ff"/></svg>""")
+    def cut(*extra):
+        out = json.loads(_cli("tools", "auto-knockout", "--project", p, "--no-verify", "--dry-run", *extra).stdout)
+        return sorted(c["id"] for c in out["changes"]), {s["id"]: s["why"] for s in out.get("skipped", [])}
+    assert cut()[0] == ["bar", "wide"]
+    changed, skipped = cut("--min-width-mm", "7")
+    assert changed == ["wide"] and "narrower than 7 mm" in skipped["bar"]
+
+
 @pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
 class TestEngineDifferential:
     def test_overlap_moves_the_needle_under_the_neighbour(self, tmp_path):

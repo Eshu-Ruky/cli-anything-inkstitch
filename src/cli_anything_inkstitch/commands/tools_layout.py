@@ -188,13 +188,16 @@ def _overlap_fabric(proj, fabric):
     return name
 
 
-def _overlap_run(ctx, project_path, mode, ids, fabric, margin_mm, dry_run, verify=False, **kw):
+def _overlap_run(ctx, project_path, mode, ids, fabric, margin_mm, dry_run, verify=False,
+                 min_width_mm=None, **kw):
     from cli_anything_inkstitch.embroidery import overlap as ov
     with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
         root = tree.getroot()
         fname = _overlap_fabric(proj, fabric)
         uu = ov.uu_per_mm(root)
         items = ov.collect(root, set(ids) if ids else None)
+        if min_width_mm:
+            ov.leave_narrow_whole(items, min_width_mm, uu)
         planner = ov.plan_overlaps if mode == "overlap" else ov.plan_knockouts
         changes, skipped = planner(items, FABRICS[fname], margin_mm=margin_mm, uu=uu, **kw)
         rejected = []
@@ -253,12 +256,16 @@ def auto_overlap(ctx, project_path, ids, fabric, margin_mm, touch_mm, dry_run):
               help="Underlap kept at the covering element's edge (default as auto-overlap).")
 @click.option("--min-area-mm2", type=float, default=4.0, show_default=True,
               help="Leave smaller hidden areas alone.")
+@click.option("--min-width-mm", type=click.FloatRange(min=0), default=None,
+              help="Leave shapes narrower than this whole (2 x area / perimeter). Before "
+                   "`shapes-to-satin`: 7, so a border ring keeps its shape and sews as satin.")
 @click.option("--verify/--no-verify", default=True, show_default=True,
               help="Keep a cut only if the engine then sews fewer stitches for that element "
                    "(a small hole inside a fill can cost more travel than it saves).")
 @click.option("--dry-run", is_flag=True, help="Report what would be cut; change nothing.")
 @click.pass_context
-def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, verify, dry_run):
+def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, min_width_mm, verify,
+                  dry_run):
     """Cut fill stitching hidden under later covering elements (P7-3).
 
     The area of a fill under later dense fills and satins is removed, except a
@@ -269,7 +276,46 @@ def auto_knockout(ctx, project_path, ids, fabric, margin_mm, min_area_mm2, verif
     are listed under not_worth_it. See embroidery/overlap.py.
     """
     _overlap_run(ctx, project_path, "knockout", ids, fabric, margin_mm, dry_run,
-                 verify=verify, min_area_mm2=min_area_mm2)
+                 verify=verify, min_area_mm2=min_area_mm2, min_width_mm=min_width_mm)
+
+
+# --- R-1: thin lettering up to what a satin column can sew (embroidery/overlap.py thicken) ------
+
+@tools.command("thicken")
+@click.option("--project", "project_path", type=click.Path(), default=None)
+@click.option("--ids", required=True,
+              help="Comma-separated filled shapes that belong together (the letters of one line). "
+                   "All grow by the same amount.")
+@click.option("--min-mm", type=click.FloatRange(0.1, 5.0), default=0.9, show_default=True,
+              help="Stroke width to reach. Under 0.8 mm `shapes-to-satin` sews a stroke as one "
+                   "line of running stitch.")
+@click.option("--max-grow-mm", type=click.FloatRange(0.01, 1.0), default=0.2, show_default=True,
+              help="Most a shape may grow, each side.")
+@click.option("--dry-run", is_flag=True, help="Report, change nothing.")
+@click.pass_context
+def thicken_cmd(ctx, project_path, ids, min_mm, max_grow_mm, dry_run):
+    """Grow thin filled shapes evenly so their strokes sew as satin.
+
+    Run it once per line of lettering, before `tools shapes-to-satin`. The
+    middle letter's stroke width speaks for the line, and every shape named
+    grows by the same amount, so the line keeps its look. Nothing changes when
+    the line is thick enough already.
+    """
+    from cli_anything_inkstitch.commands._helpers import require_ids
+    from cli_anything_inkstitch.embroidery import overlap as ov
+    wanted = [i.strip() for i in ids.split(",") if i.strip()]
+    if not wanted:
+        raise UserError("--ids names no shape")
+    with open_project(ctx, project_path, mutate=not dry_run) as (proj, tree):
+        root = tree.getroot()
+        require_ids(tree, wanted)
+        before_xml = etree.tostring(root).decode("utf-8")
+        got = ov.thicken(root, wanted, min_mm=min_mm, max_grow_mm=max_grow_mm, write=not dry_run)
+        if got["changed"] and not dry_run:
+            push(proj.history, make_entry(
+                command=f"tools thicken ({len(got['changed'])} shapes)",
+                patch=document_replace(before_xml, etree.tostring(root).decode("utf-8"))))
+        emit(ctx, {**got, "min_mm": min_mm, "dry_run": dry_run})
 
 
 # --- P7-9a: wider letter spacing for small text on pile (Ruky's gate review) -------------------

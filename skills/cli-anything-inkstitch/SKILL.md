@@ -279,7 +279,8 @@ no project or binary).
 **artwork** (`artwork` extra): `check` (score 1-10 against the original
 artwork, with what differs and where; `--file` for a DST/PES), `fix` (score,
 fix, repeat until 8 or 4 tries; `needs_review` says why), `batch FOLDER`
-(digitize and report on a folder).
+(digitize and report on a folder), `redraw` (clean an AI model's SVG of a
+picture for sewing, refused when it changed the picture).
 
 **learn**: `mistakes`, `propose`, `approve N` (only after the user's yes),
 `list`, `rollback ID`: defaults learned from what `artwork fix` caught.

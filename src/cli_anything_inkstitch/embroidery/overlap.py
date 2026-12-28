@@ -184,6 +184,18 @@ def collect(root, ids=None) -> list[Item]:
     return out
 
 
+def _stroke_mm(area, uu: float) -> float:
+    """2 x area / perimeter: close to w for a stroke w wide of any length, w/2 for a square."""
+    return 2 * area.area / area.length / uu
+
+
+def leave_narrow_whole(items: list[Item], min_width_mm: float, uu: float) -> None:
+    """Mark fills narrower than this as not to be cut: they are satin columns to be."""
+    for it in items:
+        if it.editable and _stroke_mm(it.area, uu) < min_width_mm:
+            it.editable, it.why_not = False, f"narrower than {min_width_mm:g} mm: left whole"
+
+
 def margin_for(item: Item, fabric: dict, override_mm: float | None = None) -> float:
     if override_mm is not None:
         return override_mm
@@ -302,6 +314,37 @@ def polygon_d(poly, matrix=None) -> str:
             pts = [apply_matrix(matrix, x, y) for x, y in pts]
         return "M " + " L ".join(f"{x:.4f},{y:.4f}" for x, y in pts) + " Z"
     return " ".join([ring(poly.exterior.coords), *(ring(r.coords) for r in poly.interiors)])
+
+
+def thicken(root, ids, *, min_mm: float, max_grow_mm: float, write: bool = True) -> dict:
+    """Grow the named fills by one shared amount until their typical stroke is min_mm wide.
+
+    The middle shape's _stroke_mm speaks for all (a full stop measures half its width).
+    Shapes under 0.5 mm² (dots) are not measured, but they grow with the rest.
+    """
+    from cli_anything_inkstitch.svg.geometry import ctm_for
+    uu = uu_per_mm(root)
+    wanted = set(ids)
+    items = [it for it in collect(root) if it.id in wanted and it.kind not in SATINS]
+    strokes = sorted(_stroke_mm(it.area, uu) for it in items
+                     if it.area.area >= 0.5 * uu * uu)
+    out = {"stroke_mm": round(strokes[len(strokes) // 2], 2) if strokes else None, "grow_mm": 0.0,
+           "changed": [], "skipped": sorted(wanted - {it.id for it in items})}
+    if not strokes or strokes[len(strokes) // 2] >= min_mm:
+        return out
+    grow = min(max_grow_mm, (min_mm - strokes[len(strokes) // 2]) / 2)
+    out["grow_mm"] = round(grow, 3)
+    for it in items:
+        inv = _invert(ctm_for(it.elem))
+        if inv is None:
+            out["skipped"].append(it.id)
+            continue
+        if write:
+            area = it.area.buffer(grow * uu, join_style="round").simplify(SIMPLIFY_MM * uu / 2)
+            it.elem.set("d", " ".join(polygon_d(p, inv) for p in getattr(area, "geoms", [area])))
+            it.elem.set("fill-rule", "evenodd")
+        out["changed"].append(it.id)
+    return out
 
 
 def apply(root, items: list[Item], changes: list[Change]) -> list[dict]:
