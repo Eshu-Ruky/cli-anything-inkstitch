@@ -1,0 +1,99 @@
+/* Design tokens: the main site's white, orange and ink (web/app/tokens.css) on tatami.ninja's layout.
+   One light theme. The accent is the darker orange because white text on it has to pass 4.5:1. */
+:root {
+  /* Surfaces */
+  --sb-bg-app: #F4F5F7;
+  --sb-bg-page: #FFFFFF;
+  --sb-bg-canvas: #F1F3F6;
+  --sb-bg-canvas-dot: #D5DAE2;
+  --sb-bg-panel: #FFFFFF;
+  --sb-bg-raised: #F4F5F7;
+  --sb-bg-raised-hover: #E9ECF0;
+  --sb-bg-input: #FFFFFF;
+  --sb-bg-segment-active: #FFFFFF;
+  --sb-bg-selected: #FFEDE3;
+  --sb-bg-selected-tool: #FFEDE3;
+
+  /* Borders */
+  --sb-border-subtle: #EEF1F5;
+  --sb-border: #E3E6EB;
+  --sb-border-strong: #C9CED6;
+  --sb-border-hover: #8A93A0;
+
+  /* Text */
+  --sb-text: #111315;
+  --sb-text-strong: #111315;
+  --sb-text-secondary: #374151;
+  --sb-text-muted: #5F6672;
+  --sb-text-faint: #626976;
+  --sb-icon-disabled: #A3A9B3;
+  --sb-text-on-accent: #FFFFFF;
+  --sb-text-on-selected: #9A3412;
+
+  /* Accent (one color for primary actions) */
+  --sb-accent: #D14000;
+  --sb-accent-hover: #B83A00;
+  --sb-handle: #D14000;
+  --sb-handle-light: #FF8A4C;
+  --sb-link: #B83A00;
+  --sb-link-hover: #9A3412;
+
+  /* Status */
+  --sb-success: #15803D;
+  --sb-success-bg: #ECFDF3;
+  --sb-success-border: #A7E3BE;
+  --sb-warning: #B45309;
+  --sb-error: #C62828;
+  --sb-error-text: #B42318;
+  --sb-error-icon: #C62828;
+  --sb-error-bg: #FDECEC;
+
+  /* Hoop */
+  --sb-hoop-frame: #FFFFFF;
+  --sb-hoop-stroke: #8A93A0;
+  --sb-hoop-objects-bg: #FFFFFF;
+  --sb-hoop-grid: #E3E6EB;
+
+  /* Type */
+  --sb-font-sans: 'Geist', system-ui, sans-serif;
+  --sb-font-mono: 'Geist Mono', ui-monospace, monospace;
+  --sb-fs-label: 11px;
+  --sb-fs-sm: 12px;
+  --sb-fs-base: 13px;
+  --sb-fs-page: 14px;
+
+  /* Radius */
+  --sb-r-xs: 4px;
+  --sb-r-sm: 6px;
+  --sb-r-md: 8px;
+  --sb-r-lg: 10px;
+  --sb-r-xl: 12px;
+  --sb-r-2xl: 16px;
+
+  /* Layout */
+  --sb-topbar-h: 48px;
+  --sb-statusbar-h: 32px;
+  --sb-toolrail-w: 52px;
+  --sb-panel-w: 320px;
+
+  /* Extra surfaces used by the mockups (kept as tokens, not hard-coded in components) */
+  --sb-bg-hover: #F4F5F7;
+  --sb-bg-card: #FFFFFF;
+  --sb-bg-button-page: #FFFFFF;
+  --sb-bg-button-page-hover: #F4F5F7;
+  --sb-bg-strip: #FAFAFB;
+  --sb-bg-wizard-selected: #FFF6F0;
+  --sb-border-page: #E3E6EB;
+  --sb-text-row: #111315;
+  --sb-ruler-major: #8A93A0;
+  --sb-ruler-minor: #C9CED6;
+  --sb-success-pill: #15803D;
+  --sb-overlay: rgba(17, 19, 21, .45);
+  --sb-chip-accent-bg: #FFEDE3;
+  --sb-guide: #C026D3;
+
+  /* Elevation */
+  --sb-shadow-popover: 0 16px 40px rgba(17,19,21,.14);
+  --sb-shadow-dialog: 0 24px 60px rgba(17,19,21,.18);
+  --sb-shadow-floating: 0 12px 32px rgba(17,19,21,.12);
+}
