@@ -57,6 +57,8 @@ unless noted):
 * Over 10 mm a column is split with the jittered split of tools wide-satins
   (``max_stitch_length_mm``, ``random_split_jitter_percent``), so the cuts
   never line up into a cut through the foam.
+* ``reverse_rails``: SatinColumn._get_rails_to_reverse. Written only where the
+  engine's automatic choice would cross the column's stitches (``_orient``).
 * ``stop_after`` / ``trim_after``: lib/elements/element.py
   EmbroideryElement.stop_after / trim_after, applied in
   lib/stitch_plan/stitch_plan.py stitch_groups_to_stitch_plan.
@@ -72,18 +74,23 @@ SPACING_MM = 0.18             # Wilcom 0.18; Hatch 0.16 (both 0.45 x default)
 TACK_STITCH_MM = 4.0          # Hatch: one centre run at 4 mm
 MIN_WIDTH_MM = 3.0            # Wilcom: 3 mm minimum
 HARD_MIN_WIDTH_MM = 2.0       # Wilcom: 2 mm can work, over-compresses the foam
+WIDTH_TOL_MM = 0.01           # measuring noise: 1.99 mm sampled along a curve is 2 mm
 MAX_WIDTH_MM = 7.0            # Hatch: about 7 mm or narrower
 HARD_MAX_WIDTH_MM = 20.0      # sanity limit: past this a puff column is a fill's job
 SPLIT_FROM_MM = 10.0          # Wilcom: about 10-12 mm max unsplit; Ruky's 2nd review: split
                               # wider columns, with the cuts spread so no clean line cuts the foam
 CAP_SPACING_MM = 0.28         # Ruky's 2nd review: a standard tight cap, 0.25-0.30 mm
+CAP_SPACING_MIN_MM = 0.16     # Hatch: the tightest published puff spacing
 JOIN_OVERLAP_MM = 0.8         # Ruky's 2nd review: bars run 0.5-1 mm into the stem they join
 CAP_OVERHANG_MM = 0.5         # Wilcom: about 0.5 mm past the end of the satin
 CAP_DEPTH_MM = 1.5            # starting point, no published number: needs a sew-out
 CAP_FEATHER_PERCENT = 0       # Ruky's 2nd review: a clean, uniform cap edge (the 25 %
                               # feather of the 1st review scattered penetrations at the top)
 TRIM_GAP_MM = 1.0             # a longer move between puff columns is trimmed
-POINTED_END_MM = 1.0          # an end narrower than this is a point, no cap
+POINTED_END_MM = 0.8          # an end narrower than this is a point, no cap (1.0 until a B's
+                              # bowl showed a 0.98 mm end the foam hung on to)
+EXPOSED_MIN_MM = 1.0          # a joined end with this much of it outside the other column is
+                              # an open end there (puff-check: an error from 1 mm uncut)
 
 
 def satin_settings(spacing_mm: float = SPACING_MM) -> dict[str, str]:
@@ -110,6 +117,9 @@ def cap_settings(spacing_mm: float = CAP_SPACING_MM,
     no feather unless asked (a feather goes on the outer, second rail)."""
     return {
         "satin_column": "True",
+        # cap_d draws both rails the same way; on a slanted end the engine's
+        # own test can turn one round and cross every stitch (see _orient)
+        "reverse_rails": "none",
         "zigzag_spacing_mm": f"{spacing_mm:g}",
         "center_walk_underlay": "False",
         "contour_underlay": "False",
@@ -124,7 +134,7 @@ def cap_settings(spacing_mm: float = CAP_SPACING_MM,
 def width_findings(narrowest_mm: float, widest_mm: float) -> list[dict]:
     """Warnings and errors for a column's width as a puff column."""
     out = []
-    if narrowest_mm < HARD_MIN_WIDTH_MM:
+    if narrowest_mm < HARD_MIN_WIDTH_MM - WIDTH_TOL_MM:
         out.append({"severity": "error", "check": "too_narrow",
                     "message": f"{narrowest_mm:.1f} mm at its narrowest: under "
                                f"{HARD_MIN_WIDTH_MM:g} mm the satin crushes the foam flat; "
@@ -156,15 +166,28 @@ SUSTAINED_MM = 1.0            # a width counts when it holds for this long
 
 def width_profile(rail_a: list, rail_b: list, mm: float = 1.0, step_mm: float = 0.25) -> list:
     """[(mm along rail A, width in mm, middle point)] every ``step_mm``: each
-    point of rail A to the nearest point of rail B."""
+    point of rail A to the nearest point of rail B, near where the last one
+    was. The nearest point of the whole rail is the wrong one on a column
+    that comes back to touch itself: a 9's bowl measured 0.7 mm where it is
+    6 mm wide, because the bowl's end lies on the stem's rail."""
     from shapely.geometry import LineString
+    from shapely.ops import substring
     la, lb = LineString(rail_a), LineString(_orient(rail_a, rail_b))
     n = max(int(la.length * mm / step_mm), 24)
     out = []
+    ring = _closed(rail_b, 0.05 / mm)     # its first point is no guide to rail A's
+    at, reach = 0.0, 1.5 * math.dist(la.coords[0], lb.coords[0])
     for k in range(n + 1):
         s = la.length * k / n
         p = la.interpolate(s)
-        q = lb.interpolate(lb.project(p))
+        if ring:
+            at = lb.project(p)
+        else:
+            lo, hi = max(at - reach, 0.0), min(at + reach + 2 * la.length / n, lb.length)
+            near = substring(lb, lo, hi)
+            at = lo + (near.project(p) if near.length else 0.0)
+        q = lb.interpolate(at)
+        reach = max(1.5 * p.distance(q), 1.0 / mm)
         out.append((s * mm, p.distance(q) * mm, ((p.x + q.x) / 2, (p.y + q.y) / 2)))
     return out
 
@@ -215,14 +238,48 @@ def _orient(rail_a: list, rail_b: list) -> list:
     points along both rails, whichever direction keeps them closer
     (lib/elements/satin_column.py _get_rails_to_reverse). Comparing only the
     ends can't tell on a loop that comes back to its start (the lower half
-    of an 8), and rungs built the wrong way round miss it."""
+    of an 8), and rungs built the wrong way round miss it.
+
+    The engine's test is a near tie on a slanted piece wider than it is long
+    (the foot of a V, 9 x 3 mm) and can choose the pairing whose stitches all
+    cross in the middle. In a near tie where the two end edges cross that way
+    and don't the other way, the other way is right; ``rails_param`` then
+    tells the engine. (Only in a near tie: the ends of a ring that runs on
+    over its own start, a Q, cross too.)"""
+    b, tie = _orient_engine(rail_a, rail_b)
+    if tie and _ends_cross(rail_a, b) and not _ends_cross(rail_a, b[::-1]):
+        return b[::-1]
+    return b
+
+
+def _ends_cross(rail_a: list, rail_b: list) -> bool:
+    from shapely.geometry import LineString
+    return LineString([rail_a[0], rail_b[0]]).crosses(LineString([rail_a[-1], rail_b[-1]]))
+
+
+def rails_param(rail_a: list, rail_b: list) -> str:
+    """``reverse_rails`` for a column with these rails as drawn: "" (the
+    engine's default, automatic) where its own test pairs them right, else
+    "none" or "second" (lib/elements/satin_column.py _get_rails_to_reverse)."""
+    want = _orient(rail_a, rail_b)
+    if want == _orient_engine(rail_a, rail_b)[0]:
+        return ""
+    return "none" if want == list(rail_b) else "second"
+
+
+RAIL_TIE = 1.25               # the engine's two sums this close: no telling which way is right
+
+
+def _orient_engine(rail_a: list, rail_b: list) -> tuple[list, bool]:
+    """(rail_b as the engine turns it, whether its test was a near tie)."""
     from shapely.geometry import LineString
     la, lb = LineString(rail_a), LineString(rail_b)
     at = [k / 10 for k in range(10)]
     p = [la.interpolate(t, normalized=True) for t in at]
     same = sum(a.distance(lb.interpolate(t, normalized=True)) for a, t in zip(p, at))
     flip = sum(a.distance(lb.interpolate(1 - t, normalized=True)) for a, t in zip(p, at))
-    return list(reversed(rail_b)) if same > flip else list(rail_b)
+    tie = max(same, flip) <= RAIL_TIE * min(same, flip)
+    return (list(reversed(rail_b)) if same > flip else list(rail_b)), tie
 
 
 def _closed(rail: list, tol: float) -> bool:
@@ -241,9 +298,19 @@ def column_centre(rail_a: list, rail_b: list, rungs=None, n: int = 96):
     skews the line as soon as one rail is longer than the other: a D's stem
     with flared corners came out 24 degrees off at its ends, no cap could be
     built square to it, and both ends stayed open."""
+    from shapely.geometry import LineString
+    la, lb = LineString(rail_a), LineString(_orient(rail_a, rail_b))
+    pts = []
+    for s, t in _paired(la, lb, rungs, n):
+        p, q = la.interpolate(s), lb.interpolate(t)
+        pts.append(((p.x + q.x) / 2, (p.y + q.y) / 2))
+    return LineString(pts)
+
+
+def _paired(la, lb, rungs, n: int) -> list[tuple[float, float]]:
+    """About ``n`` (arc length on rail A, arc length on rail B) positions the
+    engine joins with a stitch: tied at the rungs, evenly in between."""
     from shapely.geometry import LineString, Point
-    b = _orient(rail_a, rail_b)
-    la, lb = LineString(rail_a), LineString(b)
     ties = [(0.0, 0.0), (la.length, lb.length)]
     for rung in rungs or []:
         if len(rung) < 2:
@@ -264,13 +331,55 @@ def column_centre(rail_a: list, rail_b: list, rungs=None, n: int = 96):
     pts = []
     for (a0, b0), (a1, b1) in zip(kept, kept[1:]):
         m = max(1, round(n * (a1 - a0 + b1 - b0) / total))
-        for k in range(m):
-            p = la.interpolate(a0 + (a1 - a0) * k / m)
-            q = lb.interpolate(b0 + (b1 - b0) * k / m)
-            pts.append(((p.x + q.x) / 2, (p.y + q.y) / 2))
-    p, q = la.interpolate(la.length), lb.interpolate(lb.length)
-    pts.append(((p.x + q.x) / 2, (p.y + q.y) / 2))
-    return LineString(pts)
+        pts += [(a0 + (a1 - a0) * k / m, b0 + (b1 - b0) * k / m) for k in range(m)]
+    return [*pts, (la.length, lb.length)]
+
+
+TRIM_TAIL_MM = 0.4            # a shorter covered tail isn't worth cutting
+
+
+def trim_covered_ends(rail_a: list, rail_b: list, others, uu_per_mm: float, rungs=None):
+    """(rail A, rail B, [mm cut at the start, at the end]) with every end that
+    runs further into the other puff columns than a join needs cut back to
+    JOIN_OVERLAP_MM inside them; None when nothing is cut.
+
+    Lettering overlaps its strokes freely, and flat satin hides it. Over foam
+    the second pass flattens the raise and its end cuts the foam in the
+    middle of the other column (a B's bowl ran 17 mm on across the stem).
+    Only a stretch the others cover over the column's whole width goes, so
+    the letter keeps its shape."""
+    from shapely.geometry import LineString, MultiPoint
+    from shapely.ops import substring
+    b = _orient(rail_a, rail_b)
+    if others.is_empty or (_closed(rail_a, 0.05 * uu_per_mm) and _closed(b, 0.05 * uu_per_mm)):
+        return None
+    la, lb = LineString(rail_a), LineString(b)
+    at = _paired(la, lb, rungs, max(48, int((la.length + lb.length) / (0.2 * uu_per_mm))))
+    pts = [(la.interpolate(s), lb.interpolate(t)) for s, t in at]
+    area = others.buffer(0.05 * uu_per_mm)
+    keep, cut = [0, len(at) - 1], [0.0, 0.0]
+    for side, walk in enumerate((range(1, len(at)), range(len(at) - 2, -1, -1))):
+        last = keep[side]
+        run = [(last, 0.0)]
+        for k in walk:
+            if not area.covers(MultiPoint([*pts[last], *pts[k]]).convex_hull):
+                break
+            run.append((k, run[-1][1] + (pts[last][0].distance(pts[k][0])
+                                         + pts[last][1].distance(pts[k][1])) / 2))
+            last = k
+        if len(run) == len(at):
+            return None                          # all of it lies on the others
+        spare = run[-1][1] - JOIN_OVERLAP_MM * uu_per_mm
+        if spare > TRIM_TAIL_MM * uu_per_mm:
+            keep[side], length = max((r for r in run if r[1] <= spare), key=lambda r: r[1])
+            cut[side] = round(length / uu_per_mm, 2)
+    if not any(cut) or keep[0] >= keep[1]:
+        return None
+    (a0, b0), (a1, b1) = at[keep[0]], at[keep[1]]
+    out = [substring(la, a0, a1), substring(lb, b0, b1)]
+    if any(r.geom_type != "LineString" for r in out):
+        return None
+    return list(out[0].coords), list(out[1].coords), cut
 
 
 def _frame(centre, s: float):
@@ -447,6 +556,38 @@ def end_caps(rail_a: list, rail_b: list, uu_per_mm: float, *,
     return out
 
 
+def exposed_cap(rails, others, uu_per_mm: float):
+    """The part of an end cap (inner, outer rail) along the stretch of the end
+    that no other column covers, or None under EXPOSED_MIN_MM. ``others``:
+    the other puff columns' area. An end can run into a column with its
+    middle and stick out of the letter with its corner (the foot of a 4's
+    slanted stroke on the bar): the join hid that corner from the caps."""
+    from shapely.geometry import Point
+    inner, outer = rails
+    n = 40
+
+    def at(seg, t):
+        return (seg[0][0] + (seg[1][0] - seg[0][0]) * t, seg[0][1] + (seg[1][1] - seg[0][1]) * t)
+    # just past the end: the outer rail lies CAP_OVERHANG_MM out, look 0.3 mm out
+    near = []
+    for k in range(n + 1):
+        p, q = at(outer, k / n), at(inner, k / n)
+        d = math.dist(p, q) or 1.0
+        s = (CAP_OVERHANG_MM - 0.3) * uu_per_mm / d
+        near.append((p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s))
+    free = [not others.covers(Point(p)) for p in near]
+    best, run = [], []
+    for k, f in enumerate(free):
+        run = [*run, k] if f else []
+        best = max(best, run, key=len)
+    if not best or math.dist(at(outer, best[0] / n), at(outer, best[-1] / n)) \
+            < EXPOSED_MIN_MM * uu_per_mm:
+        return None
+    m = 0.3 * uu_per_mm / (math.dist(*outer) or 1.0)      # reach a little into the join
+    t0, t1 = max(best[0] / n - m, 0.0), min(best[-1] / n + m, 1.0)
+    return [at(inner, t0), at(inner, t1)], [at(outer, t0), at(outer, t1)]
+
+
 def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.0,
                rungs=None) -> list:
     """Rungs square to the column's centre line every ``step_mm`` (Ruky's
@@ -475,6 +616,7 @@ def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.
     ext = 0.1 * uu_per_mm
     la, lb = LineString(rail_a), LineString(b)
     kept, kept_lines = [], []
+    inside = outline_polygon(rail_a, b).buffer(ext)
     s = 0.5 * step
     while s < L - 0.25 * step:
         p, _t, n = _frame(centre, s)
@@ -483,6 +625,8 @@ def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.
         s += step
         if qa is None or qb is None:
             continue
+        if inside.intersection(LineString([qa, qb])).length < 0.9 * math.dist(qa, qb):
+            continue        # it found the far side of a loop (an 8: 13.6 mm across the hole)
         v = _unit((qb[0] - qa[0], qb[1] - qa[1]))
         r = [(qa[0] - v[0] * ext, qa[1] - v[1] * ext), (qb[0] + v[0] * ext, qb[1] + v[1] * ext)]
         line = LineString(r)
@@ -506,6 +650,23 @@ def even_rungs(rail_a: list, rail_b: list, uu_per_mm: float, step_mm: float = 1.
 
 def _one_point(g) -> bool:
     return g.geom_type == "Point" and not g.is_empty
+
+
+def cap_spacing(rails, spacing_mm: float = CAP_SPACING_MM) -> float:
+    """The spacing that puts a cap's outer needle holes ``spacing_mm`` apart.
+
+    The engine measures spacing square to the stitch (satin_column.py
+    _stitch_distance), so on a slanted end, where the cap's stitches meet the
+    end edge at an angle, holes along that edge lie further apart: 0.28 mm
+    became 0.40 at 45 degrees, too open to tear the foam along. Never under
+    CAP_SPACING_MIN_MM: past that a cap would cut the foam to pieces."""
+    inner, outer = rails
+    edge = _unit((outer[1][0] - outer[0][0], outer[1][1] - outer[0][1]))
+    sines = []
+    for p, q in zip(inner, outer):
+        v = _unit((q[0] - p[0], q[1] - p[1]))
+        sines.append(abs(edge[0] * v[1] - edge[1] * v[0]))
+    return round(max(spacing_mm * min(sines), min(CAP_SPACING_MIN_MM, spacing_mm)), 3)
 
 
 def cap_d(rails) -> str:

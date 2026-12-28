@@ -139,6 +139,7 @@ sew short stitches without a seam are left alone. One undo step.
 
 ```bash
 cli-anything-inkstitch tools puff --project p.json --ids letter_P,letter_U --dry-run   # then without
+cli-anything-inkstitch tools puff --project p.json --ids sun --fills --dry-run   # a solid filled shape: fill + satin border over the foam
 ```
 
 Sews the given satin columns over 3-4 mm puff foam: dense 0.18 mm satin, no
@@ -146,7 +147,7 @@ underlay but one 4 mm centre run to tack the foam, no pull compensation, no
 split, and a feathered cap on every open end that cuts the foam 0.5 mm past
 the end. The puff columns move to sew last and the element before them stops
 the machine to lay the foam. Columns under 3 mm or over 7 mm are warned (under
-2 / over 12 refused); fills are skipped. Caps are built square to the column
+2 / over 20 refused); fills are skipped unless `--fills`. Caps are built square to the column
 at full width and feathered only past the end, and the rungs are rebuilt square
 to the centre line every 1 mm, so a curved stem or an arch sews without a pinch
 or a seam at the crown. See `skills/3d-puff/SKILL.md` for the

@@ -110,6 +110,18 @@ def _rails_mm(elem, page):
     return [[page(apply_matrix(m, x, y)) for x, y in r] for r in rails]
 
 
+def _fill_poly(elem, page):
+    """A puffed fill's area in page mm."""
+    from shapely import transform
+
+    from cli_anything_inkstitch.embroidery.coverage import _fill_area
+    from cli_anything_inkstitch.svg.geometry import apply_matrix, ctm_for
+    from cli_anything_inkstitch.svg.path import element_d
+    m = ctm_for(elem)
+    return transform(_fill_area(element_d(elem)),
+                     lambda x, y: page(apply_matrix(m, x, y)), interleaved=False)
+
+
 def _read(root, context: dict, ids):
     """The puff columns and what sews around them.
 
@@ -135,12 +147,16 @@ def _read(root, context: dict, ids):
         rails = _rails_mm(e, page) if classify(e) == "satin_column" else None
         cols.append({"id": i, "elem": e, "rails": rails, "params": _params(e),
                      "state": "puffed" if i in known else "planned"})
+    from cli_anything_inkstitch.embroidery.puff_fill import fill_of
+    under = {fill_of(i) for i in known} & set(by_id)      # fills sewn inside a puffed border
     parents = [by_id[i].getparent() for i in known]
     block = [e for e in order if e.get("id") in known or caps.get(e.get("id")) in known
+             or e.get("id") in under
              or (e.get(qname("path_type")) == "satin-underpath"
                  and any(e.getparent() is p for p in parents))]
     return {"order": order, "block": block, "columns": cols, "known": known, "page": page,
             "caps": {i: _rails_mm(by_id[i], page) for i, c in caps.items() if c in known},
+            "fills": {i: _fill_poly(by_id[i], page) for i in sorted(under)},
             "missing": [i for i in ids or [] if i not in by_id]}
 
 
@@ -257,7 +273,7 @@ def _inscribed(poly) -> tuple[float, tuple]:
     return 2 * r.length, tuple(r.coords[0])
 
 
-def _spacing_checks(cols, caps, cap_owner) -> list[dict]:
+def _spacing_checks(cols, caps, fills, cap_owner) -> list[dict]:
     """Foam trapped between puffed parts, and puff stacked on puff."""
     from shapely.geometry import LineString, Polygon
     from shapely.ops import nearest_points, unary_union
@@ -268,7 +284,7 @@ def _spacing_checks(cols, caps, cap_owner) -> list[dict]:
             for i, p in polys.items()}
     out = []
     ids = list(polys)
-    covered = unary_union(list(full.values()))
+    covered = unary_union([*full.values(), *fills.values()])
     for k, i in enumerate(ids):
         for j in ids[k + 1:]:
             d = full[i].distance(full[j])
@@ -322,9 +338,10 @@ def _end_checks(cols, cap_ids, refit) -> list[dict]:
         if c["state"] != "puffed":
             continue
         for end in pf.end_caps(c["rails"][0], c["rails"][1], 1.0):
-            others = [p for i, p in polys.items() if i != c["id"]]
             if (f"{c['id']}{CAP_SUFFIX}{end['end']}" in cap_ids or "probe" not in end
-                    or any(p.distance(Point(end["probe"])) < 0.3 for p in others)):
+                    or any(p.distance(Point(end["probe"])) < 0.3
+                           for i, p in polys.items() if i != c["id"])
+                    or c["poly"].contains(Point(end["probe"]))):      # ends on itself: a 9
                 continue
             c.setdefault("open_ends", []).append(end)
             if end["width_mm"] < pf.POINTED_END_MM:
@@ -688,8 +705,23 @@ def _stitch_checks(d, cols, recs, shape_findings) -> list[dict]:
                     "the thread can break or the fabric tear", (q.x, q.y),
                     value=int(count.max()), limit=CROWD_MAX, unit="holes",
                     fix=_note("round the corner or cut the column in two there")))
+    # a fill between the borders covers its foam too; its holes are the price
+    # of a shape this wide, so they are not judged as a column's are
+    for i, poly in d["fills"].items():
+        near = [shapely.LineString(s) for s in sewn]
+        bare = poly.buffer(-0.2).difference(
+            shapely.union_all(shapely.buffer(near, THREAD_MM / 2, quad_segs=2)))
+        patches = [g for g in _pieces(bare) if g.area >= BARE_MIN_MM2]
+        if patches:
+            g = max(patches, key=lambda x: x.area)
+            q = g.representative_point()
+            out.append(_finding(
+                "error", i, "foam_shows",
+                f"{sum(p.area for p in patches):.1f} mm² of this fill has no thread over the foam",
+                (q.x, q.y), value=sum(p.area for p in patches), limit=BARE_MIN_MM2, unit="mm2",
+                fix=_note("tighten the row spacing")))
     # 5. thread lying on, or sewn into, foam that has to come off
-    clear = area.buffer(CUT_REACH_MM + 0.1)
+    clear = unary_union([area, *d["fills"].values()]).buffer(CUT_REACH_MM + 0.1)
     for kind, group in (("sewn", sewn), ("loose", loose)):
         runs, bad = [], None
         for a, b in group:
@@ -767,7 +799,7 @@ def check_puff(project_file: str, *, ids=None, binary=None, stitches: bool = Tru
              "note": "runs puff again on every puff column: settings, caps, order and stop"}
 
     cap_ids = set(d["caps"])
-    shape += _spacing_checks(cols, d["caps"], lambda k: re.split(re.escape(CAP_SUFFIX), k)[0])
+    shape += _spacing_checks(cols, d["caps"], d["fills"], lambda k: re.split(re.escape(CAP_SUFFIX), k)[0])
     shape += _end_checks(cols, cap_ids, refit)
     findings += shape
     puffed = [c for c in cols if c["state"] == "puffed"]
@@ -797,7 +829,7 @@ def check_puff(project_file: str, *, ids=None, binary=None, stitches: bool = Tru
         try:
             got = _stitch_checks(d, every, _stream(project_file, d, ready, binary), shape)
             keep = {c["id"] for c in puffed}
-            findings += [f for f in got if f["object"] in keep]
+            findings += [f for f in got if f["object"] in keep | set(d["fills"])]
             checked = True
         except CLIError as e:
             findings.append(_finding("warning", "design", "stitches_not_checked",

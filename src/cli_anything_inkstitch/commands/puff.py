@@ -74,10 +74,14 @@ def _widths_mm(rails, mm_per_local):
 @click.option("--keep-rungs", is_flag=True,
               help="Keep the columns' own rungs (default: rungs square to the centre line "
                    "every 1 mm, so curved columns turn smoothly).")
+@click.option("--fills", is_flag=True,
+              help="Also puff filled shapes too big for satin: a fill over the foam with a "
+                   "3 mm satin border that cuts it (rays and points become satin columns). "
+                   "Without it a fill is skipped.")
 @click.option("--dry-run", is_flag=True, help="Report the plan; change nothing.")
 @click.pass_context
 def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_caps,
-             no_stop, keep_rungs, dry_run):
+             no_stop, keep_rungs, fills, dry_run):
     """3D puff (P8-1): sew these satin columns over foam.
 
     Each column gets the puff settings (0.18 mm spacing, no underlay but one
@@ -88,14 +92,68 @@ def puff_cmd(ctx, project_path, ids_csv, foam_mm, spacing_mm, cap_depth_mm, no_c
     (they sew last) and the last flat element stops the machine so the foam
     can be laid. Widths outside 3-7 mm are warned, under 2 or over 12 mm
     refused. Re-running replaces the caps. One history entry.
+
+    An end that runs on over another puff column is cut back to 0.8 mm inside
+    it. A filled shape (--fills) becomes a fill inside a satin border; it
+    stands a little lower than satin, so sew a test first.
     """
     wanted = [s.strip() for s in ids_csv.split(",") if s.strip()]
     if not wanted:
         raise UserError("give --ids")
     emit(ctx, run_puff(ctx, project_path, wanted, foam_mm=foam_mm, spacing_mm=spacing_mm,
                        cap_depth_mm=cap_depth_mm, no_caps=no_caps, no_stop=no_stop,
-                       dry_run=dry_run, command=f"tools puff --ids {ids_csv}",
+                       dry_run=dry_run, fills=fills,
+                       command=f"tools puff --ids {ids_csv}" + (" --fills" if fills else ""),
                        even=not keep_rungs))
+
+
+def _puff_fills(wanted, by_id, mm_uu, skipped) -> tuple[list, list]:
+    """Split each filled shape asked for into fill, border and rays
+    (embroidery/puff_fill.py). Returns the report and ``wanted`` with the new
+    columns in the fill's place. A fill split by an earlier run keeps its
+    parts."""
+    from cli_anything_inkstitch.embroidery import puff_fill as fl
+    from cli_anything_inkstitch.svg.cascade import specified
+    from cli_anything_inkstitch.svg.elements import classify, has_fill
+    report, out = [], []
+    for sid in wanted:
+        elem = by_id[sid]
+        if classify(elem) == "satin_column" or not has_fill(elem):
+            out.append(sid)
+            continue
+        made = [i for i in by_id if fl.fill_of(i) == sid]
+        if not made:
+            try:
+                made = fl.convert(elem, specified(elem, "fill", "#000000"),
+                                  mm_uu * _local_scale(elem))
+            except fl.CannotPuff as e:
+                skipped.append({"id": sid, "reason": f"this filled shape can't be puffed: {e}"})
+                continue
+            for new in elem.getparent():
+                if new.get("id") in made:
+                    by_id[new.get("id")] = new
+        report.append({"id": sid, "columns": made})
+        out += [i for i in made if i not in wanted]
+    return report, out
+
+
+def _set_rungs(c, even: bool) -> None:
+    """The column's rungs as path data: even ones square to its centre line,
+    or its own."""
+    from cli_anything_inkstitch.embroidery import puff as pf
+    from cli_anything_inkstitch.embroidery import puff_fill as pfl
+    # a fill's border comes with rungs square to the shape's edge, fanned at notches
+    even = even and pfl.BORDER_SUFFIX not in c["id"]
+    rungs = (pf.even_rungs(*c["rails"], 1.0 / c["mm_local"], rungs=c["drawn"]) if even else [])
+    rung_d = ["M " + " L ".join(f"{x:.4f},{y:.4f}" for x, y in ln) for ln in rungs or c["drawn"]]
+    if len(rung_d) == 2:
+        # Two rails and two rungs all cross exactly two others, so the
+        # engine can't tell them apart and takes the two LONGEST as
+        # the rails (lib/elements/satin_column.py rail_indices): a
+        # piece shorter than it is wide sewed sideways, crushing the
+        # foam. One rung is unambiguous there.
+        rung_d = rung_d[:1]
+    c.update(rung_d=rung_d, rungs=len(rungs), rebuild=bool(rungs) or "cut_mm" in c)
 
 
 def _bars_before_stems(columns, sew_before, companions, by_id) -> dict:
@@ -176,9 +234,13 @@ def _trim_between(root, block_ids: set, mm_uu: float) -> list[str]:
 
 def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_depth_mm=None,
              no_caps=False, no_stop=False, dry_run=False, command="tools puff",
-             strict=True, even=True) -> dict:
+             strict=True, even=True, fills=False) -> dict:
     """The puff itself (tools puff, tools raise-lettering --style puff).
     strict: raise when no column can be puffed; else report it."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    from cli_anything_inkstitch.embroidery.puff_fill import fill_of
     from cli_anything_inkstitch.commands.document import _ensure_context, _record_session_change
     from cli_anything_inkstitch.commands.tools import _satin_colour
     from cli_anything_inkstitch.embroidery import puff as pf
@@ -222,6 +284,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             e.getparent().remove(e)
 
         columns, skipped, findings = [], [], []
+        filled, wanted = _puff_fills(wanted, by_id, mm_uu, skipped) if fills else ([], wanted)
         for sid in wanted:
             elem = by_id[sid]
             if classify(elem) != "satin_column":
@@ -247,23 +310,10 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             # kinked into wedges at every corner (seen on the arch). Only the
             # rungs are replaced; joined ends extend the rails (below).
             drawn = [r for r in (flatten_path(x) for x in own_rungs) if len(r) >= 2]
-            rungs = (pf.even_rungs(rails[0], rails[1], 1.0 / mm_local, rungs=drawn)
-                     if even else [])
-            if rungs:
-                f = lambda p: f"{p[0]:.4f},{p[1]:.4f}"  # noqa: E731
-                rung_d = ["M " + " L ".join(f(p) for p in ln) for ln in rungs]
-            else:
-                rung_d = [x.strip() for x in own_rungs]
-            if len(rung_d) == 2:
-                # Two rails and two rungs all cross exactly two others, so the
-                # engine can't tell them apart and takes the two LONGEST as
-                # the rails (lib/elements/satin_column.py rail_indices): a
-                # piece shorter than it is wide sewed sideways, crushing the
-                # foam. One rung is unambiguous there.
-                rung_d = rung_d[:1]
-            columns.append({"id": sid, "elem": elem, "rails": rails, "mm_local": mm_local,
-                            "own": [x.strip() for x in own], "rung_d": rung_d, "drawn": drawn,
-                            "rebuild": bool(rungs), "rungs": len(rungs),
+            col = {"id": sid, "elem": elem, "rails": rails, "mm_local": mm_local,
+                   "own": [x.strip() for x in own], "drawn": drawn}
+            _set_rungs(col, even)
+            columns.append({**col,
                             "narrowest_mm": round(narrow, 2), "widest_mm": round(wide, 2),
                             "typical_mm": sorted(x[1] for x in body)[len(body) // 2]})
         if not columns and not strict:
@@ -274,6 +324,20 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             raise UserError("no column can be puffed: " + "; ".join(
                 f"{s['id']}: {s['reason']}" for s in skipped))
 
+        # ends that run on over another puff column stop just inside it
+        polys = {c["id"]: pf.outline_polygon(*c["rails"]) for c in columns}
+        for c in sorted(columns, key=lambda c: polys[c["id"]].area):
+            rest = unary_union([p for i, p in polys.items() if i != c["id"]])
+            got = pf.trim_covered_ends(*c["rails"], rest, 1.0 / c["mm_local"], c["drawn"])
+            if got is None:
+                continue
+            c["rails"], c["cut_mm"] = [got[0], got[1]], got[2]
+            polys[c["id"]] = pf.outline_polygon(*c["rails"])
+            c["own"] = ["M " + " L ".join(f"{x:.4f},{y:.4f}" for x, y in r) for r in c["rails"]]
+            lines = [LineString(r) for r in c["rails"]]
+            c["drawn"] = [r for r in c["drawn"] if all(LineString(r).intersects(x) for x in lines)]
+            _set_rungs(c, even)
+
         # caps: one per open end
         outlines = {c["id"]: pf.outline_polygon(*c["rails"]) for c in columns}
         caps = []
@@ -281,8 +345,8 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
         ends = {c["id"]: list(zip(pf.end_edges(*c["rails"]),
                                   [e["outward"] for e in pf.end_caps(
                                       c["rails"][0], c["rails"][1], 1.0 / c["mm_local"],
-                                      depth_mm=depth, rungs=c["drawn"])]))
-                for c in columns}
+                                      depth_mm=depth, rungs=c["drawn"]) if "outward" in e]))
+                for c in columns}           # a closed ring has none
         for c in columns:
             c["caps"] = []
             uu_per_mm = 1.0 / c["mm_local"]
@@ -290,8 +354,17 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             for end in pf.end_caps(c["rails"][0], c["rails"][1], uu_per_mm, depth_mm=depth,
                                    rungs=c["drawn"]):
                 rec = {"end": end["end"]}
+                if "probe" not in end:                       # a closed ring
+                    c["caps"].append({**rec, "cap": None, "reason": end["reason"]})
+                    continue
                 into = pf.joined_to(end["probe"], others)
-                if into is not None and pf.continues(end["probe"], end["outward"],
+                if into is None and pf.joined_to(end["probe"], {c["id"]: outlines[c["id"]]}):
+                    # the column comes back onto itself (a 9 drawn as one
+                    # stroke: its bowl ends on its stem): a join, not an end
+                    into = c["id"]
+                part = (pf.exposed_cap(end["rails"], unary_union(list(others.values())), uu_per_mm)
+                        if into not in (None, c["id"]) and end["rails"] and not no_caps else None)
+                if into not in (None, c["id"]) and pf.continues(end["probe"], end["outward"],
                                                      ends[into], 0.6 * uu_per_mm):
                     # end to end with the next piece of the same stroke (the
                     # satin router cuts a stem where a bar meets it): no cap,
@@ -312,20 +385,27 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                     b = 0.3 * uu_per_mm          # end_caps puts the probe 0.3 mm out
                     mid = tuple(p - o * b for p, o in zip(end["probe"], end["outward"]))
                     want = pf.JOIN_OVERLAP_MM * uu_per_mm
-                    more = want - pf.depth_inside(mid, end["outward"], others[into], 2 * want)
-                    if more > 0.02 * uu_per_mm:
+                    more = want - (0 if into == c["id"] else
+                                   pf.depth_inside(mid, end["outward"], others[into], 2 * want))
+                    if more > 0.02 * uu_per_mm and not part:
                         v = (end["outward"][0] * more, end["outward"][1] * more)
                         c["own"] = [pf.extend_end(r, end["probe"], v) for r in c["own"]]
                     c["rebuild"] = True
-                    sew_before.setdefault(into, set()).add(c["id"])
+                    if into != c["id"]:
+                        sew_before.setdefault(into, set()).add(c["id"])
                 elif no_caps:
                     continue
                 elif end["rails"] is None:
                     rec["cap"] = None
                     rec["reason"] = end["reason"]
                 else:
+                    part = end["rails"]
+                if part:
+                    if "reason" in rec:
+                        rec["reason"] += "; the part that sticks out is capped"
                     rec["cap"] = f"{c['id']}{CAP_SUFFIX}{end['end']}"
-                    rec["_d"] = pf.cap_d(end["rails"])
+                    rec["_d"] = pf.cap_d(part)
+                    rec["_spacing"] = f"{pf.cap_spacing(part):g}"
                 c["caps"].append(rec)
                 if rec["cap"]:
                     caps.append(rec["cap"])
@@ -343,7 +423,8 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
         # column's group travel under the puff: they sew with it after the
         # stop, not with the flat part
         parents = [c["elem"].getparent() for c in columns]
-        companions = {e.get("id") for e in order if e.get("id") not in puff_ids
+        under = {fill_of(i) for i in puff_ids} & set(by_id)     # fills inside a puffed border
+        companions = under | {e.get("id") for e in order if e.get("id") not in puff_ids
                       and e.get(qname("path_type")) == "satin-underpath"
                       and any(e.getparent() is p for p in parents)}
         block = [e for e in order if e.get("id") in puff_ids | companions]
@@ -359,13 +440,18 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             "columns": [{k: c[k] for k in ("id", "narrowest_mm", "widest_mm", "rungs")}
                         | ({"split_mm": float(c["split"]["max_stitch_length_mm"])}
                            if c["split"] else {})
+                        | ({"cut_mm": c["cut_mm"]} if "cut_mm" in c else {})
                         | {"caps": [{k: v for k, v in r.items() if not k.startswith("_")}
                                     for r in c["caps"]]} for c in columns],
             "skipped": skipped, "findings": findings,
+            **({"fills": filled} if fills else {}),
             "reordered": moved, "stop_after": stop_on,
             "travel_with_puff": sorted(companions),
         }
         warnings = []
+        if filled:
+            warnings.append("a filled shape stands lower than satin on foam, and its fill settings "
+                            "are starting points: sew a test on the real foam first")
         if foam_mm > pf.FOAM_MAX_MM:
             warnings.append(f"{foam_mm:g} mm foam: over {pf.FOAM_MAX_MM:g} mm the needle "
                             "deflects and the satin cannot close over it (Wilcom)")
@@ -389,6 +475,9 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                     continue
                 if c["new_d"]:
                     elem.set("d", c["new_d"])
+                turn = pf.rails_param(*c["rails"])
+                if turn:
+                    elem.set(qname("reverse_rails"), turn)
                 for k, v in {**satin_vals, **(c["split"] or {})}.items():
                     if v == "":
                         elem.attrib.pop(qname(k), None)
@@ -412,7 +501,8 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
                     if elem.get("transform"):
                         cap.set("transform", elem.get("transform"))
                     cap.set("style", f"fill:none;stroke:{colour};stroke-width:0.3")
-                    for k, v in cap_vals.items():
+                    for k, v in {**cap_vals,
+                                 "zigzag_spacing_mm": rec.pop("_spacing")}.items():
                         if v != "":
                             cap.set(qname(k), v)
                     if len(made) == 2 and rec is made[0]:
@@ -451,7 +541,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             _record_session_change(proj, command,
                                    {"context": before_ctx}, {"context": dict(ctx_obj)})
             new_ids = {e.get("id"): e for e in root.iter() if isinstance(e.tag, str) and e.get("id")}
-            for sid in list(puff_ids) + caps + ([stop_on] if stop_on else []):
+            for sid in list(puff_ids) + sorted(under) + caps + ([stop_on] if stop_on else []):
                 if sid in new_ids:
                     rec = proj.elements.setdefault(sid, {})
                     rec["stitch_type"] = classify(new_ids[sid])
@@ -463,6 +553,7 @@ def run_puff(ctx, project_path, wanted, *, foam_mm=3.0, spacing_mm=None, cap_dep
             for c in columns:
                 for r in c["caps"]:
                     r.pop("_d", None)
+                    r.pop("_spacing", None)
         payload["warnings"] = warnings
         payload["next"] = ("preview the plan: puff sews last after a stop; sew a test on "
                            "the real foam and fabric (skills/3d-puff)")
