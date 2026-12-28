@@ -2078,4 +2078,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
   - The outline check runs before `ease_letter_ends`: a round foot cut to a point passed every check. Look at the whole alphabet.
   - `_plan_glyph` spacing comes from the letter height (`plan_text`), not the stitch spacing; a probe with another value plans other letters.
 - Follow-up tasks added to ROADMAP: none
+
+### SL-1b, M-5b and stale entries — small serif lettering finished, shapes-to-satin split
+- Date / agent: 2026-12-28 / Claude Code
+- Branch / PR: `claude/project-thread-yn2u14` / PR #114
+- Status: done
+- What changed: `trace/thin_parts.py` (upright bars, `close_foot_gaps`, `unhook`, `drop_doubled`, `add_ends`), `embroidery/shapes_plan.py` and `shapes_write.py` out of `commands/tools_lettering.py`, `engine_output.engine_message` names the exception of an engine crash. ROADMAP: M-4 and P1-26 closed, P1-19 updated.
+- How it was verified: 1,260 letter plans before and after, looked at; four lines through the engine (docs/evidence/SL-1b); the letter census (bold and plain fonts unchanged); shapes-to-satin compared byte for byte with main over 31 runs; tests/test_thin_parts.py, tests/test_shapes_plan.py, tests/test_empty_plan.py.
+- Lessons / gotchas for future agents:
+  - The micro-column rule drops the dot of a 4 mm "j" (0.44 mm). SL-1a's re-plan happened to bring it back, so any shortcut around the re-plan loses the dot: compare `bare_pct`, not only `lost_mm` (a dot is not a thin part).
+  - A column's end pairs point the wrong way when the end is slanted. To run a stem on, take its direction from further back (`_run_on` with a cut).
+  - Rails read off the outline (`_bar`) beat planning a small round end as a shape of its own, which overshoots the outline by up to 0.4 mm.
+- Follow-up tasks added to ROADMAP: SL-1c
 - Needs Ruky to test on a machine?: sew-outs are handled in another project

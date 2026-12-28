@@ -20,6 +20,17 @@ def test_empty_output_raises_with_stderr(monkeypatch):
     assert "Something went wrong" in e.value.stderr
 
 
+def test_a_crash_names_the_exception():
+    """The engine puts ~400 characters of bug-report help before the traceback."""
+    from cli_anything_inkstitch.engine_output import engine_message
+    err = ("Ink/Stitch experienced an unexpected error. This means it is a bug in Ink/Stitch.\n\n" + "help " * 100
+           + '\nTraceback (most recent call last):\n  File "lib/elements/element.py", line 825, in handle\n    yield\n'
+           '  File "lib/x.py", line 7, in f\nsqlite3.OperationalError: database is locked\n')
+    assert engine_message(err) == ('Ink/Stitch crashed: sqlite3.OperationalError: database is locked '
+                                   '(File "lib/x.py", line 7, in f)')
+    assert engine_message("There is nothing to stitch.\n") == "There is nothing to stitch."
+
+
 @pytest.mark.skipif(discover() is None, reason="Ink/Stitch binary not installed")
 def test_nothing_to_stitch_names_the_engine_reason(tmp_path):
     svg = tmp_path / "e.svg"

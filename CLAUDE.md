@@ -174,6 +174,7 @@ src/cli_anything_inkstitch/
                             # stitches (jump + stitch) labelled "split", not travel
         lettering.py        # font compose: font lookup + layout of font folders / custom fonts;
                             # lettering_engine.py sets fonts (shipped and folders) through the engine's Batch Lettering
+        shapes_plan.py      # shapes-to-satin: the plan (no project, no SVG); shapes_write.py writes it
         artwork_check.py    # compare + score (calibration: docs/evidence/A-1; re-run it after any change)
         artwork_fix.py      # the fix loop, on a private copy; OUTSIDE_CHECKS can veto a pass
         artwork_batch.py    # folder run + report.html
