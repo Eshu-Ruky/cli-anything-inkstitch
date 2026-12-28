@@ -129,7 +129,7 @@ class TestCommandsChangeStitchPlan:
         reason="Ink/Stitch binary not installed")
     def test_moving_start_end_changes_plan(self, tmp_path):
         from cli_anything_inkstitch.artifact.design_model import (
-            apply_edits, extract_stitch_blocks, read_design, stitch_plan_svg)
+            apply_edits, extract_stitch_blocks, stitch_plan_svg)
         from cli_anything_inkstitch.project import ProjectFile
         from cli_anything_inkstitch.svg.document import sha256_of
 

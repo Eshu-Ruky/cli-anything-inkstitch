@@ -12,7 +12,7 @@ from cli_anything_inkstitch.binary import discover
 from cli_anything_inkstitch.embroidery import resize as rz
 from cli_anything_inkstitch.embroidery.trims import plan_letter_connectors
 
-from test_resize import I, _attrs, _cli, _project
+from test_resize import _attrs, _cli, _project
 
 
 def _letter(lid, label, x, *, w=1.0, top=10, bottom=16, trim=True):

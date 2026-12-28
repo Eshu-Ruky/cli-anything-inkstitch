@@ -309,22 +309,22 @@ class TestFontRenderTest:
 
     def test_render_test_no_guides(self, runner, minimal_font_dir, tmp_path):
         out = tmp_path / "out_no_guides.png"
-        data = jrun(runner, "font", "render-test",
-                    "--font-dir", str(minimal_font_dir),
-                    "--phrase", "ab",
-                    "--output", str(out),
-                    "--no-guides")
+        jrun(runner, "font", "render-test",
+             "--font-dir", str(minimal_font_dir),
+             "--phrase", "ab",
+             "--output", str(out),
+             "--no-guides")
         assert out.exists()
         assert out.stat().st_size > 100
 
     def test_render_test_no_baseline(self, runner, minimal_font_dir, tmp_path):
         out = tmp_path / "out_no_bl.png"
-        data = jrun(runner, "font", "render-test",
-                    "--font-dir", str(minimal_font_dir),
-                    "--phrase", "ab",
-                    "--output", str(out),
-                    "--no-baseline",
-                    "--no-xheight")
+        jrun(runner, "font", "render-test",
+             "--font-dir", str(minimal_font_dir),
+             "--phrase", "ab",
+             "--output", str(out),
+             "--no-baseline",
+             "--no-xheight")
         assert out.exists()
         assert out.stat().st_size > 100
 
@@ -334,10 +334,10 @@ class TestFontRenderTest:
         fd["baseline_y"] = 350.0
         (minimal_font_dir / "font.json").write_text(json.dumps(fd), encoding="utf-8")
         out = tmp_path / "out_bl.png"
-        data = jrun(runner, "font", "render-test",
-                    "--font-dir", str(minimal_font_dir),
-                    "--phrase", "ab",
-                    "--output", str(out))
+        jrun(runner, "font", "render-test",
+             "--font-dir", str(minimal_font_dir),
+             "--phrase", "ab",
+             "--output", str(out))
         assert out.exists()
         assert out.stat().st_size > 100
 
@@ -817,7 +817,6 @@ class TestLocateBzip2Payload:
 
 # ---- _extract_bx_connection_offsets tests ---------------------------------
 
-from cli_anything_inkstitch.embroidery.bx import _parse_bx_glyphs
 
 BX_FIXTURES = Path(__file__).parent / "fixtures" / "bx"
 

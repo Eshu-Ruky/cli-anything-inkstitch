@@ -168,11 +168,13 @@ def run_extension_full(
     ids: list[str] | None = None,
     capture_stdout: bool = False,
     timeout: float = 300,
+    env: dict | None = None,
 ) -> tuple[bytes | None, str]:
     """run_extension, also returning the engine's stderr text on success -- where
     Ink/Stitch puts the messages of failures it exits 0 on (inkstitch.py calls
     inkex.errormsg, then sys.exit(0)). The warm engines return it too (warm_worker.py
-    run captures sys.stderr and the exit code)."""
+    run captures sys.stderr and the exit code). `env` adds to engine_env() for the binary; the
+    warm engines, which answer only _WARM_EXTENSIONS, keep their own."""
     # A warm Ink/Stitch (warm_worker.py, Ink/Stitch run from source and kept loaded) answers the read-only renders
     # without a new process: ~1.1-1.5 s of startup per call gone (Bob, 2026-11-21: the editor felt slow; measured
     # 6.4 s -> ~2.6 s per edit on the champ-back design). Any failure falls back to the binary below.
@@ -203,10 +205,9 @@ def run_extension_full(
     for ident in ids or []:
         cmd.append(f"--id={ident}")
     cmd.append(svg_path)
-    env = engine_env()
     try:
         result = subprocess.run(
-            cmd, env=env, capture_output=True, check=False, timeout=timeout,
+            cmd, env={**engine_env(), **(env or {})}, capture_output=True, check=False, timeout=timeout,
             # never inherit our stdin: under `mcp serve` (stdio) it is the
             # JSON-RPC stream, and a child reading it eats protocol bytes
             stdin=subprocess.DEVNULL,

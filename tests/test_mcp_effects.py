@@ -12,7 +12,6 @@ control that the snapshot sees a change at all.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 
 import click

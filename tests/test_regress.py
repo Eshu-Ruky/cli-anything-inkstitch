@@ -1,6 +1,5 @@
 """Planner regression suite: case files, the compare verdicts, sheets, and one real engine run."""
 
-import copy
 import json
 
 import pytest

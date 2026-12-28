@@ -8,7 +8,6 @@ control first (rule 4a).
 from __future__ import annotations
 
 import json
-import math
 
 import pytest
 from click.testing import CliRunner

@@ -1936,3 +1936,13 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Lessons / gotchas for future agents: a server that closes with unread input resets the connection; Linux usually still delivers the answer, Windows may not.
 - Follow-up tasks added to ROADMAP: none
 - Needs Ruky to test on a machine?: no
+
+### AU-1a, AU-4a, AU-7 to AU-11 — The rest of the 2026-12-24 audit
+- Date / agent: 2026-12-28 / Claude Code (project thread "Finish the remaining audit fixes")
+- Branch / PR: `claude/project-thread-ufvo66` / PR #102 (draft)
+- Status: done
+- What changed: see the items in ROADMAP. JSON only gained fields (`harmless`, `renamed_ids`), except that `export formats` no longer lists formats that cannot be written.
+- How it was verified: tests/test_audit_leftovers.py, tests/test_raster.py, tests/test_lettering_engine.py; the import compared byte for byte before and after; full suite with the engine.
+- Lessons / gotchas for future agents: the engine drops a glyph it cannot read (a guide without `orientation`, a path without `d`) without a word, so check that every letter came back. "The pairs do not cross" is not enough to call a rung-less satin harmless: pairs can lean without crossing, so their slant is checked too. Run ruff with the repository's config; without one its default rules rewrite hundreds of lines.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

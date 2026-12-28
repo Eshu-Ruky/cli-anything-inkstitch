@@ -24,7 +24,7 @@ from lxml import etree
 from cli_anything_inkstitch.cli import root
 from cli_anything_inkstitch.project import ProjectFile
 from cli_anything_inkstitch.svg.document import all_addressable_elements, sha256_of
-from cli_anything_inkstitch.svg.units import PIXELS_PER_MM, art_bbox
+from cli_anything_inkstitch.svg.units import art_bbox
 
 SVG = """<svg xmlns="http://www.w3.org/2000/svg"
      xmlns:inkstitch="http://inkstitch.org/namespace"

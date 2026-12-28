@@ -32,7 +32,7 @@ def _font(tmp_path, body, meta, name="ltr.svg", page='width="100" height="100" v
     path.write_text(
         f'<svg xmlns="{SVG}" xmlns:inkscape="{INK}" xmlns:inkstitch="{STITCH}" '
         'xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" ' + page + '>'
-        '<sodipodi:namedview><sodipodi:guide position="0,30" inkscape:label="baseline"/>'
+        '<sodipodi:namedview><sodipodi:guide position="0,30" orientation="0,1" inkscape:label="baseline"/>'
         f'</sodipodi:namedview>{body}</svg>', encoding="utf-8")
     (d / "font.json").write_text(json.dumps({"name": "F", "size": 10, "units_per_em": 30, **meta}))
     return d
@@ -185,7 +185,7 @@ class TestSewsAsTheEngineDoes:
 
     @pytest.mark.parametrize("font", ["excalibur_small", "dinomouse72", "sunset"])
     def test_the_same_font_as_a_folder_has_the_same_layout(self, tmp_path, font):
-        """lettering.compose, which sets custom fonts, against the engine. (sunset: a
+        """lettering.compose, for when no engine is there, against the engine. (sunset: a
         variant in several files. Not roman_ags_bicolor: its files both hold the
         capitals, and the engine keeps those of whichever file the disk lists last,
         lib/lettering/font_variant.py _get_variant_file_paths os.listdir.)"""
@@ -193,8 +193,63 @@ class TestSewsAsTheEngineDoes:
         shutil.copytree(SHIPPED / font, copy)
         assert not lettering_engine.is_shipped(copy, BINARY)
         ours = compose(load_font(copy), "ANA")
-        engine = lettering_engine.compose_shipped(BINARY, SHIPPED / font, "ANA")
+        engine = lettering_engine.compose_engine(BINARY, SHIPPED / font, "ANA")
         assert _box(ours.elements) == pytest.approx(_box(engine.elements), abs=0.05)
         paint = [[(_style_dict(e).get("fill"), _style_dict(e).get("stroke")) for e in p.elements]
                  for p in (ours, engine)]
         assert paint[0] == paint[1]
+
+
+@needs_fonts
+class TestFolderThroughTheEngine:
+    """AU-1a: a font folder is set by the engine too."""
+
+    @pytest.mark.parametrize("font,text", [
+        ("malika", "سلام"),             # shaped letters, right to left: each was dropped or alone
+        ("nick_ainley", "An"),          # trim commands on the letters: were not carried over
+        ("barstitch_cloudy", "An"),     # clips
+        ("small_font", "An\nA"),        # routed by the engine (auto_satin)
+    ])
+    def test_a_copied_font_sews_like_the_shipped_one(self, tmp_path, font, text):
+        copy = tmp_path / "somewhere" / "my font"
+        shutil.copytree(SHIPPED / font, copy)
+        sewn = []
+        for i, ref in enumerate((font, str(copy))):
+            (tmp_path / str(i)).mkdir()
+            _, pp, out = _compose(tmp_path / str(i), ref, text)
+            assert not out["warnings"] and "note" not in out
+            sewn.append(_sewn(tmp_path / str(i), pp))
+        assert sewn[0] == sewn[1]
+
+    def test_only_the_font_is_copied_and_the_home_is_left_alone(self, tmp_path, monkeypatch):
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+        font = _font(tmp_path, _layer("A", "M0,70 L10,40", 'inkscape:groupmode="layer"',
+                                      'style="fill:none;stroke:#000"'), {})
+        (font / "photos").mkdir()
+        (font / "photos" / "big.svg").write_text("not a glyph file")
+        assert lettering_engine._not_the_font(str(font), ["ltr.svg", "photos", "a.txt"]) == ["photos", "a.txt"]
+        placement = lettering_engine.compose_engine(BINARY, font, "AAB")
+        assert len(placement.elements) == 2 and any("B" in w for w in placement.warnings)
+        assert not (home / ".inkstitch").exists()
+
+    def test_a_letter_the_engine_drops_is_not_lost(self, tmp_path):
+        # a path without `d`: the engine skips the whole glyph, silently
+        layer = 'inkscape:groupmode="layer"'
+        ink = 'style="fill:none;stroke:#000"'
+        body = (_layer("A", "M0,70 L10,40", layer, ink)
+                + _layer("B", "M0,70 L10,40", layer, ink).replace("</g>", '<path id="x"/></g>'))
+        _, _, out = _compose(tmp_path, str(_font(tmp_path, body, {})), "AB")
+        assert out["elements"] == 2 and any("left out B" in w for w in out["warnings"])
+
+    def test_a_font_the_engine_cannot_set_falls_back_and_says_so(self, tmp_path, monkeypatch):
+        from cli_anything_inkstitch.errors import BinaryError
+
+        def broken(*_a, **_k):
+            raise BinaryError("batch_lettering", 1, "boom")
+        monkeypatch.setattr(lettering_engine, "_render", broken)
+        font = _font(tmp_path, _layer("A", "M0,70 L10,40", path='style="fill:none;stroke:#000"'), {})
+        _, _, out = _compose(tmp_path, str(font), "AA")
+        assert out["elements"] == 2 and any("boom" in w for w in out["warnings"])

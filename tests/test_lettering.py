@@ -18,7 +18,6 @@ from lxml import etree
 from cli_anything_inkstitch.binary import discover
 from cli_anything_inkstitch.cli import root
 from cli_anything_inkstitch.embroidery.lettering import (
-    PX_PER_MM,
     compose,
     list_fonts,
     load_font,

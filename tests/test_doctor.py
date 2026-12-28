@@ -4,7 +4,6 @@ an end-to-end smoke export judged by its content."""
 from __future__ import annotations
 
 import json
-import os
 import stat
 
 import pytest

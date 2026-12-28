@@ -3,7 +3,6 @@ integration that uses it to open closed satin rails."""
 
 from __future__ import annotations
 
-import json
 import re
 
 from click.testing import CliRunner
