@@ -840,6 +840,7 @@ def serve_stdio(server) -> None:
 
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 TOKEN_ENV = "INKSTITCH_MCP_TOKEN"
+REFUSED_BODY_MAX = 1_000_000  # bytes read from a request without the token
 
 
 class HTTPSetupError(ValueError):
@@ -857,6 +858,14 @@ def _bearer_guard(app, token: str):
         if scope["type"] == "http":
             got = dict(scope.get("headers") or []).get(b"authorization", b"")
             if not hmac.compare_digest(got, want):
+                # Read the request before answering: closing with its body
+                # unread resets the connection, and the client can lose the 401.
+                seen = 0
+                while seen <= REFUSED_BODY_MAX:
+                    message = await receive()
+                    seen += len(message.get("body", b""))
+                    if not message.get("more_body"):
+                        break
                 await send({"type": "http.response.start", "status": 401,
                             "headers": [(b"content-type", b"text/plain"),
                                         (b"www-authenticate", b"Bearer")]})
