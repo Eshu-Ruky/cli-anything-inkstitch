@@ -1,0 +1,1 @@
+var e={STITCH:0,JUMP:1,TRIM:2,COLOR_CHANGE:3,STOP:4,END:5};export{e as t};

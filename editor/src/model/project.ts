@@ -84,6 +84,10 @@ export function parseProjectJson(text: string): Project {
     spm: p.spm ?? 800,
     source: p.source ?? 'design',
     sourceFileName: p.sourceFileName,
+    ...(p.removeHidden !== undefined ? { removeHidden: p.removeHidden } : {}),
+    ...(p.basting !== undefined ? { basting: p.basting } : {}),
+    ...(p.trimAbove !== undefined ? { trimAbove: p.trimAbove } : {}),
+    ...(p.hoopTurned !== undefined ? { hoopTurned: p.hoopTurned } : {}),
   };
 }
 

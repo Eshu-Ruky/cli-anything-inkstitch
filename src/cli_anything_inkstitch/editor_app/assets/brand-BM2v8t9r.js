@@ -1,0 +1,1 @@
+var e=globalThis.EDITOR_SITE??{},t=e.name??`Embroidery Editor`,n=e.product??`Design Studio`,r=e.url??null,i=e.logo??null,a=`tatami.ninja by Anam Ahmed`;function o(t=e.theme,n=document.documentElement){for(let[e,r]of Object.entries(t??{}))e.startsWith(`--`)&&n.style.setProperty(e,r)}export{n as a,r as i,i as n,e as o,t as r,o as s,a as t};

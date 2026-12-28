@@ -23,7 +23,9 @@ function HostLink() {
         if (gone) return;
         stop = listenToHost(async (d) => {
           const saved = d.project.id ? await loadProject(d.project.id) : null;
-          const id = saved?.id ?? (await persistOpened(d));
+          // A picture that was never traced left an empty design: ask to trace it again.
+          const keep = saved && !(d.traceSource && !saved.objects.length);
+          const id = (keep ? saved.id : null) ?? (await persistOpened(d));
           navigate(`/design/${id}`);
           return id;
         });
