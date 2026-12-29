@@ -2082,7 +2082,7 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 
 ### ED-1g — Ink/Stitch's own stitches on Model Studio's cap
 - Date / agent: 2026-12-29 / Claude Code
-- Branch / PR: `claude/project-thread-5oq0yk` / PR #PENDING, with a Model-studio pull request that needs it
+- Branch / PR: `claude/project-thread-5oq0yk` / PR #115, with a Model-studio pull request that needs it
 - Status: done, waits for Ruky's OK to merge
 - What changed: `embroidery/design_import.py` `widened` (a fill's pull compensation as geometry); `editor/src/host.ts` message `sew` (answers `sewing` per step, then `sewn` or `sew-failed`), `editor/src/site.ts` `sewOnSite`; `editor_app/` built again. Stitches covered by later ones are left out of what a page draws.
 - How it was verified: the Diamondbacks logo from the bug report, cold engine cache: import and export 139 s + 80 s before, 4.8 s + 7.0 s after, both plans rendered whole and looked at side by side; an engine test that the widened shape reaches as far as the engine's own setting; the whole flow in a browser with the changed Model Studio.
