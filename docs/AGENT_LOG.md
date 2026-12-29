@@ -2067,6 +2067,19 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
 - Follow-up tasks added to ROADMAP: R-1a, R-1b
 - Needs Ruky to test on a machine?: no
 
+### V-1g — Cleaner heavy letters, for puff and flat
+- Date / agent: 2026-12-28 / Claude Code
+- Branch / PR: `claude/project-thread-k568iw`
+- Status: done
+- What changed: `planner/autostrokes.py _bend_kind`, `trace/glyph_columns.py _heavy_plan / unstack_heavy / close_heavy_wedges`, a guard in `ease_letter_ends`, `embroidery/puff.py width_profile`.
+- How it was verified: 185 letters through puff-check before and after, 120 flat letters compared with main, `tests/test_heavy_letters.py`, pictures of whole alphabets.
+- Lessons / gotchas for future agents:
+  - Changing a planner rule for every letter fixed eight and broke five. Plan the old way first and take the new plan only where it measures better.
+  - The outline check runs before `ease_letter_ends`: a round foot cut to a point passed every check. Look at the whole alphabet.
+  - `_plan_glyph` spacing comes from the letter height (`plan_text`), not the stitch spacing; a probe with another value plans other letters.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: sew-outs are handled in another project
+
 ### SL-1b, M-5b and stale entries — small serif lettering finished, shapes-to-satin split
 - Date / agent: 2026-12-28 / Claude Code
 - Branch / PR: `claude/project-thread-yn2u14` / PR #114

@@ -98,8 +98,9 @@ class TestOnTheFont:
     def test_20mm_E_is_flagged_as_stacked(self):
         """The stem column fans across the middle arm, under the arm's own
         column (sewn: the stem's stitches run across the arm's)."""
-        from cli_anything_inkstitch.trace.glyph_columns import plan_text
-        (e,) = plan_text(FONT, "E", 20.0, search_junctions=False)
+        from cli_anything_inkstitch.trace.glyph_columns import flag_stacked
+        from test_ball_dots import _uncorrected     # plan_text gives a heavy letter a better plan
+        e = flag_stacked(_uncorrected(FONT, "E", 20.0))
         assert e.ok is False and e.check["stacked_share"] > STACKED_SHARE_MAX
 
 

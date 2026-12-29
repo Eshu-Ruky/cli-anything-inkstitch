@@ -849,6 +849,86 @@ def _corners(pts: np.ndarray, half: float, closed: bool, step: float) -> list[in
     return sorted(out)
 
 
+ROUND_TURN_DEG = 55.0     # an outline that turns less than this over ROUND_OUTER half widths outside a
+ROUND_OUTER = 1.0         # bend, and over ROUND_INNER inside it, is round there: a bowl, not a corner.
+ROUND_INNER = 0.25        # (A counter's own curve is tight: 100 deg in a half width in a heavy "P".)
+SQUARE_TURN_DEG = 75.0    # ...and one turning this much over ROUND_INNER on both sides is a drawn corner
+BEND_EDGE_REACH = 2.5     # the outline further than this many half widths from a bend isn't its edge
+NOTCH_TURN_DEG = 110.0    # a waist's notch turns at least this much (a square corner's inside is 90)
+NOTCH_BACK_REACH = 1.75   # ...with nothing sharp behind it this many half widths off (the end of a "3"'s bar is)
+NOTCH_LINE_OVER = 0.35     # the bowls' ends run this share of the half width past the centreline, under the bar
+NOTCH_LEGS_DEG = 90.0     # ...and its sides leave it this far apart: closer ones are a V's or Z's legs
+NOTCH_LEGS_SPAN = 3.0     # ...measured this many half widths along them, past the bend itself
+ROUND_REACH = 1.5         # looked at this many half widths either side of the bend
+
+
+def _outline_turn(boundary, corner: np.ndarray, d: np.ndarray, half: float, over: float) -> float | None:
+    """The most the outline turns within `over` half widths (degrees), near where the ray from `corner`
+    along d meets it; 0 where that is more than BEND_EDGE_REACH half widths off (along a bar that
+    joins there, not the bend's own edge). None if the ray meets nothing."""
+    from shapely.geometry import Point
+
+    hit = _ray_to_outline(boundary, np.asarray(corner, float), d)
+    if hit is None:
+        return None
+    if hit[0] > BEND_EDGE_REACH * half:
+        return 0.0
+    g = min(getattr(boundary, "geoms", [boundary]), key=lambda ln: ln.distance(Point(hit[1])))
+    at, step = g.project(Point(hit[1])), over * half / 8
+    n = int(math.ceil(ROUND_REACH * half / step))
+    pts = np.array([g.interpolate((at + i * step) % g.length).coords[0] for i in range(-n, n + 1)])
+    e = np.diff(pts, axis=0)
+    ang = np.unwrap(np.arctan2(e[:, 1], e[:, 0]))
+    return float(np.degrees(np.abs(ang[8:] - ang[:-8]).max()))
+
+
+def _bend_sides(pts: np.ndarray, i: int, half: float, closed: bool, step: float, span: float = CORNER_SPAN):
+    """Unit vectors from a bend of the centreline along its two sides, `span` half widths long."""
+    n, k = len(pts), max(2, int(max(span * half, 1.0) / step))
+    a, b = (pts[(i - k) % n], pts[(i + k) % n]) if closed else (pts[max(0, i - k)], pts[min(n - 1, i + k)])
+    na, nb = a - pts[i], b - pts[i]
+    return na / (np.hypot(*na) or 1), nb / (np.hypot(*nb) or 1)
+
+
+def _bend_kind(pts, i, half, closed, step, boundary) -> str:
+    """What the outline says a sharp bend of the centreline is: "round" (a heavy bowl round a small
+    counter turns its centreline as fast as a corner does: Archivo Black "P"), "square" (a corner drawn
+    on both sides: an "E"'s), "notch" (a sharp notch on its inside only: an "8"'s waist) or ""."""
+    if boundary is None:
+        return ""
+    sides = _bend_sides(pts, i, half, closed, step)
+    out = -np.sum(sides, axis=0)
+    if np.hypot(*out) < 1e-6:
+        return ""
+    out = out / np.hypot(*out)
+    outer = _outline_turn(boundary, pts[i], out, half, ROUND_OUTER)
+    inner = _outline_turn(boundary, pts[i], -out, half, ROUND_INNER)
+    if outer is None or inner is None:
+        return ""
+    back, front = (_ray_to_outline(boundary, pts[i], d)[0] / half for d in (out, -out))
+    joint = front > BEND_EDGE_REACH       # its inside is another stroke's joint, not an edge of its own
+    if max(outer, inner) < ROUND_TURN_DEG:
+        return "round" if back <= BEND_EDGE_REACH and not joint else ""
+    far = _bend_sides(pts, i, half, closed, step, NOTCH_LEGS_SPAN)
+    legs = math.degrees(math.acos(float(np.clip(np.dot(*far), -1, 1))))
+    if inner >= NOTCH_TURN_DEG and legs >= NOTCH_LEGS_DEG and (outer < ROUND_TURN_DEG or back > NOTCH_BACK_REACH):
+        return "notch"
+    sharp = _outline_turn(boundary, pts[i], out, half, ROUND_INNER)
+    return "square" if sharp >= SQUARE_TURN_DEG and (joint or inner >= SQUARE_TURN_DEG) else ""
+
+
+def _notch_line(corner, na, nb, half: float, boundary):
+    """(notch, far end) of the line from a waist's notch across the stroke to where the bar between
+    the bowls starts: an "8"'s bowls each end on it. One run on past the waist instead sews along the
+    side of the other bowl, whose edge is no stop for it."""
+    out = -(na + nb)
+    if np.hypot(*out) < 1e-6:
+        return None
+    out = out / np.hypot(*out)
+    hit = _ray_to_outline(boundary, np.asarray(corner, float), -out)
+    return None if hit is None else (np.asarray(hit[1], float), corner + out * NOTCH_LINE_OVER * half)
+
+
 V_FOOT_DEG = 50.0         # two legs leaving a corner within this angle of each other meet in a V
 V_FOOT_REACH = 2.5        # ...a foot, if the outline past the tip is within this many half widths
 V_FOOT_CLEAR = 1.0        # each leg's centreline is taken from this many half widths clear of the tip
@@ -1041,11 +1121,18 @@ CORNER_SIDE_STRAIGHT = 0.15   # a bar or leg at a corner is straight: its axis w
                               # width of its chord, from one to V_FOOT_LEG half widths from the corner
 
 
-def _straight_side(body: np.ndarray, corner: np.ndarray, half: float) -> bool:
+def _straight_side(body: np.ndarray, corner: np.ndarray, half: float, rounds=()) -> bool:
     """Whether a corner's side (body: its centreline, the corner end last) runs straight away from the
     corner, clear of the axis's bend into it. A bend inside a curved stroke (a 3's or 8's waist) isn't
-    a bar meeting a leg."""
+    a bar meeting a leg. rounds: the stroke's round bends (_bend_kind), where a straight leg ends (a
+    heavy "2"'s, into its bowl)."""
     d = np.hypot(*(body - corner).T)
+    for q in rounds:
+        at = np.hypot(*(body - q).T)
+        if at.min() < 1e-6:              # on this side: only the part nearer the corner than its bend
+            body, d = body[int(np.argmin(at)):], d[int(np.argmin(at)):]
+            clear = np.hypot(*(body - q).T) >= CORNER_SPAN * half
+            body, d = body[clear], d[clear]
     part = body[(d >= half) & (d <= V_FOOT_LEG * half)]
     if len(part) < 3:
         return False
@@ -1058,7 +1145,7 @@ def _straight_side(body: np.ndarray, corner: np.ndarray, half: float) -> bool:
 
 
 def _split_corners(strokes_d: list[dict], step: float = 0.25, boundary=None, keep_bends=(),
-                   overlap_feet: bool = False) -> list[dict]:
+                   overlap_feet: bool = False, outline_bends: bool = False) -> list[dict]:
     """Cut strokes in two at sharp corners. The more upright side runs on through the corner to the
     outline; the other butts against it."""
     out = []
@@ -1066,14 +1153,19 @@ def _split_corners(strokes_d: list[dict], step: float = 0.25, boundary=None, kee
         pts = _resample_line(sd["pts"], step)
         half, closed = sd["half"], sd["closed"]
         cs = _corners(pts, half, closed, step)
+        kind = {i: _bend_kind(pts, i, half, closed, step, boundary) if outline_bends else "" for i in cs}
+        rounds = [pts[i] for i in cs if kind[i] == "round"]
+        cs = [i for i in cs if kind[i] != "round"]
         if keep_bends:
             # A bend through a junction whose branches were paired by their smooth outline is a curve,
-            # not a corner (a dancer's arm round her head into her raised arm).
-            cs = [i for i in cs if not any(np.hypot(*(pts[i] - q)) <= BEND_CORNER_REACH * max(rq, half)
-                                           for q, rq in keep_bends)]
+            # not a corner (a dancer's arm round her head into her raised arm), unless a square corner
+            # is drawn there: in a heavy "E" the stem's ends are that near its middle arm.
+            cs = [i for i in cs if kind[i] == "square"
+                  or not any(np.hypot(*(pts[i] - q)) <= BEND_CORNER_REACH * max(rq, half) for q, rq in keep_bends)]
         if not cs:
             out.append({**sd, "pts": pts})
             continue
+        kind_at = {tuple(pts[i]): kind[i] for i in cs}
         if closed:
             pts = np.vstack([pts[cs[0]:], pts[1:cs[0] + 1]]) if cs[0] else pts
             shift = cs[0]
@@ -1112,6 +1204,8 @@ def _split_corners(strokes_d: list[dict], step: float = 0.25, boundary=None, kee
                     segs[si] = body if at_end else body[::-1]
                 continue
             mitre = _mitre(segs[a][-1], va, vb, half, boundary)
+            if mitre is None and kind_at.get(tuple(segs[a][-1])) == "notch":
+                mitre = _notch_line(segs[a][-1], na, nb, half, boundary)
             if mitre is not None:
                 # Two legs meeting in a point their outer edges make (a knot's lobe tip): one running on
                 # through to the point leaves a long wedge past the inside corner, sewn over by the other
@@ -1137,8 +1231,8 @@ def _split_corners(strokes_d: list[dict], step: float = 0.25, boundary=None, kee
             level = [_level(v_) for v_ in (va, vb)]
             slant = [_slanted(v_) for v_ in (va, vb)]
             if (level[0] and slant[1]) or (level[1] and slant[0]):
-                straight = (_straight_side(segs[a], segs[a][-1], half)
-                            and _straight_side(segs[b][::-1], segs[b][0], half))
+                straight = (_straight_side(segs[a], segs[a][-1], half, rounds)
+                            and _straight_side(segs[b][::-1], segs[b][0], half, rounds))
                 # ...and the bar lies along the letter's baseline or cap line (not a K's arm stub, nor
                 # a 4's crossbar inside the letter)
                 bar = segs[a] if level[0] else segs[b]
@@ -1214,7 +1308,8 @@ def islands(contours: list[np.ndarray]) -> list[list[np.ndarray]]:
 
 def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool = False,
                    junctions_out: list | None = None, choices: dict | None = None,
-                   options_out: list | None = None, art: bool = False) -> list[Stroke]:
+                   options_out: list | None = None, art: bool = False, v_feet: bool = True,
+                   outline_bends: bool = False) -> list[Stroke]:
     """Proposed strokes for one letter (contours in mm, y up), in sewing order, in the letter's ink
     box (u, v from 0 to 1). Each separate piece of the letter (an i's dot) gets its own strokes.
     overlap_feet (flat work): legs meeting in a V at the letter's edge both run on to it and overlap at
@@ -1231,6 +1326,11 @@ def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool
     ("pair", a, b) runs ends a and b (indices into that junction's ends) on through as one stroke
     and butts the rest against it; ("none",) runs no pair through (a corner). None (the default)
     changes nothing.
+
+    v_feet: False butts one leg of a V's foot against the other even with overlap_feet (broad legs).
+
+    outline_bends: ask the outline what each sharp bend of a centreline is (_bend_kind) before taking it
+    for a corner: heavy letters' bowls bend as sharply as corners do. False (the default) takes them all.
 
     art: the outline is drawn or traced artwork, not a font's, so its corners are not exact. Inside
     corners are given to branches by direction where distance ties (_smooth_pairs by_sector), and a
@@ -1252,7 +1352,8 @@ def letter_strokes(contours: list[np.ndarray], cap_mm: float, overlap_feet: bool
     for pi, piece in enumerate(islands(contours)):
         jout = [] if junctions_out is not None else None
         try:
-            got = _piece_strokes(piece, cap_mm, box, overlap_feet, jout, art=art,
+            got = _piece_strokes(piece, cap_mm, box, overlap_feet, jout, art=art, v_feet=v_feet,
+                                 outline_bends=outline_bends,
                                  choices={k[1]: v for k, v in (choices or {}).items() if k[0] == pi},
                                  options_out=None if options_out is None else
                                  (lambda jo, n, _pi=pi: options_out.append((_pi, jo, n))))
@@ -1301,7 +1402,8 @@ def _blob_stroke(contours: list[np.ndarray], box) -> list[Stroke]:
 
 def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet: bool = False,
                    jout: list | None = None, choices: dict | None = None, options_out=None,
-                   art: bool = False) -> list[Stroke]:
+                   art: bool = False, v_feet: bool = True,
+                   outline_bends: bool = False) -> list[Stroke]:
     """Strokes for one connected piece, in `box`'s u, v units, not yet in sewing order.
 
     jout (optional): a list the piece's junction classification is appended to as
@@ -1368,7 +1470,7 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
         # run on to the outline, each cut along it, overlapping at the tip; the stub is dropped.
         legs = [e for e in es if _length(pieces[e[0]].pts, range(len(pieces[e[0]].pts)))
                 > V_FOOT_LEG * pieces[e[0]].half_width()]
-        if choice is None and overlap_feet and len(legs) == 2 and len(es) >= 3 and legs[0][0] != legs[1][0]:
+        if choice is None and overlap_feet and v_feet and len(legs) == 2 and len(es) >= 3 and legs[0][0] != legs[1][0]:
             d0 = _far_dir(pieces[legs[0][0]], legs[0][1], V_FOOT_LEG)
             d1 = _far_dir(pieces[legs[1][0]], legs[1][1], V_FOOT_LEG)
             if _v_foot(v[j], d0, d1, float(np.median([pieces[e[0]].half_width() for e in legs])), boundary):
@@ -1516,7 +1618,8 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
             for which, key in ((0, k0), (1, k1)):
                 ends_[which] = butts.get(key)
         strokes_d.append({"pts": pts, "closed": closed, "ends": ends_, "half": half})
-    strokes_d = _split_corners(strokes_d, boundary=boundary, keep_bends=smooth_at, overlap_feet=overlap_feet)
+    strokes_d = _split_corners(strokes_d, boundary=boundary, keep_bends=smooth_at,
+                               overlap_feet=overlap_feet and v_feet, outline_bends=outline_bends)
 
     # Ends: free ends run on to the outline, butting ends are cut back to the through stroke's edge.
     out = []
@@ -1586,7 +1689,7 @@ def _piece_strokes(contours: list[np.ndarray], cap_mm: float, box, overlap_feet:
         # into the stem by up to a few tolerances).
         tol = STRAIGHT_PCT / 100 * cap_mm
         if not closed and ((np.median(dev) <= tol and dev.max() <= 4 * tol)
-                           or (art and _straight_past_junctions(pts, dev, 4 * tol, jrecs, half, boundary))):
+                           or ((art or outline_bends) and _straight_past_junctions(pts, dev, 4 * tol, jrecs, half, boundary))):
             strokes.append(Stroke([uv(pts[0]), uv(pts[-1])], start_cut=cuts[0], end_cut=cuts[1]))
             continue
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])

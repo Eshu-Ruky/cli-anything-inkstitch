@@ -166,29 +166,52 @@ SUSTAINED_MM = 1.0            # a width counts when it holds for this long
 
 def width_profile(rail_a: list, rail_b: list, mm: float = 1.0, step_mm: float = 0.25) -> list:
     """[(mm along rail A, width in mm, middle point)] every ``step_mm``: each
-    point of rail A to the nearest point of rail B, near where the last one
-    was. The nearest point of the whole rail is the wrong one on a column
-    that comes back to touch itself: a 9's bowl measured 0.7 mm where it is
-    6 mm wide, because the bowl's end lies on the stem's rail."""
+    point of rail A to the nearest point of the part of rail B opposite it.
+    The two are matched end to end, both running forward, by the pairing with
+    the least width summed over the column (dynamic time warping).
+    The nearest point of the whole rail is the wrong one on a column that
+    comes back to touch itself: a 9's bowl measured 0.7 mm where it is 6 mm
+    wide, because the bowl's end lies on the stem's rail. Looking only near
+    the last one is wrong too: where rail A turns on the spot round a small
+    counter, rail B goes the long way round and is lost (a heavy "S" of
+    9 mm read 21)."""
+    import numpy as np
     from shapely.geometry import LineString
     from shapely.ops import substring
     la, lb = LineString(rail_a), LineString(_orient(rail_a, rail_b))
     n = max(int(la.length * mm / step_mm), 24)
+    pts = [la.interpolate(la.length * k / n) for k in range(n + 1)]
+    if _closed(rail_b, 0.05 / mm):        # its first point is no guide to rail A's
+        at = [lb.project(p) for p in pts]
+    else:
+        m = max(int(lb.length * mm / step_mm), 24)
+        pa = np.array([(p.x, p.y) for p in pts])
+        pb = np.array([lb.interpolate(lb.length * k / m).coords[0] for k in range(m + 1)])
+        d = np.hypot(pa[:, None, 0] - pb[None, :, 0], pa[:, None, 1] - pb[None, :, 1])
+        back = np.zeros(d.shape, int)     # where on B each row was entered, to reach j from there
+        cost = np.cumsum(d[0])
+        for k in range(1, n + 1):
+            enter = np.minimum(cost, np.concatenate([[np.inf], cost[:-1]]))
+            run = np.cumsum(d[k])
+            gain = enter - run + d[k]     # entered at i, then along B to j: enter[i] + d[k][i..j]
+            low = np.minimum.accumulate(gain)
+            back[k] = np.maximum.accumulate(np.where(gain <= low, np.arange(m + 1), 0))
+            last, cost = cost, low + run
+            stay = back[k]
+            back[k] = np.where((stay > 0) & (last[np.maximum(stay - 1, 0)] <= last[stay]), -stay, stay)
+        j, at = m, []
+        for k in range(n, -1, -1):
+            i = abs(int(back[k][j])) if k else 0
+            # the nearest point about there: end to end, a slanted end would read too wide
+            reach = 1.5 * d[k][i:j + 1].min()
+            lo, hi = max(lb.length * i / m - reach, 0.0), min(lb.length * j / m + reach, lb.length)
+            at.append(lo + substring(lb, lo, hi).project(pts[k]) if hi - lo > 1e-9 else lo)
+            j = i - 1 if back[k][j] < 0 else i
+        at.reverse()
     out = []
-    ring = _closed(rail_b, 0.05 / mm)     # its first point is no guide to rail A's
-    at, reach = 0.0, 1.5 * math.dist(la.coords[0], lb.coords[0])
-    for k in range(n + 1):
-        s = la.length * k / n
-        p = la.interpolate(s)
-        if ring:
-            at = lb.project(p)
-        else:
-            lo, hi = max(at - reach, 0.0), min(at + reach + 2 * la.length / n, lb.length)
-            near = substring(lb, lo, hi)
-            at = lo + (near.project(p) if near.length else 0.0)
-        q = lb.interpolate(at)
-        reach = max(1.5 * p.distance(q), 1.0 / mm)
-        out.append((s * mm, p.distance(q) * mm, ((p.x + q.x) / 2, (p.y + q.y) / 2)))
+    for k, (p, t) in enumerate(zip(pts, at)):
+        q = lb.interpolate(t)
+        out.append((la.length * k / n * mm, p.distance(q) * mm, ((p.x + q.x) / 2, (p.y + q.y) / 2)))
     return out
 
 
