@@ -30,7 +30,7 @@ less of the letter is bare than before (W 11.6 to 3.2 mm2).
 
 The first version used the new rules for every letter: X, V and Anton "6" got worse and serif "D" crossed itself. Now
 only letters with a column 3 mm wide or more are looked at again, and another plan replaces the old one only if the
-old one failed, or the new costs clearly less (`_heavy_cost`: bare mm2 + mm2 sewn outside the letter + a fifth of the mm2 sewn twice), or as little
+old one failed, or the new costs clearly less (`_heavy_cost`: bare mm2 + half the mm2 sewn outside the letter + a fifth of the mm2 sewn twice), or as little
 in fewer pieces; one that crosses itself never does.
 
 ## Flat lettering
