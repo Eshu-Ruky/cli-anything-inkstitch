@@ -2092,3 +2092,16 @@ Newest entries at the bottom. Every agent adds one entry per task. Keep entries 
   - Rails read off the outline (`_bar`) beat planning a small round end as a shape of its own, which overshoots the outline by up to 0.4 mm.
 - Follow-up tasks added to ROADMAP: SL-1c
 - Needs Ruky to test on a machine?: sew-outs are handled in another project
+
+### ED-1g — Ink/Stitch's own stitches on Model Studio's cap
+- Date / agent: 2026-12-29 / Claude Code
+- Branch / PR: `claude/project-thread-5oq0yk` / PR #115, with a Model-studio pull request that needs it
+- Status: done, waits for Ruky's OK to merge
+- What changed: `embroidery/design_import.py` `widened` (a fill's pull compensation as geometry); `editor/src/host.ts` message `sew` (answers `sewing` per step, then `sewn` or `sew-failed`), `editor/src/site.ts` `sewOnSite`; `editor_app/` built again. Stitches covered by later ones are left out of what a page draws.
+- How it was verified: the Diamondbacks logo from the bug report, cold engine cache: import and export 139 s + 80 s before, 4.8 s + 7.0 s after, both plans rendered whole and looked at side by side; an engine test that the widened shape reaches as far as the engine's own setting; the whole flow in a browser with the changed Model Studio.
+- Lessons / gotchas for future agents:
+  - The engine's `pull_compensation_mm` on a fill with a jagged outline is very slow. A time limit on the caller turns that into a silent fallback, so check `X-Sewn-By`, not only that a file came back.
+  - The engine keeps finished stitch plans in `~/.config/inkstitch/cache`; clear it before timing anything.
+  - VP3 loses jumps when read back; use CSV to draw stitches.
+- Follow-up tasks added to ROADMAP: none
+- Needs Ruky to test on a machine?: no

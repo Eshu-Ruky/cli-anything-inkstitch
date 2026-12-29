@@ -181,14 +181,29 @@ class TestNothingSilent:
         assert below(trapunto=True) == below(fillPattern="ripple") == 1
 
     def test_trapunto_leaves_out_pull_compensation(self):
-        """With it the engine takes 30 s for a 30 mm square: its edge gets thousands of points."""
         def fill(**kw):
-            els, report = built(obj("f", "tatami", box(0, 0, 200, 200), **kw))
-            return els["f"].get(INK + "pull_compensation_mm"), report["adjusted"]
-        assert fill() == ("0.15", [])
-        assert fill(params={"trapunto": True}) == (None, [])
-        none, told = fill(params={"trapunto": True}, advanced={"pullComp": 5})
-        assert none is None and "without pull compensation" in told[0]["what"]
+            els, report = built(obj("f", "tatami", box(0, 0, 200, 200), params={"angleDeg": 0, **kw.pop("params", {})}, **kw))
+            assert els["f"].get(INK + "pull_compensation_mm") is None
+            xs = [float(v.split(",")[0]) for v in els["f"].get("d").replace("Z", "").replace("L", "M").split("M") if v.strip()]
+            return round((max(xs) - min(xs)) * 25.4 / 96, 2), report["adjusted"]
+        assert fill() == (20.3, [])
+        assert fill(params={"trapunto": True}) == (20, [])
+        wide, told = fill(params={"trapunto": True}, advanced={"pullComp": 5})
+        assert wide == 20 and "without pull compensation" in told[0]["what"]
+
+    def test_pull_compensation_widens_the_shape_along_its_rows(self):
+        def size(angle, by, holes=()):
+            (outer, inner), = di.widened(box(0, 0, 200, 100)["points"], list(holes), angle, by)
+            xs, ys = zip(*outer)
+            return round(max(xs) - min(xs)), round(max(ys) - min(ys)), len(outer), inner
+        assert size(0, 5)[:3] == (210, 100, 4)
+        assert size(90, 5)[:3] == (200, 110, 4)
+        assert size(0, 0)[:3] == (200, 100, 4)
+        up = max(di.widened(box(0, 0, 200, 100)["points"], [], 45, 5)[0][0], key=lambda p: p[0] - p[1])
+        assert up[0] > 200 and up[1] < 0             # counter-clockwise as seen: up and to the right
+        (hole,) = size(0, 5, [[[50, 20], [50, 80], [150, 80], [150, 20]]])[3]
+        assert round(max(p[0] for p in hole) - min(p[0] for p in hole)) == 90
+        assert size(0, 5, [[[50, 20], [50, 80], [58, 80], [58, 20]]])[3] == []     # the rows meet over it
 
     def test_unedited_imported_part_keeps_its_stitches(self):
         o = obj("k", "tatami", box(0, 0, 200, 200))
@@ -204,6 +219,34 @@ class TestSewn:
             sewn, _ = sew(tmp_path, design(obj("f", "tatami", box(-150, -150, 300, 300), params={"angleDeg": deg},
                                                advanced={"underlay": "none"})), "--no-finish")
             assert abs(main_angle(sewn) - deg) <= 2
+
+    def test_pull_compensation_reaches_as_far_as_the_engines_own(self, tmp_path):
+        """The shape is widened instead of using the engine's setting, which is far slower."""
+        def width(pull, own=None):
+            d = design(obj("f", "tatami", box(-100, -50, 200, 100), params={"angleDeg": 0},
+                           advanced={"underlay": "none", "pullComp": pull}))
+            run(tmp_path, d, "--no-finish")
+            if own:
+                svg = tmp_path / "p.svg"
+                tree = etree.parse(str(svg))
+                next(e for e in tree.getroot().iter() if e.get("id") == "f").set(INK + "pull_compensation_mm", own)
+                from cli_anything_inkstitch.binary import discover
+                import subprocess
+                tree.write(str(svg))
+                out = subprocess.run([discover(), "--extension=output", "--format=csv", str(svg)], capture_output=True).stdout
+                rows = [r.split('","') for r in out.decode().splitlines() if '"STITCH"' in r]
+                xs = [float(r[3]) / 10 for r in rows]
+            else:
+                res = CliRunner().invoke(root, ["--json", "--project", str(tmp_path / "p.json"), "export", "file",
+                                                "--format", "dst", "--out", str(tmp_path / "d.dst")])
+                assert res.exit_code == 0, res.output
+                from cli_anything_inkstitch.engine_output import read_machine_file
+                xs = [x / 10 for x, _, c in read_machine_file(str(tmp_path / "d.dst")).stitches if c & 0xFF == 0]
+            return max(xs) - min(xs)
+        plain, wide, engine = width(0), width(10), width(0, own="0.5")
+        assert wide - plain == pytest.approx(1, abs=0.25)
+        # the engine's rounds each row's ends off by half the row spacing more, so it reaches 0.2 mm further
+        assert 0 <= engine - wide <= 0.45
 
     def test_trapunto_goes_round_the_edge(self, tmp_path):
         """Two legs under a bar: plain rows travel across the shape, trapunto only along its edge."""

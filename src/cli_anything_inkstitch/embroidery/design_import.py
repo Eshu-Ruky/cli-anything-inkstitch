@@ -346,8 +346,36 @@ def _satin_params(s, width, style="plain") -> dict:
     return out
 
 
-def _fill_params(s, kind) -> dict:
-    """Readers: lib/elements/fill_stitch.py. Its angle is counter-clockwise, as the editor's."""
+def widened(outer, holes, angle, by) -> list[tuple[list, list]]:
+    """The shape reaching ``by`` further at both ends of every row: pull compensation.
+
+    The engine's own (lib/stitches/tatami_fill.py adjust_shape_for_pull_compensation) grows each
+    row by the same length, then outlines the rows with so many points that finding a way through
+    them took 54 s for one outline of a logo, 2 s without. Growing the shape itself sews the same
+    edge from the shape's own few points."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    shape = Polygon(outer, holes).buffer(0)
+    if not by or shape.is_empty:
+        return [(outer, holes)]
+    dx, dy = by * math.cos(math.radians(angle)), -by * math.sin(math.radians(angle))   # y runs down
+    swept = [shape]
+    for ring in (outer, *holes):
+        for (ax, ay), (bx, by_) in zip(ring, ring[1:] + ring[:1]):
+            side = Polygon([(ax - dx, ay - dy), (bx - dx, by_ - dy), (bx + dx, by_ + dy), (ax + dx, ay + dy)])
+            if side.area > 1e-6:
+                swept.append(side.buffer(0))
+    grown = unary_union(swept)
+    # 0.05 mm: points where the swept sides cross, which change nothing that is sewn
+    grown = grown.simplify(0.5)
+    parts = [g for g in getattr(grown, "geoms", [grown]) if g.geom_type == "Polygon" and g.area > 1]
+    return [(list(g.exterior.coords)[:-1], [list(h.coords)[:-1] for h in g.interiors if Polygon(h).area > 16])
+            for g in parts]
+
+
+def _fill_params(s, kind, pull=True) -> dict:
+    """Readers: lib/elements/fill_stitch.py. Its angle is counter-clockwise, as the editor's.
+    ``pull`` False: the shape was `widened` instead."""
     rows = s["contour"] if kind == "contour_fill" else s["rows"]
     out = {"fill_method": "contour_fill" if kind == "contour_fill" else "tatami_fill",
            "row_spacing_mm": _fmt(rows / 10), "max_stitch_length_mm": _fmt(s["stitch"] / 10),
@@ -359,7 +387,7 @@ def _fill_params(s, kind) -> dict:
             # pull compensation: lib/stitches/tatami_fill.py adjust_shape_for_pull_compensation gives
             # the edge so many points that this travel took 30 s for a 30 mm square (2 s without).
             out["underpath"] = "false"
-        else:
+        elif pull:
             out["pull_compensation_mm"] = _fmt(s["pull"] / 20)
     if s["under"]:
         known = [FILL_UNDERLAY[u] for u in sorted(s["under"]) if u in FILL_UNDERLAY]
@@ -559,10 +587,13 @@ def build(design: dict) -> tuple[etree._ElementTree, dict]:
         elif obj["type"] in ("tatami", "contour"):
             how = "fill"
             kind = "contour_fill" if obj["type"] == "contour" else "auto_fill"
-            for i, (outer, holes) in enumerate(areas_of(g), start=1):
+            shapes = areas_of(g)
+            if kind == "auto_fill" and not s["trapunto"]:
+                shapes = [w for a in shapes for w in widened(*a, s["angle"] - 90 * turned, s["pull"] / 2)]
+            for i, (outer, holes) in enumerate(shapes, start=1):
                 made.append(put(base if i == 1 else f"{base}_p{i}",
                                 " ".join(d_of(r, True) for r in (outer, *holes)), fill, "auto_fill",
-                                _fill_params(s, kind)))
+                                _fill_params(s, kind, pull=False)))
             state["pos"] = None
         elif g["kind"] == "satin":
             how = "satin"
