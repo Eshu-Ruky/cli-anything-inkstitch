@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generatePlan } from './engine/plan';
-import { designFor, fewerThreads, listenToHost, places, threadRuns } from './host';
+import { designFor, enginePlan, fewerThreads, listenToHost, places, threadRuns } from './host';
 import { objectsBounds } from './model/transform';
-import type { Project } from './model/types';
+import { CMD, type Project } from './model/types';
+import { underneathStitches } from './render/underneath';
 
 vi.mock('./render/stitchRender', () => ({ designImage: () => ({ url: 'data:image/png;base64,AA==', wMm: 40, hMm: 40 }) }));
 
@@ -129,7 +130,7 @@ describe('designs a page asks for', () => {
   });
 });
 
-it('thread runs cover every stitch once, by colour, in mm from the corner', async () => {
+it('thread runs hold every stitch that shows once, by colour, in mm from the corner', async () => {
   const { project } = await designFor({ svg: SVG, widthMm: 40 });
   project.threads[0].finish = 'metallic';
   const plan = generatePlan(project);
@@ -140,5 +141,48 @@ it('thread runs cover every stitch once, by colour, in mm from the corner', asyn
   expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(0, 1);
   expect(Math.max(...pts.map((p) => p[0]))).toBeCloseTo((plan.bounds!.maxX - plan.bounds!.minX) / 10, 1);
   // Every run starts with the point the needle came from.
-  expect(runs[0].runs.reduce((n, r) => n + r.length - 1, 0)).toBe(plan.stitchCount);
+  const covered = underneathStitches(plan).reduce((n, u, i) => n + (u && plan.cmds[i] === CMD.STITCH ? 1 : 0), 0);
+  expect(covered).toBeGreaterThan(0); // the underlay
+  expect(runs[0].runs.reduce((n, r) => n + r.length - 1, 0)).toBe(plan.stitchCount - covered);
+});
+
+describe('a design sewn by the site for its page', () => {
+  const lines = (...parts: string[]) => new ReadableStream({ start: (c) => (parts.forEach((p) => c.enqueue(new TextEncoder().encode(p))), c.close()) });
+  const site = (body: () => ReadableStream) => vi.stubGlobal('fetch', async (url: string) =>
+    String(url).includes('studio-config') ? { ok: true, json: async () => ({ apiUrl: 'https://api.test' }) } : { ok: true, body: body() });
+  const sewn = { blocks: [{ color: '#c8282e', runs: [[0, 0, 100, 0, 100, 4], [200, 0, 300, 0]] }, { color: '#0000ff', runs: [[0, 50, 100, 50]] }] };
+
+  it('tells what the engine is doing, then hands over its stitches', async () => {
+    const f = framed();
+    const all = `{"stage":"shapes"}\n{"stage":"sewing"}\n${JSON.stringify({ sewn })}\n`;
+    site(() => lines(all.slice(0, 30), all.slice(30, 90), all.slice(90))); // cut anywhere, as a network does
+    listenToHost(async (d) => d.project.id!, f.win);
+    const { project } = await designFor({ svg: SVG, name: 'Crest' });
+    f.say({ editor: 'sew', ref: 'w', project });
+    await vi.waitFor(() => expect(f.sent).toHaveLength(4));
+    expect(f.sent.slice(1, 3)).toEqual([{ editor: 'sewing', ref: 'w', stage: 'shapes' }, { editor: 'sewing', ref: 'w', stage: 'sewing' }]);
+    expect(f.sent[3]).toMatchObject({ editor: 'sewn', ref: 'w', stitchCount: 4 });
+    expect((f.sent[3].stitches as { color: string; runs: unknown[] }[]).map((b) => [b.color.toLowerCase(), b.runs])).toEqual([
+      ['#c8282e', [[[1, 1], [11, 1], [11, 1.4]], [[21, 1], [31, 1]]]],
+      ['#0000ff', [[[1, 6], [11, 6]]]],
+    ]);
+  });
+
+  it('says so when the engine cannot, or the connection ends', async () => {
+    const f = framed();
+    const { project } = await designFor({ svg: SVG, name: 'Crest' });
+    listenToHost(async (d) => d.project.id!, f.win);
+    site(() => lines('{"error":"No."}\n'));
+    f.say({ editor: 'sew', ref: 'a', project });
+    await vi.waitFor(() => expect(f.sent[1]).toMatchObject({ editor: 'sew-failed', ref: 'a', message: 'No.' }));
+    site(() => lines('{"stage":"sewing"}\n'));
+    f.say({ editor: 'sew', ref: 'b', project });
+    await vi.waitFor(() => expect(f.sent[3]).toMatchObject({ editor: 'sew-failed', ref: 'b' }));
+  });
+
+  it('keeps the finish of a thread it knows', async () => {
+    const { project } = await designFor({ svg: SVG });
+    const shiny = { ...project, threads: project.threads.map((t) => ({ ...t, finish: 'metallic' as const })) };
+    expect(enginePlan(shiny, sewn).project.threads.map((t) => t.finish)).toEqual(['metallic', undefined]);
+  });
 });

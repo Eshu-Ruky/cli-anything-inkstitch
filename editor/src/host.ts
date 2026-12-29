@@ -11,6 +11,10 @@
  *   page → editor  {editor: 'save', ...SaveRequest}  make a machine file of a placed design
  *   editor → page  {editor: 'saved', ref, file, fileName}   (file is a Blob)
  *   editor → page  {editor: 'save-failed', ref, message}
+ *   page → editor  {editor: 'sew', ref, project}     sew a placed design with the site's Ink/Stitch
+ *   editor → page  {editor: 'sewing', ref, stage}    what it is doing (SewStage in site.ts), several times
+ *   editor → page  {editor: 'sewn', ref, ...Sewn}    the real stitches, as they come in a machine file
+ *   editor → page  {editor: 'sew-failed', ref, message}
  *
  * The places to choose from are the site's (`place` in its profile, see brand.ts). Without them,
  * or when the editor is not inside a page, nothing here shows.
@@ -23,6 +27,8 @@ import { objectsBounds } from './model/transform';
 import { CMD, type FileFormat, type Project, type StitchObject, type StitchPlan, type Thread } from './model/types';
 import { HOOPS } from './presets';
 import { designImage } from './render/stitchRender';
+import { underneathStitches } from './render/underneath';
+import type { EngineStitches, SewStage } from './site';
 
 export type Look = 'flat' | 'puff';
 
@@ -70,10 +76,13 @@ export interface Placed {
   picture: string;
   widthMm: number;
   heightMm: number;
-  /** Every thread run in sewing order, in mm from the top-left of the picture. */
+  /** Every thread run that shows, in sewing order, in mm from the top-left of the picture. */
   stitches: { color: string; finish: string; runs: [number, number][][] }[];
   stitchCount: number;
 }
+
+/** A placed design as Ink/Stitch sews it: the same measures as `Placed`, of its own stitches. */
+export type Sewn = Pick<Placed, 'picture' | 'widthMm' | 'heightMm' | 'stitches' | 'stitchCount'>;
 
 /** What a place button may offer: the site's places, when the editor is inside one of its pages. */
 export function places(site: SiteProfile = SITE, win: Window = window): NonNullable<SiteProfile['place']> | null {
@@ -88,8 +97,13 @@ const wishes = new Map<string, Wish>();
 export const wishFor = (id: string | undefined) => (id ? wishes.get(id) : undefined);
 export const setWish = (id: string | undefined, w: Wish) => void (id && wishes.set(id, w));
 
-/** The runs of a plan by colour, in mm from the point (x0, y0). Moves without thread split them. */
+/**
+ * The runs of a plan that show, by colour, in mm from the point (x0, y0). Moves without thread split
+ * them, and so do stitches that later ones cover: a page that draws every thread round and raised
+ * would let the underlay shine through.
+ */
 export function threadRuns(project: Project, plan: StitchPlan, x0: number, y0: number): Placed['stitches'] {
+  const under = underneathStitches(plan);
   const block = (i: number) => {
     const t = project.threads.find((x) => x.id === plan.colorBlocks[i]);
     return { color: t?.hex ?? '#888888', finish: t?.finish ?? 'rayon', runs: [] as [number, number][][] };
@@ -103,7 +117,7 @@ export function threadRuns(project: Project, plan: StitchPlan, x0: number, y0: n
   };
   for (let i = 0; i < plan.cmds.length; i++) {
     const c = plan.cmds[i];
-    if (c === CMD.STITCH) {
+    if (c === CMD.STITCH && !under[i]) {
       if (!run.length && i > 0) run.push(at(i - 1));
       run.push(at(i));
     } else {
@@ -115,23 +129,76 @@ export function threadRuns(project: Project, plan: StitchPlan, x0: number, y0: n
   return out.filter((b) => b.runs.length);
 }
 
+function measured(project: Project, plan: StitchPlan, img: { url: string; wMm: number; hMm: number }): Sewn {
+  const pad = 10; // designImage leaves 1 mm around the stitches
+  return {
+    picture: img.url,
+    widthMm: img.wMm,
+    heightMm: img.hMm,
+    stitches: threadRuns(project, plan, plan.bounds!.minX - pad, plan.bounds!.minY - pad),
+    stitchCount: plan.stitchCount,
+  };
+}
+
+/** A plan of the engine's stitches, for drawing: its colours in sewing order, moves between the runs. */
+export function enginePlan(project: Project, sewn: EngineStitches): { project: Project; plan: StitchPlan } {
+  const xs: number[] = [], ys: number[] = [], cmds: number[] = [], obj: number[] = [];
+  const threads: Thread[] = [];
+  const objects: StitchObject[] = [];
+  let stitchCount = 0;
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const add = (x: number, y: number, c: number) => { xs.push(x); ys.push(y); cmds.push(c); obj.push(objects.length - 1); };
+  for (const b of sewn.blocks) {
+    const hex = normalizeHex(b.color);
+    const own = project.threads.find((t) => t.hex.toLowerCase() === hex.toLowerCase());
+    if (threads.length) add(xs[xs.length - 1], ys[ys.length - 1], CMD.COLOR_CHANGE);
+    const id = `e${threads.length + 1}`;
+    threads.push({ name: hex, chartCode: null, ...own, id, hex });
+    objects.push({ id, name: id, type: 'stitches', thread: id, visible: true, locked: false, geometry: { kind: 'stitches', data: [] }, params: {}, advanced: {} });
+    for (const run of b.runs) {
+      for (let i = 0; i + 1 < run.length; i += 2) {
+        const [x, y] = [run[i], run[i + 1]];
+        add(x, y, i ? CMD.STITCH : CMD.JUMP);
+        if (i) stitchCount++;
+        bounds.minX = Math.min(bounds.minX, x);
+        bounds.maxX = Math.max(bounds.maxX, x);
+        bounds.minY = Math.min(bounds.minY, y);
+        bounds.maxY = Math.max(bounds.maxY, y);
+      }
+    }
+  }
+  if (!stitchCount) throw new Error('Ink/Stitch found nothing to sew in this design.');
+  const count = (c: number) => cmds.filter((x) => x === c).length;
+  const plan: StitchPlan = {
+    xs: Int32Array.from(xs, Math.round), ys: Int32Array.from(ys, Math.round), cmds: Uint8Array.from(cmds), obj: Int32Array.from(obj),
+    colorBlocks: threads.map((t) => t.id), objectStats: [], bounds, stitchCount,
+    jumps: count(CMD.JUMP), trims: 0, colorChanges: count(CMD.COLOR_CHANGE), stops: 0,
+  };
+  return { project: { ...project, threads, objects }, plan };
+}
+
+/** A design the page holds, sewn by the site's engine. */
+export async function sewForPage(json: unknown, onStage: (s: SewStage) => void): Promise<Sewn> {
+  const [{ engineDesign }, { generatePlan }, { sewOnSite }] = await Promise.all([
+    import('./export/engineDesign'),
+    import('./engine/plan'),
+    import('./site'),
+  ]);
+  const project = await openProject(json);
+  const drawn = generatePlan(project);
+  if (!drawn.stitchCount) throw new Error('There is nothing sewn in this design.');
+  const { project: made, plan } = enginePlan(project, await sewOnSite(engineDesign(project, drawn), onStage));
+  const img = designImage(made, plan, 12);
+  if (!img) throw new Error('The stitches could not be drawn.');
+  return measured(made, plan, img);
+}
+
 /** Send the design to the page around the editor. */
 export function placeDesign(project: Project, plan: StitchPlan, place: string, look: Look): void {
   const img = designImage(project, plan, 12);
   if (!img || !plan.bounds) throw new Error('There is nothing sewn to place yet.');
-  const pad = 10; // designImage leaves 1 mm around the stitches
   const { backdrop: _picture, ...design } = project;
-  const placed: Placed = {
-    place,
-    look,
-    name: project.name,
-    project: design,
-    picture: img.url,
-    widthMm: img.wMm,
-    heightMm: img.hMm,
-    stitches: threadRuns(project, plan, plan.bounds.minX - pad, plan.bounds.minY - pad),
-    stitchCount: plan.stitchCount,
-  };
+  const placed: Placed = { place, look, name: project.name, project: design, ...measured(project, plan, img) };
   setWish(project.id, { place, look });
   send({ editor: 'place', ...placed });
 }
@@ -240,6 +307,13 @@ export function listenToHost(open: (d: { project: Project; traceSource?: string 
       void machineFile(save)
         .then((f) => send({ editor: 'saved', ref: save.ref, file: f.file, fileName: f.fileName }))
         .catch((err: unknown) => send({ editor: 'save-failed', ref: save.ref, message: err instanceof Error ? err.message : String(err) }));
+      return;
+    }
+    if (e.data?.editor === 'sew') {
+      const { ref, project } = e.data as { ref?: string; project: unknown };
+      void sewForPage(project, (stage) => send({ editor: 'sewing', ref, stage }))
+        .then((sewn) => send({ editor: 'sewn', ref, ...sewn }))
+        .catch((err: unknown) => send({ editor: 'sew-failed', ref, message: err instanceof Error ? err.message : String(err) }));
       return;
     }
     if (e.data?.editor !== 'open') return;

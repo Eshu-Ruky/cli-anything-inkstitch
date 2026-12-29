@@ -162,3 +162,36 @@ export async function exportToSite(vp3: Uint8Array, picture: Blob | null, name: 
   const { job_id } = (await res.json()) as { job_id: string };
   return { page: `/preview/${encodeURIComponent(job_id)}` };
 }
+
+/** What the site's engine is doing: 'shapes' (reading the design), 'sewing', 'checking'. */
+export type SewStage = 'shapes' | 'sewing' | 'checking';
+
+/** The engine's stitches in 0.1 mm, by colour. Each run is one stretch of thread: [x, y, x, y, …]. */
+export interface EngineStitches {
+  blocks: { color: string; runs: number[][] }[];
+}
+
+/**
+ * The design sewn by the site's Ink/Stitch, to show before anything is saved. The site answers
+ * POST /api/studio/sew with one JSON object per line while it works: {"stage": ...} and at last
+ * {"sewn": {"blocks": ...}} or {"error": ...}.
+ */
+export async function sewOnSite(project: EngineDesign, onStage: (s: SewStage) => void): Promise<EngineStitches> {
+  const form = new FormData();
+  form.set('project', designBlob(project), 'design.tatami.json');
+  const res = await call('/api/studio/sew', { method: 'POST', body: form });
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    const lines = (rest + (value ?? '')).split('\n');
+    rest = done ? '' : lines.pop()!;
+    for (const line of lines.filter((l) => l.trim())) {
+      const m = JSON.parse(line) as { stage?: SewStage; sewn?: EngineStitches; error?: string };
+      if (m.error) throw new Error(m.error);
+      if (m.stage) onStage(m.stage);
+      if (m.sewn) return m.sewn;
+    }
+    if (done) throw new Error('The connection to Ink/Stitch was lost.');
+  }
+}
